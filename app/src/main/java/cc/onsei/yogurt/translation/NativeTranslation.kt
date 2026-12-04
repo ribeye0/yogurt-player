@@ -9,6 +9,7 @@ internal object NativeAudio {
     external fun hasI8mm(): Boolean
     external fun openDecoder(path: String): Long
     external fun seekDecoder(handle: Long, sample: Long): Boolean
+    external fun positionMp3Slice(handle: Long, sample: Long): Int
     external fun readPcm(handle: Long, output: ByteArray): Int
     external fun closeDecoder(handle: Long)
     external fun openVad(assets: AssetManager): Long

@@ -1,0 +1,24 @@
+<resources>
+    <string name="collection_original">My favorites</string>
+    <string name="collection_manage">Manage collections</string>
+    <string name="collection_default">Default collection</string>
+    <string name="collection_default_hint">Choose which collection the heart on a work card adds to.</string>
+    <string name="collection_create">New collection</string>
+    <string name="collection_name">Collection name</string>
+    <string name="collection_rename">Rename</string>
+    <string name="collection_delete">Delete collection</string>
+    <string name="collection_delete_hint">Delete “%1$s”? Its works will stay in your library and other collections.</string>
+    <string name="collection_duplicate">This name is already in use.</string>
+    <string name="collection_actions">Options for %1$s</string>
+    <string name="collection_add">Add to collection</string>
+    <string name="collection_copy">Copy to another collection</string>
+    <string name="collection_remove">Remove from this collection</string>
+    <string name="collection_remove_hint">Remove %1$d selected works from “%2$s”?</string>
+    <string name="collection_selected">%1$d selected</string>
+    <string name="collection_included">Already added</string>
+    <string name="collection_heart_add">Add to default collection</string>
+    <string name="collection_heart_remove">Remove from default collection</string>
+    <string name="collection_exit_selection">Exit selection</string>
+    <string name="collection_menu">Open collections menu</string>
+    <string name="collection_all_works">All works</string>
+</resources>

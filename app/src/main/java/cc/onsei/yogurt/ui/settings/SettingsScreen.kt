@@ -39,13 +39,15 @@ import androidx.compose.material.icons.outlined.HeadsetOff
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.SkipNext
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -88,7 +90,9 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SettingsScreen() {
     val preferencesRepo = YogurtApplication.instance.preferencesRepository
-    val libraryRepo = YogurtApplication.instance.libraryRepository
+    val pages = listOf(R.string.settings_appearance, R.string.work_directories, R.string.audio_playback,
+        R.string.sleep_timer, R.string.downloads_network, R.string.settings_about)
+    val pager = rememberPagerState { pages.size }
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -134,270 +138,238 @@ fun SettingsScreen() {
             )
         },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 32.dp)
-        ) {
-            // ==========================================
-            // 1. 介面與外觀 (Appearance & Salt Customization)
-            // ==========================================
-            SaltSettingsGroup(title = stringResource(R.string.settings_appearance)) {
-                if (Build.VERSION.SDK_INT >= 33) {
-                    AppLanguageSetting()
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+        Column(Modifier.fillMaxSize().padding(innerPadding)) {
+            ScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 8.dp) {
+                pages.forEachIndexed { index, label ->
+                    Tab(selected = pager.currentPage == index, onClick = { scope.launch { pager.animateScrollToPage(index) } },
+                        text = { Text(stringResource(label), maxLines = 1) })
                 }
-                val themeLabel = when (themeMode) {
-                    "dark" -> stringResource(R.string.theme_dark)
-                    "light" -> stringResource(R.string.theme_light)
-                    else -> stringResource(R.string.system_default)
-                }
-                SaltSelectSettingItem(
-                    icon = Icons.Outlined.Palette,
-                    title = stringResource(R.string.theme_color),
-                    subtitle = stringResource(R.string.theme_hint),
-                    valueText = themeLabel,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        showThemeDialog = true
-                    }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-
-                SaltSwitchSettingItem(
-                    icon = Icons.Outlined.ColorLens,
-                    title = stringResource(R.string.dynamic_color),
-                    subtitle = stringResource(R.string.dynamic_color_hint),
-                    checked = isDynamicColor,
-                    onCheckedChange = { checked ->
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        scope.launch { preferencesRepo.setDynamicColor(checked) }
-                    }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-
-                SaltSwitchSettingItem(
-                    icon = Icons.Outlined.BlurOn,
-                    title = stringResource(R.string.player_glow),
-                    subtitle = stringResource(R.string.player_glow_hint),
-                    checked = isAmbientGlow,
-                    onCheckedChange = { checked ->
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        scope.launch { preferencesRepo.setAmbientGlow(checked) }
-                    }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-
-                SaltSwitchSettingItem(
-                    icon = Icons.Outlined.WbSunny,
-                    title = stringResource(R.string.keep_screen_on),
-                    subtitle = stringResource(R.string.keep_screen_hint),
-                    checked = isKeepScreenOn,
-                    onCheckedChange = { checked ->
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        scope.launch { preferencesRepo.setKeepScreenOn(checked) }
-                    }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-
-                SaltSwitchSettingItem(
-                    icon = Icons.Outlined.Vibration,
-                    title = stringResource(R.string.haptics),
-                    subtitle = stringResource(R.string.haptics_hint),
-                    checked = isHapticFeedback,
-                    onCheckedChange = { checked ->
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        scope.launch { preferencesRepo.setHapticFeedback(checked) }
-                    }
-                )
             }
-
-            // ==========================================
-            // 2. 音訊與播放控制 (Audio & Voice Playback)
-            // ==========================================
-            SaltSettingsGroup(title = stringResource(R.string.audio_playback)) {
-                SaltSwitchSettingItem(
-                    icon = Icons.Outlined.Security,
-                    title = stringResource(R.string.settings_privacy_mode),
-                    subtitle = stringResource(R.string.settings_privacy_mode_desc),
-                    checked = isPrivacyMode,
-                    onCheckedChange = { checked ->
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        scope.launch { preferencesRepo.setPrivacyMode(checked) }
-                    }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-
-                SaltSelectSettingItem(
-                    icon = Icons.Outlined.FastForward,
-                    title = stringResource(R.string.seek_interval),
-                    subtitle = stringResource(R.string.seek_hint),
-                    valueText = stringResource(R.string.time_seconds, seekStepSeconds),
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        showSeekStepDialog = true
-                    }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-
-                SaltSwitchSettingItem(
-                    icon = Icons.Outlined.HeadsetOff,
-                    title = stringResource(R.string.pause_disconnect),
-                    subtitle = stringResource(R.string.pause_disconnect_hint),
-                    checked = isPauseOnUnplug,
-                    onCheckedChange = { checked ->
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        scope.launch { preferencesRepo.setPauseOnUnplug(checked) }
-                    }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-
-                SaltSwitchSettingItem(
-                    icon = Icons.Outlined.History,
-                    title = stringResource(R.string.remember_position),
-                    subtitle = stringResource(R.string.remember_position_hint),
-                    checked = isRememberProgress,
-                    onCheckedChange = { checked ->
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        scope.launch { preferencesRepo.setRememberProgress(checked) }
-                    }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-
-                SaltSwitchSettingItem(
-                    icon = Icons.Outlined.GraphicEq,
-                    title = stringResource(R.string.audio_fade),
-                    subtitle = stringResource(R.string.audio_fade_hint),
-                    checked = isAudioFade,
-                    onCheckedChange = { checked ->
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        scope.launch { preferencesRepo.setAudioFade(checked) }
-                    }
-                )
-            }
-
-            // ==========================================
-            // 3. 睡眠定時 (Sleep Timer)
-            // ==========================================
-            SaltSettingsGroup(title = stringResource(R.string.sleep_timer)) {
-                SaltSelectSettingItem(
-                    icon = Icons.Outlined.Bedtime,
-                    title = stringResource(R.string.timer_duration),
-                    subtitle = stringResource(R.string.timer_duration_hint),
-                    valueText = stringResource(R.string.time_minutes, defaultSleepMinutes),
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        showSleepTimerDialog = true
-                    }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-
-                SaltSwitchSettingItem(
-                    icon = Icons.Outlined.SkipNext,
-                    title = stringResource(R.string.timer_wait_track),
-                    subtitle = stringResource(R.string.timer_wait_hint),
-                    checked = isStopAfterTrack,
-                    onCheckedChange = { checked ->
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        scope.launch { preferencesRepo.setStopAfterTrack(checked) }
-                    }
-                )
-            }
-
-            // ==========================================
-            // 4. 作品庫與管理 (Library & Scanner)
-            // ==========================================
-            SaltSettingsGroup(title = stringResource(R.string.library_manage)) {
-                val filterLabel = if (filterShortAudioSeconds <= 0) stringResource(R.string.filter_off) else stringResource(R.string.time_seconds, filterShortAudioSeconds)
-                SaltSelectSettingItem(
-                    icon = Icons.Outlined.FilterList,
-                    title = stringResource(R.string.filter_short),
-                    subtitle = stringResource(R.string.filter_short_hint),
-                    valueText = filterLabel,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        showFilterAudioDialog = true
-                    }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-
-                SaltActionSettingItem(
-                    icon = Icons.Outlined.Sync,
-                    title = stringResource(R.string.library_rescan),
-                    subtitle = stringResource(R.string.library_rescan_desc),
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        scope.launch(Dispatchers.IO) {
-                            val (scanned, failed, skipped) = libraryRepo.rescan(context)
-                            withContext(Dispatchers.Main) {
-                                val message = buildString {
-                                    append(context.getString(R.string.library_rescan_result, scanned, failed))
-                                    if (skipped > 0) append(" " + context.getString(R.string.library_skipped_sources, skipped))
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { pages[it] }) { page ->
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+                    when (pages[page]) {
+                        R.string.settings_appearance -> SaltSettingsGroup {
+                            if (Build.VERSION.SDK_INT >= 33) {
+                                AppLanguageSetting()
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                            }
+                            val themeLabel = when (themeMode) {
+                                "dark" -> stringResource(R.string.theme_dark)
+                                "light" -> stringResource(R.string.theme_light)
+                                else -> stringResource(R.string.system_default)
+                            }
+                            SaltSelectSettingItem(
+                                icon = Icons.Outlined.Palette,
+                                title = stringResource(R.string.theme_color),
+                                subtitle = stringResource(R.string.theme_hint),
+                                valueText = themeLabel,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    showThemeDialog = true
                                 }
-                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
+                            SaltSwitchSettingItem(
+                                icon = Icons.Outlined.ColorLens,
+                                title = stringResource(R.string.dynamic_color),
+                                subtitle = stringResource(R.string.dynamic_color_hint),
+                                checked = isDynamicColor,
+                                onCheckedChange = { checked ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    scope.launch { preferencesRepo.setDynamicColor(checked) }
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
+                            SaltSwitchSettingItem(
+                                icon = Icons.Outlined.BlurOn,
+                                title = stringResource(R.string.player_glow),
+                                subtitle = stringResource(R.string.player_glow_hint),
+                                checked = isAmbientGlow,
+                                onCheckedChange = { checked ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    scope.launch { preferencesRepo.setAmbientGlow(checked) }
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
+                            SaltSwitchSettingItem(
+                                icon = Icons.Outlined.WbSunny,
+                                title = stringResource(R.string.keep_screen_on),
+                                subtitle = stringResource(R.string.keep_screen_hint),
+                                checked = isKeepScreenOn,
+                                onCheckedChange = { checked ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    scope.launch { preferencesRepo.setKeepScreenOn(checked) }
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
+                            SaltSwitchSettingItem(
+                                icon = Icons.Outlined.Vibration,
+                                title = stringResource(R.string.haptics),
+                                subtitle = stringResource(R.string.haptics_hint),
+                                checked = isHapticFeedback,
+                                onCheckedChange = { checked ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    scope.launch { preferencesRepo.setHapticFeedback(checked) }
+                                }
+                            )
+                        }
+
+                        R.string.audio_playback -> SaltSettingsGroup {
+                            SaltSwitchSettingItem(
+                                icon = Icons.Outlined.Security,
+                                title = stringResource(R.string.settings_privacy_mode),
+                                subtitle = stringResource(R.string.settings_privacy_mode_desc),
+                                checked = isPrivacyMode,
+                                onCheckedChange = { checked ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    scope.launch { preferencesRepo.setPrivacyMode(checked) }
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
+                            SaltSelectSettingItem(
+                                icon = Icons.Outlined.FastForward,
+                                title = stringResource(R.string.seek_interval),
+                                subtitle = stringResource(R.string.seek_hint),
+                                valueText = stringResource(R.string.time_seconds, seekStepSeconds),
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    showSeekStepDialog = true
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
+                            SaltSwitchSettingItem(
+                                icon = Icons.Outlined.HeadsetOff,
+                                title = stringResource(R.string.pause_disconnect),
+                                subtitle = stringResource(R.string.pause_disconnect_hint),
+                                checked = isPauseOnUnplug,
+                                onCheckedChange = { checked ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    scope.launch { preferencesRepo.setPauseOnUnplug(checked) }
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
+                            SaltSwitchSettingItem(
+                                icon = Icons.Outlined.History,
+                                title = stringResource(R.string.remember_position),
+                                subtitle = stringResource(R.string.remember_position_hint),
+                                checked = isRememberProgress,
+                                onCheckedChange = { checked ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    scope.launch { preferencesRepo.setRememberProgress(checked) }
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
+                            SaltSwitchSettingItem(
+                                icon = Icons.Outlined.GraphicEq,
+                                title = stringResource(R.string.audio_fade),
+                                subtitle = stringResource(R.string.audio_fade_hint),
+                                checked = isAudioFade,
+                                onCheckedChange = { checked ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    scope.launch { preferencesRepo.setAudioFade(checked) }
+                                }
+                            )
+                        }
+
+                        R.string.sleep_timer -> SaltSettingsGroup {
+                            SaltSelectSettingItem(
+                                icon = Icons.Outlined.Bedtime,
+                                title = stringResource(R.string.timer_duration),
+                                subtitle = stringResource(R.string.timer_duration_hint),
+                                valueText = stringResource(R.string.time_minutes, defaultSleepMinutes),
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    showSleepTimerDialog = true
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
+                            SaltSwitchSettingItem(
+                                icon = Icons.Outlined.SkipNext,
+                                title = stringResource(R.string.timer_wait_track),
+                                subtitle = stringResource(R.string.timer_wait_hint),
+                                checked = isStopAfterTrack,
+                                onCheckedChange = { checked ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    scope.launch { preferencesRepo.setStopAfterTrack(checked) }
+                                }
+                            )
+                        }
+
+                        R.string.work_directories -> {
+                            SaltSettingsGroup { WorkDirectorySettings() }
+                            SaltSettingsGroup {
+                                val filterLabel = if (filterShortAudioSeconds <= 0) stringResource(R.string.filter_off) else stringResource(R.string.time_seconds, filterShortAudioSeconds)
+                                SaltSelectSettingItem(
+                                    icon = Icons.Outlined.FilterList,
+                                    title = stringResource(R.string.filter_short),
+                                    subtitle = stringResource(R.string.filter_short_hint),
+                                    valueText = filterLabel,
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        showFilterAudioDialog = true
+                                    }
+                                )
+                                DirectoryDivider()
+
+                                SaltActionSettingItem(
+                                    icon = Icons.Outlined.CleaningServices,
+                                    title = stringResource(R.string.clear_cache),
+                                    subtitle = stringResource(R.string.clear_cache_hint),
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        scope.launch(Dispatchers.IO) {
+                                            val cleared = runCatching { clearMediaCaches(context); true }
+                                                .getOrDefault(false)
+                                            withContext(Dispatchers.Main) {
+                                                Toast.makeText(context, if (cleared) R.string.cache_cleared else R.string.cache_clear_failed, Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    }
+                                )
                             }
                         }
-                    }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
 
-                SaltActionSettingItem(
-                    icon = Icons.Outlined.CleaningServices,
-                    title = stringResource(R.string.clear_cache),
-                    subtitle = stringResource(R.string.clear_cache_hint),
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        scope.launch(Dispatchers.IO) {
-                            val cleared = runCatching { clearMediaCaches(context); true }
-                                .getOrDefault(false)
-                            withContext(Dispatchers.Main) {
-                                Toast.makeText(context, if (cleared) R.string.cache_cleared else R.string.cache_clear_failed, Toast.LENGTH_SHORT).show()
-                            }
+                        R.string.downloads_network -> SaltSettingsGroup {
+                            DownloadFolderSetting()
+                            DirectoryDivider()
+                            DownloadRateSetting(preferencesRepo)
+                            DirectoryDivider()
+                            SaltSwitchSettingItem(
+                                icon = Icons.Outlined.Wifi,
+                                title = stringResource(R.string.settings_wifi_only),
+                                subtitle = stringResource(R.string.settings_wifi_only_desc),
+                                checked = isWifiOnlyDownload,
+                                onCheckedChange = { checked ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    scope.launch { preferencesRepo.setWifiOnlyDownload(checked) }
+                                }
+                            )
+                        }
+
+                        R.string.settings_about -> SaltSettingsGroup {
+                            SaltActionSettingItem(
+                                icon = Icons.Outlined.Info,
+                                title = stringResource(R.string.about_player),
+                                subtitle = "v${YogurtApplication.instance.appUpdater.installedVersion} · " + stringResource(R.string.app_tagline),
+                                onClick = {
+                                    Toast.makeText(context, R.string.app_tagline, Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
+                            AppUpdateSetting(YogurtApplication.instance.appUpdater)
                         }
                     }
-                )
-            }
-
-            // ==========================================
-            // 5. 下載與網路 (Download & Network)
-            // ==========================================
-            SaltSettingsGroup(title = stringResource(R.string.downloads_network)) {
-                SaltSwitchSettingItem(
-                    icon = Icons.Outlined.Wifi,
-                    title = stringResource(R.string.settings_wifi_only),
-                    subtitle = stringResource(R.string.settings_wifi_only_desc),
-                    checked = isWifiOnlyDownload,
-                    onCheckedChange = { checked ->
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        scope.launch { preferencesRepo.setWifiOnlyDownload(checked) }
-                    }
-                )
-            }
-
-            // ==========================================
-            // 6. 關於 Yogurt (About)
-            // ==========================================
-            SaltSettingsGroup(title = stringResource(R.string.settings_about)) {
-                SaltActionSettingItem(
-                    icon = Icons.Outlined.Info,
-                    title = stringResource(R.string.about_player),
-                    subtitle = "v0.1.0 · " + stringResource(R.string.app_tagline),
-                    onClick = {
-                        Toast.makeText(context, R.string.app_tagline, Toast.LENGTH_SHORT).show()
-                    }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-
-                SaltActionSettingItem(
-                    icon = Icons.Outlined.Public,
-                    title = stringResource(R.string.official_site),
-                    subtitle = stringResource(R.string.site_desc),
-                    onClick = {
-                        Toast.makeText(context, "onsei.cc", Toast.LENGTH_SHORT).show()
-                    }
-                )
+                }
             }
         }
     }
@@ -494,27 +466,41 @@ fun SettingsScreen() {
 private fun AppLanguageSetting() {
     val context = LocalContext.current
     val manager = context.getSystemService(LocaleManager::class.java)
-    val supported = remember(context) { LocaleConfig(context).supportedLocales ?: LocaleList.getEmptyLocaleList() }
-    val systemDefault = stringResource(R.string.system_default)
-    val options = listOf("" to systemDefault) + (0 until supported.size()).map { index ->
-        val locale = supported[index]
-        locale.toLanguageTag() to locale.getDisplayName(locale)
+    val supported = remember(context) {
+        val locales = LocaleConfig(context).supportedLocales ?: LocaleList.getEmptyLocaleList()
+        (0 until locales.size()).map { locales[it] }
+            .sortedWith(compareBy({ it.language }, { it.language == "zh" && it.country == "CN" }))
     }
-    val selected = manager.applicationLocales[0]
+    val systemDefault = stringResource(R.string.system_default)
+    val options = listOf("" to systemDefault) + supported.map { locale ->
+        val tag = locale.toLanguageTag()
+        val name = when (tag) {
+            "zh-TW" -> stringResource(R.string.language_traditional_chinese)
+            "zh-CN" -> stringResource(R.string.language_simplified_chinese)
+            else -> locale.getDisplayName(locale)
+        }
+        tag to name
+    }
+    val current = manager.applicationLocales[0]
+    val selected = current?.let { requested ->
+        supported.firstOrNull { it == requested }
+            ?: supported.firstOrNull { LocaleList.matchesLanguageAndScript(it, requested) }
+    }
+    val selectedTag = selected?.toLanguageTag().orEmpty()
     var choosing by remember { mutableStateOf(false) }
     val title = stringResource(R.string.app_language)
     SaltSelectSettingItem(
         icon = Icons.Outlined.Language,
         title = title,
         subtitle = stringResource(R.string.language_hint),
-        valueText = selected?.getDisplayName(selected) ?: systemDefault,
+        valueText = options.first { it.first == selectedTag }.second,
         onClick = { choosing = true },
     )
     if (choosing) {
         SaltSelectionBottomSheet(
             title = title,
             options = options,
-            selectedKey = selected?.toLanguageTag().orEmpty(),
+            selectedKey = selectedTag,
             onSelect = { tag ->
                 choosing = false
                 manager.applicationLocales = LocaleList.forLanguageTags(tag)
@@ -526,7 +512,6 @@ private fun AppLanguageSetting() {
 
 @Composable
 private fun SaltSettingsGroup(
-    title: String,
     content: @Composable () -> Unit,
 ) {
     Column(
@@ -534,13 +519,6 @@ private fun SaltSettingsGroup(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 12.dp, bottom = 6.dp)
-        )
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -651,16 +629,17 @@ private fun SaltSelectSettingItem(
 }
 
 @Composable
-private fun SaltActionSettingItem(
+internal fun SaltActionSettingItem(
     icon: ImageVector,
     title: String,
     subtitle: String,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -681,7 +660,7 @@ private fun SaltActionSettingItem(
             )
         }
         Spacer(modifier = Modifier.width(8.dp))
-        Icon(
+        if (enabled) Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
             contentDescription = null,
             modifier = Modifier.size(14.dp),

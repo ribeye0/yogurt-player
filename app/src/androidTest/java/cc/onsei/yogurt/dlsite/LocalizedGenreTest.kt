@@ -13,9 +13,11 @@ import cc.onsei.yogurt.YogurtApplication
 import cc.onsei.yogurt.data.db.WorkGenreDetails
 import cc.onsei.yogurt.data.db.YogurtDatabase
 import cc.onsei.yogurt.data.model.Work
+import cc.onsei.yogurt.data.model.GenreLabel
 import cc.onsei.yogurt.data.model.WorkGenre
 import cc.onsei.yogurt.ui.library.LibraryTag
 import cc.onsei.yogurt.data.model.WorkTag
+import cc.onsei.yogurt.data.repository.GenreUpdates
 import cc.onsei.yogurt.data.repository.LibraryRepository
 import cc.onsei.yogurt.data.repository.WorkMetadataRepository
 import cc.onsei.yogurt.ui.library.LibraryScreen
@@ -27,6 +29,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 import java.util.Locale
 
 class LocalizedGenreTest {
@@ -96,13 +100,56 @@ class LocalizedGenreTest {
         } finally { db.close() }
     }
 
+    @Test fun catalogRefreshMergesByIdAndPreservesLastGoodLabelsOnFailure() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, YogurtDatabase::class.java).build()
+        val prefs = context.getSharedPreferences("test_genre_sync", 0)
+        prefs.edit().clear().commit()
+        try {
+            val dao = db.workMetadataDao()
+            val work = "local_genre_sync"
+            db.workDao().insertWork(Work(work, work))
+            dao.addGenres(listOf(WorkGenre(work, 9001, "Original"), WorkGenre(work, 9002, "Unlisted")))
+            dao.updateGenreLabels(listOf(GenreLabel(9002, "en_US", "Last known")))
+            var clock = 1000L
+            var calls = 0
+            var fail = false
+            val updates = GenreUpdates(dao, prefs, { locale ->
+                calls++
+                if (fail && locale == "ja_JP") throw IOException()
+                mapOf(9001 to "$locale-$clock")
+            }, { clock })
+            suspend fun label(id: Int, locale: String) = dao.observe(work).first()!!.genres
+                .single { it.genre.genreId == id }.labels.single { it.locale == locale }.name
+
+            updates.refreshIfDue()
+            updates.refreshIfDue()
+            assertEquals(4, calls)
+            assertEquals("zh_TW-1000", label(9001, "zh_TW"))
+            assertEquals("Last known", label(9002, "en_US"))
+            clock += TimeUnit.DAYS.toMillis(7)
+            fail = true
+            updates.refreshIfDue()
+            val attempts = calls
+            updates.refreshIfDue()
+            assertEquals(attempts, calls)
+            assertEquals("zh_TW-1000", label(9001, "zh_TW"))
+            clock += TimeUnit.HOURS.toMillis(1)
+            fail = false
+            updates.refreshIfDue()
+            assertEquals("en_US-$clock", label(9001, "en_US"))
+        } finally {
+            prefs.edit().clear().commit()
+            db.close()
+        }
+    }
+
     @Test fun tappingIdenticalLabelsSelectsOnlyTheClickedId() {
         val db = Room.inMemoryDatabaseBuilder(context, YogurtDatabase::class.java).build()
         val library = LibraryRepository(db)
         val vm = compose.runOnUiThread { LibraryViewModel(library) }
         try {
             runBlocking {
-                for (work in listOf("both", "one", "personal")) db.workDao().insertWork(Work(work, work))
+                for (work in listOf("personal", "one", "both")) db.workDao().insertWork(Work(work, work, createdAt = if (work == "both") 2 else 1))
                 db.workMetadataDao().addGenres(listOf(
                     WorkGenre("both", 166, "短髮"), WorkGenre("both", 478, "短髮"), WorkGenre("one", 166, "短髮")))
                 db.workMetadataDao().addTags(listOf(WorkTag("personal", "短髮")))
@@ -112,7 +159,7 @@ class LocalizedGenreTest {
                 CompositionLocalProvider(LocalConfiguration provides config) { LibraryScreen(viewModel = vm) }
             }
             compose.waitUntil(5000) { compose.onAllNodesWithText("短髮 (#478)").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("短髮 (#478)").performClick()
+            compose.onNodeWithText("短髮 (#478)").performScrollTo().performClick()
             compose.waitUntil(5000) { vm.uiState.value.filteredWorks.map { it.id } == listOf("both") }
             val input = compose.onNode(hasSetTextAction())
             input.assertTextContains("\$genre:478\$")
@@ -156,7 +203,7 @@ class LocalizedGenreTest {
                 compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
             }
             waitFor("天使/惡魔")
-            compose.onNodeWithText("學校/校園").performClick()
+            compose.onNodeWithText("學校/校園").performScrollTo().performClick()
             compose.waitUntil(5000) { vm.uiState.value.filteredWorks.map { it.id } == listOf(id) }
             compose.runOnIdle { language.value = "en" }
             waitFor("Angel / Demon")

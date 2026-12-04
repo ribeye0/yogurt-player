@@ -97,8 +97,6 @@
     <string name="clear_cache_hint">画像とウェブのキャッシュを削除し、空き容量を増やします。</string>
     <string name="downloads_network">ダウンロードとネットワーク</string>
     <string name="about_player">Yogurt 音声プレイヤー</string>
-    <string name="official_site">公式サイト</string>
-    <string name="site_desc">onsei.cc · 同人音声のコミュニティと作品ライブラリ</string>
     <string name="filter_show_all">すべての音声を表示</string>
     <string name="filter_threshold">音声の最小時間</string>
     <string name="time_seconds">%1$d 秒</string>
@@ -122,4 +120,6 @@
     <string name="search_close">検索を閉じる</string>
     <string name="favorite">お気に入り</string>
     <string name="navigate_back">戻る</string>
+    <string name="back_to_library">ライブラリに戻る</string>
+    <string name="recent_works_empty">再生した作品がここに表示されます。</string>
 </resources>

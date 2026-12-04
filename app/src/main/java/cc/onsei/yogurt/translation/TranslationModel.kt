@@ -1,5 +1,6 @@
 package cc.onsei.yogurt.translation
 
+import cc.onsei.yogurt.YogurtApplication
 import android.content.Context
 import android.net.Uri
 import kotlinx.coroutines.CancellationException
@@ -65,20 +66,20 @@ class TranslationModel(private val context: Context, private val scope: Coroutin
     val state = status.asStateFlow()
 
     fun import(uri: Uri) = install { copy ->
-        requireNotNull(context.contentResolver.openInputStream(uri)).use(copy)
+        requireNotNull(context.contentResolver.openInputStream(uri)).use { copy(it) }
     }
 
-    fun download(address: String) = install { copy ->
+    fun download(address: String) = install(throttle = YogurtApplication.instance.downloadLimiter::consume) { copy ->
         val url = address.trim().toHttpUrl()
         require(url.isModelDownloadLink())
         val client = OkHttpClient.Builder().followSslRedirects(false).build()
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
             check(response.isSuccessful)
-            requireNotNull(response.body).byteStream().use(copy)
+            requireNotNull(response.body).byteStream().use { copy(it) }
         }
     }
 
-    private fun install(read: ((InputStream) -> Unit) -> Unit) {
+    private fun install(throttle: suspend (Int) -> Unit = {}, read: suspend (suspend (InputStream) -> Unit) -> Unit) {
         val current = status.value
         if (current.ready || current.percent != null || !status.compareAndSet(current, ModelStatus(false, 0))) return
         scope.launch(Dispatchers.IO) {
@@ -94,6 +95,7 @@ class TranslationModel(private val context: Context, private val scope: Coroutin
                             if (n < 0) break
                             bytes += n
                             require(bytes <= spec.bytes)
+                            throttle(n)
                             output.write(buffer, 0, n)
                             digest.update(buffer, 0, n)
                             status.value = ModelStatus(false, (bytes * 100 / spec.bytes).toInt())

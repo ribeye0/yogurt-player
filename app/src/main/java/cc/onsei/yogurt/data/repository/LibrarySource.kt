@@ -31,7 +31,10 @@ internal fun readTree(resolver: ContentResolver, tree: Uri): LibrarySource {
         DocumentsContract.getDocumentId(tree)
     } else grantedId
     val root = DocumentsContract.buildDocumentUriUsingTree(tree, rootId)
-    val name = documentName(resolver, root) ?: throw IOException("Cannot read library folder")
+    // Android 10's Downloads provider can return a display name for a deleted raw document.
+    val name = resolver.query(root, arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE), null, null, null)?.use {
+        if (it.moveToFirst() && it.getString(1) == Document.MIME_TYPE_DIR) it.getString(0) else null
+    } ?: throw IOException("Cannot read library folder")
     val files = mutableListOf<LibraryFile>()
     val pending = ArrayDeque<Pair<String, String>>()
     val visited = mutableSetOf<String>()

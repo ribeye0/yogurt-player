@@ -12,7 +12,7 @@ internal data class LibraryTag(
 ) {
     val searchNames = (bundled?.searchNames.orEmpty() + observed.values + name).distinct()
     fun matches(value: String) = searchNames.any { it.equals(value, ignoreCase = true) }
-    fun label(locale: String) = observed[locale] ?: bundled?.label(locale) ?: observed["ja_JP"] ?: name
+    fun label(locale: String) = observed[locale] ?: bundled?.label(locale) ?: observed["ja_JP"] ?: bundled?.japanese ?: name
 
     companion object {
         fun official(id: Int, name: String, labels: List<GenreLabel>, catalog: DlsiteGenreCatalog) =

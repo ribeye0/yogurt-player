@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,6 +37,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,6 +57,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cc.onsei.yogurt.YogurtApplication
+import androidx.compose.runtime.DisposableEffect
+import kotlinx.coroutines.Job
 import cc.onsei.yogurt.data.model.Track
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -93,23 +100,37 @@ internal fun WorkDetailScreen(
     var linking by remember(workId) { mutableStateOf(false) }
     var result by remember(workId, locale) { mutableStateOf<LookupResult?>(null) }
     val tracks by remember(workId, repository) { repository.getTracksForWork(workId) }.collectAsState(initial = emptyList())
+    val attachmentFolders by remember(workId, repository, locale) {
+        repository.getAttachments(workId).distinctUntilChanged().map(::attachmentDirectories).flowOn(Dispatchers.Default)
+    }.collectAsState(initial = null)
+    var imagePath by rememberSaveable(workId) { mutableStateOf<String?>(null) }
     val rememberProgress by playbackManager.rememberProgress.collectAsState()
     val presence by playbackManager.presence.collectAsState()
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var directory by rememberSaveable(workId) { mutableStateOf("") }
+    val (directory, setDirectory) = rememberSaveable(workId) { mutableStateOf("") }
+    var videoJob by remember { mutableStateOf<Job?>(null) }
+    DisposableEffect(workId, directory) { onDispose { videoJob?.cancel() } }
     var indexFailed by remember(workId) { mutableStateOf(false) }
     val root = currentWork?.localPath
-    LaunchedEffect(workId, root, currentWork?.allAudioFilesIndexed) {
-        indexFailed = root != null && currentWork?.allAudioFilesIndexed == false &&
+    val needsIndex = currentWork?.let { !it.allAudioFilesIndexed || !it.attachmentsIndexed } == true
+    LaunchedEffect(workId, root, needsIndex) {
+        indexFailed = root != null && needsIndex &&
             !repository.ensureAllAudioIndexed(context, workId)
     }
-    val entries = remember(tracks, root, directory) { audioDirectory(tracks, root, directory) }
-    fun navigateUp() {
-        if (directory.isEmpty()) onBack() else directory = directory.substringBeforeLast('/', "")
+    val extras = attachmentFolders?.get(directory)
+    val entries = remember(tracks, extras, root, directory) { audioDirectory(tracks, root, directory, extras) }
+    val images = extras?.images.orEmpty()
+    val imageIndex = remember(images, imagePath) { if (imagePath == null) -1 else images.indexOfFirst { it.path == imagePath } }
+    if (imageIndex >= 0) {
+        WorkImageViewer(images, imageIndex, onSelect = { imagePath = it }, onClose = { imagePath = null })
+    } else if (imagePath != null && attachmentFolders != null && !needsIndex) {
+        LaunchedEffect(imagePath) { imagePath = null }
     }
-    BackHandler(enabled = directory.isNotEmpty() && handleDirectoryBack) { navigateUp() }
+    BackHandler(enabled = directory.isNotEmpty() && handleDirectoryBack) {
+        setDirectory(directory.substringBeforeLast('/', ""))
+    }
 
     LaunchedEffect(workId, rjId, locale) {
         if (rjId != null) {
@@ -124,13 +145,25 @@ internal fun WorkDetailScreen(
         }
     }
 
+    var choosingCollections by rememberSaveable(workId) { mutableStateOf(false) }
+    if (choosingCollections && currentWork != null) {
+        val options by remember(repository, workId) { repository.favorites.optionsForWork(workId) }.collectAsState(initial = emptyList(), context = Dispatchers.Main.immediate)
+        CollectionPicker(options, repository.favorites, setOf(workId), R.string.collection_add,
+            onDismiss = { choosingCollections = false }, editMemberships = true)
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(currentWork?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                actions = {
+                    if (currentWork != null) IconButton(onClick = { choosingCollections = true }) {
+                        Icon(Icons.Default.FavoriteBorder, stringResource(R.string.collection_add))
+                    }
+                },
                 navigationIcon = {
-                    IconButton(onClick = { navigateUp() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_back))
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_to_library))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -146,7 +179,7 @@ internal fun WorkDetailScreen(
             return@Scaffold
         }
 
-        val openFolder: (String) -> Unit = { directory = it }
+        val openFolder = setDirectory
         val playFile: (Track) -> Unit = { track ->
             scope.launch { playbackManager.playDirectoryTrack(context, repository, workId, track.id) }
         }
@@ -278,7 +311,10 @@ internal fun WorkDetailScreen(
                     link = { linking = true }, onTranslatorClick = onTranslatorClick)
             }
 
-            audioDirectoryRows(currentWork, directory, entries, indexFailed, presence.trackId, rememberProgress == true, openFolder, playFile)
+            audioDirectoryRows(currentWork, directory, entries, indexFailed, presence.trackId, rememberProgress == true, openFolder, playFile) { file ->
+                if (file.isImage) imagePath = file.path
+                else if (videoJob?.isActive != true) videoJob = scope.launch { openExternalVideo(context, file) }
+            }
 
             item {
                 Spacer(modifier = Modifier.height(36.dp))

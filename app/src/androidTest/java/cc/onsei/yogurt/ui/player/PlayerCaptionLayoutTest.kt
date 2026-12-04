@@ -19,8 +19,8 @@ import cc.onsei.yogurt.R
 import cc.onsei.yogurt.YogurtApplication
 import cc.onsei.yogurt.data.model.Track
 import cc.onsei.yogurt.data.model.Work
-import cc.onsei.yogurt.playback.PlaybackManager
 import cc.onsei.yogurt.subtitle.Cue
+import cc.onsei.yogurt.translation.SubtitleTask
 import cc.onsei.yogurt.translation.Checkpoint
 import cc.onsei.yogurt.translation.TranslationCache
 import cc.onsei.yogurt.translation.Window
@@ -58,7 +58,7 @@ class PlayerCaptionLayoutTest {
         val window = Window(0, 500)
         TranslationCache(file).save(Checkpoint(mutableMapOf(window to listOf(Cue(0.0, 5.0, caption))),
             plan = listOf(window, Window(500, 1000)), durationMs = 10000))
-        val manager = compose.runOnUiThread { PlaybackManager(app, app.preferencesRepository, app.libraryRepository, app.subtitles, app.subtitleNotifications).also { it.connect() } }
+        val manager = compose.runOnUiThread { app.playbackManager.also { it.connect() } }
         try {
             compose.setContent {
                 val density = LocalDensity.current.density
@@ -66,13 +66,17 @@ class PlayerCaptionLayoutTest {
                     Box(Modifier.size(width.dp, height.dp)) { NowPlayingScreen({}, manager) }
                 }
             }
-            compose.waitUntil(10000) { compose.runOnUiThread { manager.controller != null } }
+            compose.waitUntil(10000) { compose.runOnUiThread { manager.controller != null && manager.rememberProgress.value != null } }
             compose.runOnUiThread {
                 manager.playWork(Work(id = "layout", title = "作品"), listOf(track))
                 manager.controller?.pause()
             }
             compose.waitUntil(10000) { manager.translation.state.value.completed == 1 && manager.playerState.value.durationMs > 0 }
-            compose.runOnUiThread { manager.seekTo(1000) }
+            compose.onNodeWithText(caption, useUnmergedTree = true).assertDoesNotExist()
+            compose.runOnUiThread {
+                manager.translation.selectTask(SubtitleTask.CHINESE)
+                manager.seekTo(1000)
+            }
             val node = compose.onNodeWithText(caption, useUnmergedTree = true).assertIsDisplayed()
             val layouts = mutableListOf<TextLayoutResult>()
             node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
@@ -87,9 +91,10 @@ class PlayerCaptionLayoutTest {
             val time = compose.onNodeWithText("00:10", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             assertEquals(time.top, label.top, 1f)
         } finally {
-            compose.runOnUiThread { manager.disconnect() }
+            compose.runOnUiThread { manager.controller?.stop() }
             wave.delete()
             file.delete()
+            app.getSharedPreferences("subtitle-source", 0).edit().remove("$key.source").apply()
         }
     }
 }

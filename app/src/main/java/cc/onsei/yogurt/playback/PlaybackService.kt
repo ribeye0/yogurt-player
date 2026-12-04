@@ -5,6 +5,7 @@ import cc.onsei.yogurt.YogurtApplication
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
@@ -36,6 +37,22 @@ class PlaybackService : MediaSessionService() {
             .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true) // Pause on headphone disconnect
             .build()
+
+        val library = (application as YogurtApplication).libraryRepository
+        player.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (!player.isPlaying || !events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) return
+                val trackId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+                val time = System.currentTimeMillis()
+                serviceScope.launch {
+                    try {
+                        library.recordPlayedTrack(trackId, time)
+                    } catch (e: android.database.SQLException) {
+                        android.util.Log.w("Playback", "Could not save playback history", e)
+                    }
+                }
+            }
+        })
 
         serviceScope.launch {
             (application as YogurtApplication).preferencesRepository.isPauseOnUnplug.collect {

@@ -13,6 +13,41 @@ import org.junit.Test
 import java.io.File
 
 class OfflineTranslationTest {
+    @Test fun subtitleDefaultsFollowSuppliedFileAndRespectSavedChoices() = runBlocking {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as YogurtApplication
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        val engine = OfflineTranslation(app, scope, app.database)
+        val audio = Track(id = -System.nanoTime(), workId = "test", title = "Track", fileUri = "content://test/track")
+        val supplied = audio.copy(subtitleUri = "content://test/track.vtt")
+        val key = subtitleKey(audio)
+        val preferences = app.getSharedPreferences("subtitle-source", 0)
+        try {
+            withContext(Dispatchers.Main) {
+                engine.attach(audio)
+                assertEquals(SubtitleSource.HIDDEN, engine.state.value.source)
+                engine.attach(supplied)
+                assertEquals(SubtitleSource.SUPPLIED, engine.state.value.source)
+                engine.selectSource(SubtitleSource.HIDDEN)
+                engine.attach(null)
+                engine.attach(supplied)
+                assertEquals(SubtitleSource.HIDDEN, engine.state.value.source)
+                engine.selectTask(SubtitleTask.JAPANESE)
+                engine.attach(null)
+                engine.attach(audio)
+                assertEquals(SubtitleSource.GENERATED, engine.state.value.source)
+                assertEquals(SubtitleTask.JAPANESE, engine.state.value.task)
+
+                engine.attach(null)
+                preferences.edit().remove("$key.source").putBoolean(key, true).apply()
+                engine.attach(audio)
+                assertEquals(SubtitleSource.GENERATED, engine.state.value.source)
+            }
+        } finally {
+            scope.coroutineContext.job.cancelAndJoin()
+            preferences.edit().remove(key).remove("$key.source").remove("$key.task").apply()
+        }
+    }
+
     /** Opt-in test with a local GGML model and a Japanese listening fixture. */
     @Test fun importTranslatePauseResumeAndReload() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -40,6 +75,7 @@ class OfflineTranslationTest {
                 subtitleUri = Uri.fromFile(File(folder, "完整音軌.mp3.vtt")).toString())
             withContext(Dispatchers.Main) {
                 engine.attach(track)
+                engine.selectTask(SubtitleTask.CHINESE)
                 engine.generate()
             }
             val first = withTimeout(120000) { engine.state.first { it.completed > 0 || it.phase == TranslationPhase.ERROR } }

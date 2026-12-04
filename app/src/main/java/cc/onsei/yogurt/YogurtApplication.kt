@@ -2,6 +2,7 @@ package cc.onsei.yogurt
 
 import android.app.Application
 import cc.onsei.yogurt.data.db.YogurtDatabase
+import cc.onsei.yogurt.data.repository.GenreUpdates
 import cc.onsei.yogurt.data.repository.LibraryRepository
 import cc.onsei.yogurt.data.repository.WorkMetadataRepository
 import cc.onsei.yogurt.data.repository.hasCurrentMetadata
@@ -15,6 +16,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
+import cc.onsei.yogurt.download.DownloadRateLimiter
 
 class YogurtApplication : Application() {
 
@@ -26,7 +30,16 @@ class YogurtApplication : Application() {
         assets.open("dlsite-genres.json").bufferedReader().use { DlsiteGenreCatalog.parse(it.readText()) }
     }
 
+    private val genreUpdates by lazy {
+        GenreUpdates(database.workMetadataDao(),
+            getSharedPreferences("dlsite_genre_sync", MODE_PRIVATE))
+    }
+
     private val metadataScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal fun refreshGenreLabels() {
+        metadataScope.launch { genreUpdates.refreshIfDue() }
+    }
+
     internal val workMetadata by lazy { WorkMetadataRepository(database) }
 
     val libraryRepository: LibraryRepository by lazy {
@@ -41,6 +54,14 @@ class YogurtApplication : Application() {
     val preferencesRepository: cc.onsei.yogurt.data.repository.UserPreferencesRepository by lazy {
         cc.onsei.yogurt.data.repository.UserPreferencesRepository(applicationContext)
     }
+
+    internal val downloadLimiter by lazy {
+        DownloadRateLimiter(preferencesRepository.downloadRateMiB.stateIn(metadataScope, SharingStarted.Eagerly, null))
+    }
+
+    internal val workDirectories by lazy { cc.onsei.yogurt.data.repository.WorkDirectories(this) }
+
+    internal val appUpdater by lazy { cc.onsei.yogurt.update.AppUpdater(this, preferencesRepository) }
 
     val subtitleNotifications by lazy { TranslationNotifications(this) }
     val subtitles by lazy {
@@ -60,13 +81,16 @@ class YogurtApplication : Application() {
 
     val downloadManager: cc.onsei.yogurt.download.DownloadManager by lazy {
         cc.onsei.yogurt.download.DownloadManager(this, libraryRepository, database.downloadDao(),
-            cc.onsei.yogurt.download.downloadNetwork(this, preferencesRepository), cc.onsei.yogurt.dlsite.DlsiteDownloads())
+            cc.onsei.yogurt.download.downloadNetwork(this, preferencesRepository), cc.onsei.yogurt.dlsite.DlsiteDownloads(throttle = downloadLimiter::consume),
+            newDestination = { workDirectories.destinationForNewTask().toString() })
     }
 
     override fun onCreate() {
         super.onCreate()
         instance = this
         metadataScope.launch { libraryRepository.backfillSourceFolders(this@YogurtApplication) }
+        // Reconcile a pending download and reclaim its APK after an installed update.
+        metadataScope.launch { appUpdater }
         // Replay any local publication interrupted between the directory rename and Room commit.
         downloadManager
     }

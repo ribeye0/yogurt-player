@@ -28,8 +28,13 @@ android {
         applicationId = "cc.onsei.yogurt"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        val releaseVersion = providers.gradleProperty("yogurtVersion").getOrElse("0.1.0")
+        require(releaseVersion.matches(Regex("""(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){2}"""))) {
+            "Expected a stable major.minor.patch version (each component 0–999)"
+        }
+        val (major, minor, patch) = releaseVersion.split('.').map(String::toInt)
+        versionCode = major * 1_000_000 + minor * 1_000 + patch + 1
+        versionName = releaseVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

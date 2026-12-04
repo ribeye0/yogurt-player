@@ -34,6 +34,9 @@ class DirectoryPlaybackEntryTest {
         for (name in listOf("Check2", "Check10")) {
             wav.resolve("$name.wav").outputStream().use { it.write(header.array()); it.write(ByteArray(dataSize)) }
         }
+        val art = android.graphics.Bitmap.createBitmap(32, 32, android.graphics.Bitmap.Config.ARGB_8888)
+        wav.resolve("Art.png").outputStream().use { art.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        art.recycle()
         dir.resolve("MP3").apply { mkdir() }.resolve("Check10.mp3").createNewFile()
         val work = runBlocking { repo.importFromDirectory(app, dir).getOrThrow() }
         val track = runBlocking { repo.getTracksForWork(work.id).first().single { it.title == "Check2" } }
@@ -71,6 +74,14 @@ class DirectoryPlaybackEntryTest {
             list.performScrollToNode(hasText("Check2.wav"))
             compose.onNodeWithText("Check2.wav").performClick()
             expectPlayingFrom(7300)
+            list.performScrollToNode(hasText("Art.png"))
+            compose.onNodeWithText("Art.png").performClick()
+            compose.onNodeWithContentDescription("Art.png").assertIsDisplayed()
+            val position = player.playerState.value.positionMs
+            compose.waitUntil(3000) {
+                val state = player.playerState.value
+                state.isPlaying && state.currentTrack?.id == track.id && state.positionMs > position
+            }
         } finally {
             compose.runOnUiThread { player.controller?.stop(); vm.viewModelScope.cancel() }
             runBlocking { app.preferencesRepository.setRememberProgress(original); repo.deleteWork(work) }

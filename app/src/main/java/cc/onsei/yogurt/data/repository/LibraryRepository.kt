@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract as Docs
 import androidx.room.withTransaction
+import cc.onsei.yogurt.data.db.WorkAttachment
 import cc.onsei.yogurt.data.db.voiceRoles
 import cc.onsei.yogurt.data.db.YogurtDatabase
 import cc.onsei.yogurt.data.model.Track
@@ -66,11 +67,11 @@ class LibraryRepository(
 
     internal suspend fun findByProduct(id: String) = workDao.findByProduct(id)
 
+    internal fun getAttachments(workId: String) = database.attachmentDao().observe(workId)
+
     fun getTracksForWork(workId: String): Flow<List<Track>> = trackDao.getTracksForWork(workId)
 
-    suspend fun toggleFavorite(workId: String, isFavorite: Boolean) {
-        workDao.updateFavorite(workId, isFavorite)
-    }
+    internal val favorites = database.favoriteDao()
 
     suspend fun updateTrackPosition(trackId: Long, positionMs: Long) {
         trackDao.updatePlaybackPosition(trackId, positionMs)
@@ -78,12 +79,12 @@ class LibraryRepository(
 
     suspend fun savePlaybackProgress(trackId: Long, position: Long) = database.withTransaction {
         trackDao.updatePlaybackPosition(trackId, position)
-        workDao.touchTrackWork(trackId, System.currentTimeMillis())
+        workDao.rememberTrack(trackId)
     }
 
-    suspend fun updateWorkLastPlayed(workId: String) {
-        workDao.updateLastPlayed(workId, System.currentTimeMillis())
-    }
+    internal fun recentlyPlayed() = workDao.getRecentlyPlayed()
+
+    internal suspend fun recordPlayedTrack(trackId: Long, time: Long) = workDao.recordPlayedTrack(trackId, time)
 
     suspend fun deleteWork(work: Work) {
         workDao.deleteWork(work)
@@ -113,6 +114,46 @@ class LibraryRepository(
         RescanResult(successes, failures, skippedSources)
     }
 
+    /** Each immediate child is one work. A selected RJ folder is itself a work. */
+    internal suspend fun scanRoots(context: Context, roots: Set<String>, isSelected: suspend (String) -> Boolean): RescanResult = withContext(Dispatchers.IO) {
+        val known = getAllWorks().first().mapNotNull { it.localPath }.filter { it.startsWith("content://") }
+            .map(Uri::parse).filter(Docs::isTreeUri).associateBy { it.authority to documentId(it) }
+        val visited = mutableSetOf<Pair<String?, String>>()
+        var scanned = 0
+        var failed = 0
+        var skipped = 0
+        for (root in roots.sorted()) {
+            try {
+                if (!isSelected(root)) continue
+                val uri = Uri.parse(root)
+                val name = documentName(context.contentResolver, treeDocument(uri)) ?: throw java.io.IOException()
+                val works = if (workFolderId.containsMatchIn(name)) listOf(uri) else
+                    folderChildren(context.contentResolver, uri).filter { it.directory && !it.name.startsWith(".yogurt-") }
+                        .map { it.uri }
+                for (child in works) {
+                    if (!isSelected(root)) break
+                    val key = child.authority to documentId(child)
+                    if (!visited.add(key)) continue
+                    val existing = known[key]
+                    // Prefer an existing usable grant to keep playback and sidecar URIs stable.
+                    val source = existing?.takeIf {
+                        context.checkUriPermission(treeDocument(it), android.os.Process.myPid(), android.os.Process.myUid(),
+                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    } ?: child
+                    val result = importFromFolder(context, source, replaceSource = existing?.toString())
+                    when (result.exceptionOrNull()) {
+                        null -> scanned++
+                        is NoSupportedAudio -> Unit
+                        is LibrarySourceConflict -> skipped++
+                        else -> failed++
+                    }
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { failed++ }
+        }
+        RescanResult(scanned, failed, skipped)
+    }
+
     private val importLock = Mutex()
 
     suspend fun importFromFolder(context: Context, treeUri: Uri, replaceSource: String? = null): Result<Work> =
@@ -127,6 +168,9 @@ class LibraryRepository(
             publish()
             readDirectory(directory)
         }
+
+    internal suspend fun publishTreeAndImport(context: Context, title: String?, replaceSource: String?, publish: suspend () -> Uri) =
+        import(context, title, replaceSource) { readTree(context.contentResolver, publish()) }
 
     private suspend fun import(context: Context, title: String?, replaceSource: String?, readSource: suspend () -> LibrarySource): Result<Work> =
         withContext(Dispatchers.IO) {
@@ -143,16 +187,23 @@ class LibraryRepository(
             }
         }
 
-    /** Older imports stored only one file from a WAV/MP3 pair. Upgrade each source on first open. */
+    /** Populate missing file indexes on first open, sharing the import and rescan lock. */
     internal suspend fun ensureAllAudioIndexed(context: Context, workId: String): Boolean = withContext(Dispatchers.IO) {
         try {
             importLock.withLock {
                 val work = workDao.getWorkById(workId) ?: return@withLock
                 val path = work.localPath ?: return@withLock
-                if (work.allAudioFilesIndexed) return@withLock
+                if (work.allAudioFilesIndexed && work.attachmentsIndexed) return@withLock
                 val source = if (path.startsWith("content://")) readTree(context.contentResolver, Uri.parse(path))
                     else readDirectory(File(path))
-                indexSource(context, source, null)
+                if (work.allAudioFilesIndexed) {
+                    database.withTransaction {
+                        if (workDao.getWorkById(workId)?.localPath == path) {
+                            replaceAttachments(workId, source.files)
+                            workDao.markAttachmentsIndexed(workId)
+                        }
+                    }
+                } else indexSource(context, source, null)
             }
             true
         } catch (e: CancellationException) {
@@ -172,6 +223,7 @@ class LibraryRepository(
     private suspend fun applyScan(source: LibrarySource, scan: LibraryScan, title: String?, replaceSource: String?): Work {
         val dlsiteId = WorkIdParser.parse(source.name) ?: workFolderId.find(source.name)?.value?.uppercase()
         val previous = workDao.findBySource(source.location) ?: dlsiteId?.let { workDao.findByProduct(it) }
+            ?: replaceSource?.takeIf { sameFolderDocument(it, source.location) }?.let { workDao.findBySource(it) }
         val previousRoot = previous?.localPath
         if (previousRoot != null && previousRoot != source.location && previousRoot != replaceSource) {
             throw LibrarySourceConflict(dlsiteId ?: previous.id, previousRoot, source.location)
@@ -181,8 +233,10 @@ class LibraryRepository(
             dlsiteWorkId = dlsiteId, workType = "SOU")
         val scannedWork = work.copy(title = if (work.dlsiteTitle == null) title ?: work.title else work.title,
             dlsiteWorkId = work.dlsiteWorkId ?: dlsiteId, localPath = source.location, coverUri = scan.cover?.uri,
-            allAudioFilesIndexed = true, folderKey = source.folder.key, folderName = source.folder.name)
+            allAudioFilesIndexed = true, attachmentsIndexed = true, folderKey = source.folder.key, folderName = source.folder.name)
         if (previous == null) workDao.insertWork(scannedWork)
+
+        val attachmentsChanged = replaceAttachments(work.id, source.files)
 
         val records = trackDao.scanRecords(work.id)
         val byUri = records.associateBy { it.fileUri }
@@ -191,7 +245,7 @@ class LibraryRepository(
         fun recordFor(file: LibraryFile) = byUri[file.uri] ?: byPath[scanPath(file)]?.singleOrNull()
             ?: previousRoot?.takeIf { it == replaceSource }?.let { byPath[it + "#" + Uri.encode(file.path)]?.singleOrNull() }
         val seen = mutableSetOf<Long>()
-        var changed = scannedWork != previous
+        var changed = scannedWork != previous || attachmentsChanged
         for ((index, item) in scan.tracks.withIndex()) {
             val audio = item.audio
             val existing = recordFor(audio)
@@ -218,6 +272,24 @@ class LibraryRepository(
             return updated
         }
         return scannedWork
+    }
+
+    private suspend fun replaceAttachments(workId: String, files: List<LibraryFile>): Boolean {
+        val dao = database.attachmentDao()
+        val remaining = dao.indexed(workId).associateByTo(HashMap()) { it.path }
+        val added = mutableListOf<WorkAttachment>()
+        val updated = mutableListOf<WorkAttachment>()
+        for (file in files) {
+            val mime = attachmentMime(file.extension) ?: continue
+            val prior = remaining.remove(file.path)
+            if (prior == null) added.add(WorkAttachment(workId, file.path, file.uri, mime))
+            else if (prior.uri != file.uri || prior.mime != mime) updated.add(prior.copy(uri = file.uri, mime = mime))
+        }
+        if (remaining.isEmpty() && added.isEmpty() && updated.isEmpty()) return false
+        remaining.keys.chunked(500).forEach { dao.remove(workId, it) }
+        if (added.isNotEmpty()) dao.insert(added)
+        if (updated.isNotEmpty()) dao.update(updated)
+        return true
     }
 
     private companion object {

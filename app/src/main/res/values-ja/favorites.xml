@@ -1,0 +1,24 @@
+<resources>
+    <string name="collection_original">お気に入り</string>
+    <string name="collection_manage">コレクションの管理</string>
+    <string name="collection_default">既定のコレクション</string>
+    <string name="collection_default_hint">作品カードのハートで追加するコレクションを選んでください。</string>
+    <string name="collection_create">コレクションを作成</string>
+    <string name="collection_name">コレクション名</string>
+    <string name="collection_rename">名前を変更</string>
+    <string name="collection_delete">コレクションを削除</string>
+    <string name="collection_delete_hint">「%1$s」を削除しますか？作品はライブラリと他のコレクションに残ります。</string>
+    <string name="collection_duplicate">この名前はすでに使われています。</string>
+    <string name="collection_actions">%1$s のオプション</string>
+    <string name="collection_add">コレクションに追加</string>
+    <string name="collection_copy">他のコレクションにコピー</string>
+    <string name="collection_remove">このコレクションから外す</string>
+    <string name="collection_remove_hint">選択した %1$d 作品を「%2$s」から外しますか？</string>
+    <string name="collection_selected">%1$d 件選択中</string>
+    <string name="collection_included">追加済み</string>
+    <string name="collection_heart_add">既定のコレクションに追加</string>
+    <string name="collection_heart_remove">既定のコレクションから外す</string>
+    <string name="collection_exit_selection">選択を終了</string>
+    <string name="collection_menu">コレクションメニューを開く</string>
+    <string name="collection_all_works">すべての作品</string>
+</resources>

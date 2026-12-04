@@ -5,7 +5,7 @@
     <string name="library_circles">Circles</string>
     <string name="library_folders">Folders</string>
     <string name="library_all">All</string>
-    <string name="library_recent">Recent</string>
+    <string name="library_recent">Recently played</string>
     <string name="library_favorites">Favorites</string>
     <string name="sort_added_desc">Newest first</string>
     <string name="sort_added_asc">Oldest first</string>
@@ -97,14 +97,14 @@
     <string name="clear_cache_hint">Remove cached images and web files to free up storage.</string>
     <string name="downloads_network">Downloads and network</string>
     <string name="about_player">Yogurt audio player</string>
-    <string name="official_site">Official website</string>
-    <string name="site_desc">onsei.cc · A community and library for independent audio works</string>
     <string name="filter_show_all">Show all audio</string>
     <string name="filter_threshold">Minimum audio duration</string>
     <string name="time_seconds">%1$d sec</string>
     <string name="time_minutes">%1$d min</string>
     <string name="shorter_than">Under %1$d sec</string>
     <string name="recommended_value">%1$s (recommended)</string>
+    <string name="language_traditional_chinese" translatable="false">繁體中文</string>
+    <string name="language_simplified_chinese" translatable="false">简体中文</string>
     <string name="app_language">App language</string>
     <string name="language_hint">Choose the language used in Yogurt.</string>
     <string name="player_close">Close player</string>
@@ -122,4 +122,6 @@
     <string name="search_close">Close search</string>
     <string name="favorite">Favorite</string>
     <string name="navigate_back">Back</string>
+    <string name="back_to_library">Back to library</string>
+    <string name="recent_works_empty">Works you play will appear here.</string>
 </resources>

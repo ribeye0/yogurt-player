@@ -32,6 +32,7 @@ internal class DlsiteDownloads(
     private val client: OkHttpClient = OkHttpClient.Builder().connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build(),
     private val cookies: StoreCookies = WebViewCookies,
+    private val throttle: suspend (Int) -> Unit = {},
 ) : ArchiveSource {
     private val store = "https://www.dlsite.com".toHttpUrl()
     private val hosts = setOf("www.dlsite.com", "login.dlsite.com", "play.dlsite.com", "download.dlsite.com")
@@ -127,6 +128,7 @@ internal class DlsiteDownloads(
                     val n = try { input.read(buffer) } catch (e: IOException) { throw InterruptedBody(e) }
                     if (n < 0) break
                     if (total >= 0 && n > total - count) throw RangeMismatch()
+                    throttle(n)
                     output.write(buffer, 0, n)
                     count += n
                     progress(count, total)

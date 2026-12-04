@@ -1,0 +1,20 @@
+<resources>
+    <string name="work_directories">作品フォルダ</string>
+    <string name="add_work_directory">スキャンするフォルダを追加</string>
+    <string name="work_directory_hint">各サブフォルダを一つの作品として読み込みます。RJ 作品のフォルダも直接選べます。</string>
+    <string name="remove_work_directory">%1$s をスキャン対象から外す</string>
+    <string name="work_scanning">作品をスキャン中…</string>
+    <string name="scan_roots_hint">新しい作品を探してトラックを更新します。フォルダを外しても取り込み済みの作品は残ります。</string>
+    <string name="dl_folder">DLsite のダウンロード先</string>
+    <string name="dl_default_folder">既定の保存先（%1$s）に戻す</string>
+    <string name="folder_access_failed">フォルダにアクセスできません。選び直してください。</string>
+    <string name="folder_regrant">保存先 %1$s へのアクセスを許可してください。既定の保存先には Music を選べます。</string>
+    <string name="internal_storage_label">内部ストレージ</string>
+    <string name="download_rate">ダウンロード速度の上限</string>
+    <string name="rate_unlimited">無制限</string>
+    <string name="download_rate_hint">DLsite 作品と字幕モデルのダウンロードに共通の上限を設定します。0 は無制限です。小数点以下 2 桁まで入力できます。</string>
+    <string name="selected_work_directories">選択中のフォルダ</string>
+    <string name="no_work_directories">スキャン対象のフォルダがありません</string>
+    <string name="remove_scan_root">外す</string>
+    <string name="directory_remove_failed">変更を保存できませんでした。もう一度お試しください。</string>
+</resources>

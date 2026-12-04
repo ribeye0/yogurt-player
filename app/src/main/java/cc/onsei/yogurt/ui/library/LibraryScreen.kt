@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.RemoveCircleOutline
+import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Check
@@ -89,6 +98,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected as selectionState
+import cc.onsei.yogurt.data.db.CollectionOption
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -120,7 +133,7 @@ import coil.compose.AsyncImage
  * 3. 社團 (Artists / Circles): Grouped by maker/circle or CV with track & album counts.
  * 4. 資料夾 (Folders): Grouped by local directory hierarchy.
  *
- * Plus SaltUI sub-filters (全部/最近播放/收藏), 6-way sorting, and tactile micro-flat aesthetics.
+ * Plus SaltUI sub-filters (全部/收藏), 6-way sorting, and tactile micro-flat aesthetics.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,17 +142,55 @@ fun LibraryScreen(
     viewModel: LibraryViewModel = viewModel(),
 ) {
     val haptic = LocalHapticFeedback.current
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsState(context = Dispatchers.Main.immediate)
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
-    val searchInput by viewModel.searchInput.collectAsState()
+    val searchInput by viewModel.searchInput.collectAsState(context = Dispatchers.Main.immediate)
     var editingSearch by rememberSaveable { mutableStateOf(false) }
-    val isSearchActive = editingSearch || searchInput.isNotEmpty()
+    val showingHistory by viewModel.showingHistory.collectAsState(context = Dispatchers.Main.immediate)
+    val isSearchActive = !showingHistory && (editingSearch || searchInput.isNotEmpty())
     fun closeSearch() {
         viewModel.onSearchQueryChanged("")
         editingSearch = false
     }
+    BackHandler(enabled = showingHistory, onBack = viewModel::closeHistory)
     BackHandler(enabled = isSearchActive) { closeSearch() }
+
+    val scope = rememberCoroutineScope()
+    val collection = uiState.activeCollection?.takeIf { !showingHistory && uiState.selectedFilter == LibraryFilter.Favorites }
+    val selectedIds by viewModel.selectedWorkIds.collectAsState(context = Dispatchers.Main.immediate)
+    val selected = remember(selectedIds, uiState.filteredWorks) {
+        if (selectedIds.isEmpty()) emptySet() else selectedIds.intersect(uiState.filteredWorks.map { it.id }.toSet())
+    }
+    val selecting = selected.isNotEmpty() && uiState.currentTab == LibraryCategoryTab.Works
+    var choosingTarget by rememberSaveable { mutableStateOf(false) }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    fun finishSelection() {
+        viewModel.selectWorks(emptySet())
+        choosingTarget = false
+        removing = false
+    }
+    BackHandler(enabled = selecting) { finishSelection() }
+    if (selecting && choosingTarget) {
+        val options = remember(uiState.collections, selected) {
+            uiState.collections.map { CollectionOption(it.collection, it.workIds.containsAll(selected)) }
+        }
+        CollectionPicker(options, viewModel.favorites, selected,
+            if (collection == null) R.string.collection_add else R.string.collection_copy,
+            onDismiss = { choosingTarget = false }, sourceId = collection?.collection?.id, onAdded = ::finishSelection)
+    }
+    if (selecting && removing && collection != null) {
+        AlertDialog(onDismissRequest = { removing = false }, title = { Text(stringResource(R.string.collection_remove)) },
+            text = { Text(stringResource(R.string.collection_remove_hint, selected.size,
+                collection.collection.name ?: stringResource(R.string.collection_original))) },
+            confirmButton = { TextButton(onClick = {
+                scope.launch {
+                    viewModel.favorites.setMembership(collection.collection.id, selected, false)
+                    finishSelection()
+                }
+            }) { Text(stringResource(android.R.string.ok)) } },
+            dismissButton = { TextButton(onClick = { removing = false }) { Text(stringResource(android.R.string.cancel)) } })
+    }
 
     val locale = productLocale(LocalConfiguration.current.locales[0])
     val requested = remember(locale) { mutableSetOf<Pair<String, String>>() }
@@ -180,306 +231,350 @@ fun LibraryScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            if (isSearchActive) {
-                TopAppBar(
-                    title = {
-                        TextField(
-                            value = searchInput,
-                            onValueChange = { viewModel.onSearchQueryChanged(it) },
-                            placeholder = { Text(stringResource(R.string.library_search_hint), maxLines = 1) },
-                            singleLine = true,
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent,
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    },
-                    actions = {
-                        IconButton(onClick = {
-                            closeSearch()
-                        }) {
-                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.search_close))
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    )
-                )
-            } else {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text = stringResource(R.string.nav_library),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = stringResource(R.string.library_summary, uiState.totalWorkCount, uiState.totalTrackCount),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    actions = {
-                        // Shuffle All Button
-                        IconButton(onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            viewModel.shuffleAll()
-                        }) {
-                            Icon(
-                                Icons.Default.Shuffle,
-                                contentDescription = stringResource(R.string.shuffle),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        // Sort Menu Button
-                        IconButton(onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            showSortSheet = true
-                        }) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.Sort,
-                                contentDescription = stringResource(R.string.sort_by),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        // Search Button
-                        IconButton(onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            editingSearch = true
-                        }) {
-                            Icon(
-                                Icons.Default.Search,
-                                contentDescription = stringResource(R.string.search),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        // Import Work Button
-                        IconButton(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                folderPickerLauncher.launch(null)
-                            }
-                        ) {
-                            if (uiState.isImporting) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            } else {
-                                Icon(
-                                    Icons.Default.CreateNewFolder,
-                                    contentDescription = stringResource(R.string.import_work),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    )
-                )
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            // Salt Player Primary Category Tabs Bar (作品 / 音軌 / 社團 / 資料夾)
-            LibraryCategoryTabs(
-                currentTab = uiState.currentTab,
-                workCount = uiState.filteredWorks.size,
-                trackCount = when {
-                    uiState.currentTab == LibraryCategoryTab.Tracks -> uiState.trackItems.size
-                    searchInput.isBlank() -> uiState.totalTrackCount
-                    else -> null
-                },
-                circleCount = uiState.circleGroups.size,
-                folderCount = uiState.folderGroups.size,
-                onTabSelect = { tab ->
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    viewModel.setTab(tab)
-                }
-            )
-
-            if (uiState.filters.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    uiState.filters.forEach { filter ->
-                        InputChip(selected = true, onClick = { viewModel.remove(filter) },
-                            label = { Text(remember(filter, uiState.metadata, locale) {
-                                filter.displayToken(uiState.metadata.values, locale)
-                            }) },
-                            trailingIcon = { Icon(Icons.Default.Close, stringResource(R.string.library_remove_filter),
-                                modifier = Modifier.size(16.dp)) })
-                    }
-                }
-            }
-
-            uiState.selectedCircleFilter?.let { circle ->
-                GroupFilterChip(stringResource(R.string.work_circle, circle.ifEmpty { stringResource(R.string.unknown_circle) })) { viewModel.setCircleFilter(null) }
-            }
-            uiState.selectedFolderFilter?.let { folder ->
-                GroupFilterChip(stringResource(R.string.library_folder_filter, if (folder.isEmpty()) stringResource(R.string.local_storage) else uiState.selectedFolderName ?: folder)) {
-                    viewModel.setFolderFilter(null)
-                }
-            }
-
-            // Sub-Filters Row: 全部 / 最近播放 / 收藏 (shown for Works & Tracks)
-            if (uiState.currentTab == LibraryCategoryTab.Works || uiState.currentTab == LibraryCategoryTab.Tracks) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    LibraryFilter.entries.forEach { filter ->
-                        val selected = filter == uiState.selectedFilter
-                        FilterChip(
-                            selected = selected,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.setFilter(filter)
-                            },
-                            label = {
-                                Text(
-                                    text = stringResource(filter.label),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                )
-                            },
-                            shape = RoundedCornerShape(20.dp),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = selected,
-                                borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            )
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    // Current sort order chip hint
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        modifier = Modifier.clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            showSortSheet = true
-                        }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.Sort,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = if (uiState.currentTab == LibraryCategoryTab.Tracks) stringResource(uiState.trackSortOrder.label)
-                                    else stringResource(uiState.sortOrder.label),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Body Content based on active tab
-            if (uiState.works.isEmpty()) {
-                EmptyLibrary(
-                    onImportClick = { folderPickerLauncher.launch(null) },
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                Box(modifier = Modifier.weight(1f)) {
-                    when (uiState.currentTab) {
-                        LibraryCategoryTab.Works -> {
-                            WorksGridView(
-                                works = uiState.filteredWorks,
-                                metadata = uiState.metadata,
-                                onFilter = viewModel::include,
-                                locale = locale,
-                                requestMetadata = ::requestMissing,
-                                onWorkClick = onWorkClick,
-                                onToggleFavorite = { work ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    viewModel.toggleFavorite(work)
-                                }
-                            )
-                        }
-                        LibraryCategoryTab.Tracks -> {
-                            TracksListView(
-                                trackItems = uiState.trackItems,
-                                onTrackClick = { item ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    viewModel.playTrack(context, item.track)
-                                }
-                            )
-                        }
-                        LibraryCategoryTab.Circles -> {
-                            CirclesListView(
-                                circleGroups = uiState.circleGroups,
-                                onCircleClick = { group ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    viewModel.setCircleFilter(group.name)
-                                }
-                            )
-                        }
-                        LibraryCategoryTab.Folders -> {
-                            FoldersListView(
-                                folderGroups = uiState.folderGroups,
-                                onFolderClick = { group ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    viewModel.setFolderFilter(group.folderPath)
-                                }
-                            )
-                        }
-                    }
-                }
-            }
+    LibraryCollectionDrawer(uiState.collections, collection?.collection?.id,
+        allWorksSelected = !showingHistory && uiState.currentTab == LibraryCategoryTab.Works && uiState.selectedFilter == LibraryFilter.All &&
+            searchInput.isBlank() && uiState.selectedCircleFilter == null && uiState.selectedFolderFilter == null,
+        historySelected = showingHistory, onHistory = viewModel::showHistory, enableSwipe = !selecting,
+        favorites = viewModel.favorites, navigate = { id ->
+            editingSearch = false
+            viewModel.browseCollection(id)
+        }) { menuButton ->
+        if (showingHistory) {
+            val works by viewModel.recentlyPlayed.collectAsState(initial = null, context = Dispatchers.Main.immediate)
+            RecentWorksScreen(works, menuButton, onWorkClick)
+            return@LibraryCollectionDrawer
         }
+        Scaffold(
+            topBar = {
+                if (selecting) {
+                    TopAppBar(title = { Text(stringResource(R.string.collection_selected, selected.size)) },
+                        navigationIcon = {
+                            IconButton(onClick = ::finishSelection) { Icon(Icons.Default.Close, stringResource(R.string.collection_exit_selection)) }
+                        }, actions = {
+                            IconButton(onClick = { viewModel.selectWorks(uiState.filteredWorks.mapTo(mutableSetOf()) { it.id }) }) {
+                                Icon(Icons.Default.SelectAll, stringResource(R.string.batch_select_all))
+                            }
+                            IconButton(onClick = { choosingTarget = true }) {
+                                if (collection == null) Icon(Icons.AutoMirrored.Filled.PlaylistAdd, stringResource(R.string.collection_add))
+                                else Icon(Icons.Default.ContentCopy, stringResource(R.string.collection_copy))
+                            }
+                            if (collection != null) IconButton(onClick = { removing = true }) {
+                                Icon(Icons.Default.RemoveCircleOutline, stringResource(R.string.collection_remove))
+                            }
+                        })
+                } else if (isSearchActive) {
+                    TopAppBar(
+                        navigationIcon = menuButton,
+                        title = {
+                            TextField(
+                                value = searchInput,
+                                onValueChange = { viewModel.onSearchQueryChanged(it) },
+                                placeholder = { Text(stringResource(R.string.library_search_hint), maxLines = 1) },
+                                singleLine = true,
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        },
+                        actions = {
+                            IconButton(onClick = {
+                                closeSearch()
+                            }) {
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.search_close))
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                        )
+                    )
+                } else {
+                    TopAppBar(
+                        navigationIcon = menuButton,
+                        title = {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.nav_library),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = stringResource(R.string.library_summary, uiState.totalWorkCount, uiState.totalTrackCount),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        actions = {
+                            // Shuffle All Button
+                            IconButton(onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                viewModel.shuffleAll()
+                            }) {
+                                Icon(
+                                    Icons.Default.Shuffle,
+                                    contentDescription = stringResource(R.string.shuffle),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
 
-        // SaltUI Sort Order BottomSheet
-        if (showSortSheet) {
-            val dismiss = { showSortSheet = false }
-            val finish = {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                dismiss()
+                            // Sort Menu Button
+                            IconButton(onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                showSortSheet = true
+                            }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.Sort,
+                                    contentDescription = stringResource(R.string.sort_by),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            // Search Button
+                            IconButton(onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                editingSearch = true
+                            }) {
+                                Icon(
+                                    Icons.Default.Search,
+                                    contentDescription = stringResource(R.string.search),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            // Import Work Button
+                            IconButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    folderPickerLauncher.launch(null)
+                                }
+                            ) {
+                                if (uiState.isImporting) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Default.CreateNewFolder,
+                                        contentDescription = stringResource(R.string.import_work),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                        )
+                    )
+                }
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (!selecting) {
+                    // Salt Player Primary Category Tabs Bar (作品 / 音軌 / 社團 / 資料夾)
+                    LibraryCategoryTabs(
+                        currentTab = uiState.currentTab,
+                        workCount = uiState.filteredWorks.size,
+                        trackCount = when {
+                            uiState.currentTab == LibraryCategoryTab.Tracks -> uiState.trackItems.size
+                            searchInput.isBlank() -> uiState.totalTrackCount
+                            else -> null
+                        },
+                        circleCount = uiState.circleGroups.size,
+                        folderCount = uiState.folderGroups.size,
+                        onTabSelect = { tab ->
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.setTab(tab)
+                        }
+                    )
+
+                    if (uiState.filters.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            uiState.filters.forEach { filter ->
+                                InputChip(selected = true, onClick = { viewModel.remove(filter) },
+                                    label = { Text(remember(filter, uiState.metadata, locale) {
+                                        filter.displayToken(uiState.metadata.values, locale)
+                                    }) },
+                                    trailingIcon = { Icon(Icons.Default.Close, stringResource(R.string.library_remove_filter),
+                                        modifier = Modifier.size(16.dp)) })
+                            }
+                        }
+                    }
+
+                    uiState.selectedCircleFilter?.let { circle ->
+                        GroupFilterChip(stringResource(R.string.work_circle, circle.ifEmpty { stringResource(R.string.unknown_circle) })) { viewModel.setCircleFilter(null) }
+                    }
+                    uiState.selectedFolderFilter?.let { folder ->
+                        GroupFilterChip(stringResource(R.string.library_folder_filter, if (folder.isEmpty()) stringResource(R.string.local_storage) else uiState.selectedFolderName ?: folder)) {
+                            viewModel.setFolderFilter(null)
+                        }
+                    }
+
+                    // Sub-Filters Row: 全部 / 收藏 (shown for Works & Tracks)
+                    if (uiState.currentTab == LibraryCategoryTab.Works || uiState.currentTab == LibraryCategoryTab.Tracks) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            LibraryFilter.entries.forEach { filter ->
+                                val selected = filter == uiState.selectedFilter
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.setFilter(filter)
+                                    },
+                                    label = {
+                                        Text(
+                                            text = stringResource(filter.label),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ),
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = selected,
+                                        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    )
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.weight(1f))
+
+                            // Current sort order chip hint
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                                modifier = Modifier.clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    showSortSheet = true
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.Sort,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = if (uiState.currentTab == LibraryCategoryTab.Tracks) stringResource(uiState.trackSortOrder.label)
+                                            else stringResource(uiState.sortOrder.label),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (uiState.selectedFilter == LibraryFilter.Favorites &&
+                        uiState.currentTab in listOf(LibraryCategoryTab.Works, LibraryCategoryTab.Tracks)) {
+                        CollectionBar(uiState.collections, collection, viewModel.favorites, viewModel::openCollection)
+                    }
+                }
+
+                // Body Content based on active tab
+                if (uiState.works.isEmpty()) {
+                    EmptyLibrary(
+                        onImportClick = { folderPickerLauncher.launch(null) },
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    Box(modifier = Modifier.weight(1f)) {
+                        when (uiState.currentTab) {
+                            LibraryCategoryTab.Works -> {
+                                WorksGridView(
+                                    works = uiState.filteredWorks,
+                                    metadata = uiState.metadata,
+                                    onFilter = viewModel::include,
+                                    locale = locale,
+                                    requestMetadata = ::requestMissing,
+                                    onWorkClick = { if (selecting) viewModel.toggleWorkSelection(it) else onWorkClick(it) },
+                                    selected = selected,
+                                    defaultFavorites = uiState.defaultFavorites,
+                                    onLongClick = viewModel::toggleWorkSelection,
+                                    onToggleFavorite = { work ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.toggleFavorite(work)
+                                    }
+                                )
+                            }
+                            LibraryCategoryTab.Tracks -> {
+                                TracksListView(
+                                    trackItems = uiState.trackItems,
+                                    onTrackClick = { item ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.playTrack(context, item.track)
+                                    }
+                                )
+                            }
+                            LibraryCategoryTab.Circles -> {
+                                CirclesListView(
+                                    circleGroups = uiState.circleGroups,
+                                    onCircleClick = { group ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.setCircleFilter(group.name)
+                                    }
+                                )
+                            }
+                            LibraryCategoryTab.Folders -> {
+                                FoldersListView(
+                                    folderGroups = uiState.folderGroups,
+                                    onFolderClick = { group ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.setFolderFilter(group.folderPath)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             }
-            if (uiState.currentTab == LibraryCategoryTab.Tracks) {
-                SortOrderBottomSheet(TrackSortOrder.entries, uiState.trackSortOrder, { stringResource(it.label) },
-                    { viewModel.setTrackSortOrder(it); finish() }, dismiss)
-            } else {
-                SortOrderBottomSheet(LibrarySortOrder.entries, uiState.sortOrder, { stringResource(it.label) },
-                    { viewModel.setSortOrder(it); finish() }, dismiss)
+
+            // SaltUI Sort Order BottomSheet
+            if (showSortSheet) {
+                val dismiss = { showSortSheet = false }
+                val finish = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    dismiss()
+                }
+                if (uiState.currentTab == LibraryCategoryTab.Tracks) {
+                    SortOrderBottomSheet(TrackSortOrder.entries, uiState.trackSortOrder, { stringResource(it.label) },
+                        { viewModel.setTrackSortOrder(it); finish() }, dismiss)
+                } else {
+                    SortOrderBottomSheet(LibrarySortOrder.entries, uiState.sortOrder, { stringResource(it.label) },
+                        { viewModel.setSortOrder(it); finish() }, dismiss)
+                }
             }
         }
     }
@@ -570,6 +665,9 @@ private fun WorksGridView(
     locale: String,
     requestMetadata: (Work) -> Unit,
     onWorkClick: (String) -> Unit,
+    selected: Set<String>,
+    defaultFavorites: Set<String>,
+    onLongClick: (String) -> Unit,
     onToggleFavorite: (Work) -> Unit,
 ) {
     if (works.isEmpty()) {
@@ -593,7 +691,10 @@ private fun WorksGridView(
                 locale = locale,
                 onFilter = onFilter,
                 work = work,
+                selected = if (selected.isEmpty()) null else work.id in selected,
+                inDefault = work.id in defaultFavorites,
                 onClick = { onWorkClick(work.id) },
+                onLongClick = { onLongClick(work.id) },
                 onToggleFavorite = { onToggleFavorite(work) }
             )
         }
@@ -926,26 +1027,31 @@ private fun FoldersListView(
  * SaltUI-style WorkCard:
  * Squircle corners, subtle stroke, floating RJ pill, clean typography, favorite toggle button.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun WorkCard(
     work: Work,
     metadata: WorkCardMetadata?,
     locale: String,
     onFilter: (SearchField, String) -> Unit,
+    selected: Boolean?,
+    inDefault: Boolean,
+    onLongClick: () -> Unit,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .semantics { if (selected != null) selectionState = selected },
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(
-            width = Dp.Hairline,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            width = if (selected == true) 2.dp else Dp.Hairline,
+            color = if (selected == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -991,7 +1097,12 @@ private fun WorkCard(
                 }
 
                 // Floating Favorite Heart Button
-                Surface(
+                if (selected != null) {
+                    Surface(Modifier.align(Alignment.TopEnd).padding(6.dp), shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface) {
+                        androidx.compose.material3.Checkbox(selected, onCheckedChange = null, modifier = Modifier.padding(4.dp))
+                    }
+                } else Surface(
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
                     shape = CircleShape,
                     modifier = Modifier
@@ -1002,9 +1113,9 @@ private fun WorkCard(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (work.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            contentDescription = stringResource(R.string.favorite),
-                            tint = if (work.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            imageVector = if (inDefault) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = stringResource(if (inDefault) R.string.collection_heart_remove else R.string.collection_heart_add),
+                            tint = if (inDefault) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1026,22 +1137,27 @@ private fun WorkCard(
                 )
 
                 work.circleName?.takeIf { it.isNotBlank() }?.let { circle ->
-                    WorkCreditRow(stringResource(R.string.work_circle_label), listOf(circle)) {
-                        onFilter(SearchField.Circle, it)
-                    }
+                    WorkCreditRow(stringResource(R.string.work_circle_label), listOf(circle), if (selected != null) null else { name ->
+                        onFilter(SearchField.Circle, name)
+                    })
                 }
                 if (metadata != null) {
                     if (metadata.voices.isNotEmpty()) {
-                        WorkCreditRow(stringResource(R.string.work_voices), metadata.voices) {
-                            onFilter(SearchField.Va, it)
-                        }
+                        WorkCreditRow(stringResource(R.string.work_voices), metadata.voices, if (selected != null) null else { name ->
+                            onFilter(SearchField.Va, name)
+                        })
                     }
                     if (metadata.tags.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
-                        GenreChips(metadata.tags, locale) { tag ->
-                            if (tag.id != null) onFilter(SearchField.Genre, tag.id.toString())
-                            else onFilter(SearchField.Tag, tag.name)
-                        }
+                        GenreChips(
+                            metadata.tags, locale,
+                            labelStyle = MaterialTheme.typography.labelSmall,
+                            horizontalPadding = 5.dp,
+                            onClick = if (selected != null) null else { tag ->
+                                if (tag.id != null) onFilter(SearchField.Genre, tag.id.toString())
+                                else onFilter(SearchField.Tag, tag.name)
+                            },
+                        )
                     }
                 }
             }
@@ -1051,12 +1167,12 @@ private fun WorkCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WorkCreditRow(label: String, names: List<String>, onNameClick: (String) -> Unit) {
+private fun WorkCreditRow(label: String, names: List<String>, onNameClick: ((String) -> Unit)?) {
     FlowRow(modifier = Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, Modifier.alignByBaseline().padding(vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         names.forEach { name ->
-            Text(name, Modifier.alignByBaseline().clickable { onNameClick(name) }.padding(vertical = 2.dp),
+            Text(name, Modifier.alignByBaseline().then(if (onNameClick == null) Modifier else Modifier.clickable { onNameClick(name) }).padding(vertical = 2.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
     }

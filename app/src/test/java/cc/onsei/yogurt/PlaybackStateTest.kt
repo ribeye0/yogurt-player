@@ -13,6 +13,7 @@ class PlaybackStateTest {
 
     @Test
     fun `repeat mode cycle progression`() {
+        assertEquals(Player.REPEAT_MODE_OFF, cc.onsei.yogurt.playback.PlayerState().repeatMode)
         assertEquals(Player.REPEAT_MODE_ONE, nextRepeatMode(Player.REPEAT_MODE_ALL))
         assertEquals(Player.REPEAT_MODE_OFF, nextRepeatMode(Player.REPEAT_MODE_ONE))
         assertEquals(Player.REPEAT_MODE_ALL, nextRepeatMode(Player.REPEAT_MODE_OFF))

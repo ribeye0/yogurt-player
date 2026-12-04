@@ -96,12 +96,14 @@ class DeleteSubtitlesTest {
                 engine.attach(other)
             }
             assertEquals(SubtitleTask.CHINESE.name, awaitCues().cues.single().text)
+            assertEquals(SubtitleSource.HIDDEN, engine.state.value.source)
+            assertEquals(emptyList<Cue>(), engine.state.value.displayCues)
             assertTrue(path(other, SubtitleTask.CHINESE).isFile)
             assertFalse(path(track, SubtitleTask.JAPANESE).exists())
             withContext(Dispatchers.Main) { engine.deleteGenerated(other, SubtitleTask.CHINESE) }
             withTimeout(5000) { engine.state.first { it.phase == TranslationPhase.IDLE } }
             assertEquals(emptyList<Cue>(), visible)
-            assertTrue(engine.state.value.selected)
+            assertEquals(SubtitleSource.HIDDEN, engine.state.value.source)
             assertFalse(path(other, SubtitleTask.CHINESE).exists())
         } finally {
             scope.coroutineContext.job.cancelAndJoin()

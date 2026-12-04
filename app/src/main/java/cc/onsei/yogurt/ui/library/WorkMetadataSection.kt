@@ -12,9 +12,11 @@ import cc.onsei.yogurt.dlsite.WorkIdParser
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.YogurtApplication
@@ -90,7 +92,13 @@ private fun CreditNames(label: String, names: List<String>, onClick: ((String) -
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun GenreChips(tags: List<LibraryTag>, locale: String, onClick: ((LibraryTag) -> Unit)? = null) {
+internal fun GenreChips(
+    tags: List<LibraryTag>,
+    locale: String,
+    labelStyle: TextStyle = MaterialTheme.typography.labelMedium,
+    horizontalPadding: Dp = 8.dp,
+    onClick: ((LibraryTag) -> Unit)? = null,
+) {
     val labels = remember(tags, locale) { tags.groupBy { it.label(locale) } }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         tags.forEach { tag ->
@@ -100,8 +108,7 @@ internal fun GenreChips(tags: List<LibraryTag>, locale: String, onClick: ((Libra
                 shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                Text(name, Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    style = MaterialTheme.typography.labelMedium)
+                Text(name, Modifier.padding(horizontal = horizontalPadding, vertical = 3.dp), style = labelStyle)
             }
         }
     }

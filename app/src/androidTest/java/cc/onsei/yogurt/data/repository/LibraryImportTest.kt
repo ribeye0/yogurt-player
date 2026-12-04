@@ -128,7 +128,7 @@ class LibraryImportTest {
                 val works = List(2) { async { repo.importFromDirectory(context, directory).getOrThrow() } }.awaitAll()
                 assertEquals(listOf("local_old", "local_old"), works.map { it.id })
                 val work = works.last()
-                assertTrue(work.isFavorite)
+                assertEquals(setOf("local_old", "RJ123456"), repo.favorites.observe().first().single { it.collection.isDefault }.workIds)
                 assertEquals("Original title", work.title)
                 assertEquals(11L, work.createdAt)
                 assertEquals(33L, work.lastPlayedAt)
@@ -192,7 +192,7 @@ class LibraryImportTest {
                 val repo = LibraryRepository(db)
                 val work = repo.importFromDirectory(context, directory).getOrThrow()
                 assertEquals(4, repo.getTracksForWork(work.id).first().size)
-                assertTrue(repo.getWorkById("RJ123456")!!.isFavorite)
+                assertTrue("RJ123456" in repo.favorites.observe().first().single().workIds)
             }
         } finally {
             chinese.delete()
@@ -261,6 +261,8 @@ class LibraryImportTest {
         val root = create(parent, dirType, "scan-${UUID.randomUUID()}")
         try {
             val folders = listOf("Disc#1 + 100%", "Disc2")
+            val bonusFolder = create(root, dirType, "Bonus")
+            val bonus = create(bonusFolder, "video/mp4", "clip.mp4")
             val audio = folders.map {
                 val disc = create(root, dirType, it)
                 create(disc, "text/vtt", "01.wav.vtt")
@@ -269,6 +271,11 @@ class LibraryImportTest {
             Room.inMemoryDatabaseBuilder(context, YogurtDatabase::class.java).build().useDatabase { db ->
                 val repo = LibraryRepository(db)
                 val work = repo.importFromFolder(context, root).getOrThrow()
+                val video = repo.getAttachments(work.id).first().single()
+                val handoff = cc.onsei.yogurt.ui.library.videoViewIntent(context, video)
+                assertEquals(bonus, handoff.data)
+                assertEquals("video/mp4", handoff.type)
+                assertEquals(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION, handoff.flags)
                 val expectedFolder = LibraryFolder(Docs.buildDocumentUri(tree.authority, Docs.getTreeDocumentId(tree)).toString(),
                     requireNotNull(documentName(provider, parent)))
                 assertEquals(expectedFolder, LibraryFolder(requireNotNull(work.folderKey), requireNotNull(work.folderName)))
@@ -284,6 +291,7 @@ class LibraryImportTest {
                 assertEquals(work.id, repo.importFromFolder(context, root).getOrThrow().id)
                 assertEquals(tracks, repo.getTracksForWork(work.id).first())
                 assertTrue(Docs.deleteDocument(provider, root))
+                assertTrue(runCatching { cc.onsei.yogurt.ui.library.videoViewIntent(context, video) }.isFailure)
                 assertTrue(repo.importFromFolder(context, root).isFailure)
                 assertEquals(tracks, repo.getTracksForWork(work.id).first())
             }

@@ -34,6 +34,7 @@ class DownloadManager internal constructor(
     private val policy: Flow<NetworkPermit>,
     private val source: ArchiveSource,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    private val newDestination: suspend () -> String? = { null },
 ) {
     private val state = MutableStateFlow<List<DownloadTask>>(emptyList())
     val tasks = state.asStateFlow()
@@ -100,6 +101,11 @@ class DownloadManager internal constructor(
             else all + task }
     }
 
+    internal suspend fun destinationFor(id: String): String? {
+        val task = dao.get(id)
+        return if (task == null) newDestination() else task.destination
+    }
+
     suspend fun probeFileSize(workId: String): Long? {
         val id = WorkIdParser.parse(workId) ?: return null
         sizes[id]?.let { return it }
@@ -113,6 +119,8 @@ class DownloadManager internal constructor(
             restore()
             locks.getOrPut(id) { Mutex() }.withLock { action(id) }
         } catch (_: android.database.SQLException) {
+            showStorageFailure(id)
+        } catch (_: java.io.IOException) {
             showStorageFailure(id)
         }
     }
@@ -149,7 +157,7 @@ class DownloadManager internal constructor(
     internal suspend fun awaitTransfer(id: String) { jobs[id]?.join() }
 
     internal fun startDenied(workId: String, title: String?) = command(workId) { id ->
-        val row = dao.get(id) ?: DownloadRecord(id, title ?: id, "Queued", UUID.randomUUID().toString())
+        val row = dao.get(id) ?: DownloadRecord(id, title ?: id, "Queued", UUID.randomUUID().toString(), destination = newDestination())
         if (row.phase != "Completed" && jobs[id]?.isActive != true && row.conflictingSource == null) {
             persist(row.copy(phase = "Failed", issue = DownloadIssue.Background.name))
         }
@@ -174,7 +182,7 @@ class DownloadManager internal constructor(
 
     private suspend fun start(id: String, title: String, previous: DownloadRecord?) {
         val row = if (previous?.publishing == true) previous.copy(phase = "Unpacking", issue = null)
-            else previous?.copy(phase = "Queued", issue = null) ?: DownloadRecord(id, title, "Queued", UUID.randomUUID().toString())
+            else previous?.copy(phase = "Queued", issue = null) ?: DownloadRecord(id, title, "Queued", UUID.randomUUID().toString(), destination = newDestination())
         persist(row)
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try { transfer(row) } catch (_: android.database.SQLException) { showStorageFailure(id) }
@@ -251,12 +259,13 @@ class DownloadManager internal constructor(
             source.download(id, network, partial) { bytes, expected ->
                 val now = SystemClock.elapsedRealtime()
                 if (lastTime == 0L || now - lastTime >= 500) {
-                    val speed = if (lastTime > 0) formatFileSize((bytes - lastBytes) * 1000 / (now - lastTime)) else ""
+                    val speed = if (lastTime > 0 && bytes >= lastBytes) String.format(java.util.Locale.getDefault(),
+                        "%.2f MiB/s", (bytes - lastBytes) * 1000.0 / (now - lastTime) / (1024 * 1024)) else ""
                     state.update { list -> list.map { task ->
                         if (task.workId != id) task else task.copy(
                             progress = if (expected > 0) (bytes.toFloat() / expected).coerceIn(0f, 1f) else 0f,
                             totalBytes = expected.coerceAtLeast(0), bytesDownloaded = bytes,
-                            speedText = if (speed.isEmpty()) "" else "$speed/s")
+                            speedText = speed)
                     } }
                     lastTime = now
                     lastBytes = bytes
@@ -268,7 +277,12 @@ class DownloadManager internal constructor(
 
     private suspend fun finishPublication(row: DownloadRecord) {
         val directory = staging(row)
-        publishWork(context, repository, storage(), directory.resolve("album"), row.workId, row.title, row.approvedSource)
+        if (row.destination == null) {
+            // Tasks queued before shared download folders were introduced finish at their original location.
+            publishWork(context, repository, storage(), directory.resolve("album"), row.workId, row.title, row.approvedSource)
+        } else {
+            publishTreeWork(context, repository, directory.resolve("album"), row)
+        }
         persist(row.copy(phase = "Completed", publishing = false, issue = null, conflictingSource = null, approvedSource = null))
         withContext(Dispatchers.IO) { directory.deleteRecursively() }
     }

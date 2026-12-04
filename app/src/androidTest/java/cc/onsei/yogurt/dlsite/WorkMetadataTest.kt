@@ -4,9 +4,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
+import cc.onsei.yogurt.ui.revealListItem
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.data.db.DLSITE_TRANSLATOR
 import cc.onsei.yogurt.data.db.DLSITE_VOICE_ACTOR
@@ -29,7 +31,7 @@ import java.io.IOException
 import java.util.UUID
 
 class WorkMetadataTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val app = InstrumentationRegistry.getInstrumentation().targetContext
     private val rj = "RJ01729385"
 
@@ -39,7 +41,8 @@ class WorkMetadataTest {
         var db = open()
         val local = "local_fixture"
         try {
-            db.workDao().insertWork(Work(local, "Local title", isFavorite = true))
+            db.workDao().insertWork(Work(local, "Local title"))
+            db.favoriteDao().toggleDefault(local)
             db.workMetadataDao().addTags(listOf(WorkTag(local, "Personal")))
             db.workMetadataDao().addCredits(listOf(WorkCredit(local, "Illustrator", "illustrator")))
             var calls = 0
@@ -62,7 +65,7 @@ class WorkMetadataTest {
             assertEquals("Local title", details.work.title)
             assertEquals("Title", details.work.dlsiteTitle)
             assertEquals("Circle", details.work.circleName)
-            assertTrue(details.work.isFavorite)
+            assertTrue(local in db.favoriteDao().observe().first().single().workIds)
             assertEquals(setOf("Test", "Personal"), details.tags.map { it.name }.toSet())
             assertEquals(setOf("Actor","Illustrator"), details.credits.map { it.name }.toSet())
             repo = WorkMetadataRepository(db) { _, _ -> ProductMetadata("Titre", null, emptyList(), listOf(ProductGenre("New"))) }
@@ -96,7 +99,9 @@ class WorkMetadataTest {
         }
         try {
             db.workDao().insertWork(Work(rj, "My title", circleName = "Translator", dlsiteWorkId = rj,
-                dlsiteTitle = "中文標題", metadataLocale = "zh_TW", isFavorite = true))
+                dlsiteTitle = "中文標題", metadataLocale = "zh_TW"))
+            val collection = db.favoriteDao().create("Personal")
+            db.favoriteDao().setMembership(collection, listOf(rj), true)
             assertEquals(LookupResult.OriginalUnavailable, repo.refresh(rj, "zh_TW"))
             val partial = db.workMetadataDao().observe(rj).first()!!
             assertNull(partial.work.circleName)
@@ -112,7 +117,7 @@ class WorkMetadataTest {
             assertEquals("My title", work.title)
             assertEquals("中文標題", work.dlsiteTitle)
             assertEquals(rj, work.dlsiteWorkId)
-            assertTrue(work.isFavorite)
+            assertTrue(rj in db.favoriteDao().observe().first().single { it.collection.id == collection }.workIds)
             available = false
             assertEquals(LookupResult.OriginalUnavailable, repo.refresh(rj, "zh_TW", force = true))
             assertEquals("Original circle", db.workDao().getWorkById(rj)!!.circleName)
@@ -160,6 +165,7 @@ class WorkMetadataTest {
 
     @Test fun linkFromDetailsAndReadCreditsAndTags() {
         val db = Room.inMemoryDatabaseBuilder(app, YogurtDatabase::class.java).build()
+        val library = LibraryRepository(db)
         val id = "local_fixture"
         val repo = WorkMetadataRepository(db) { requested, _ ->
             when (requested) {
@@ -178,24 +184,28 @@ class WorkMetadataTest {
             }
             compose.setContent {
                 CompositionLocalProvider(LocalUriHandler provides uriHandler) {
-                    WorkDetailScreen(id, {}, { selectedTranslator = it }, LibraryRepository(db), metadata = repo)
+                    WorkDetailScreen(id, {}, { selectedTranslator = it }, library, metadata = repo)
                 }
             }
+            fun show(label: String) = compose.revealListItem(hasText(label))
             val productPage = compose.onNodeWithText(app.getString(R.string.work_product_page))
             productPage.assertDoesNotExist()
             compose.onNodeWithText(app.getString(R.string.work_translator)).assertDoesNotExist()
-            compose.onNodeWithText(app.getString(R.string.work_link_rj)).performScrollTo().performClick()
+            show(app.getString(R.string.work_link_rj)).performClick()
             compose.onNode(hasSetTextAction()).performTextInput(rj.lowercase())
             compose.onNodeWithText(app.getString(android.R.string.ok)).performClick()
-            compose.waitUntil(5000) { compose.onAllNodesWithText("Actor").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText(app.getString(R.string.work_translator)).performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Translator name").performScrollTo().performClick()
+            show("Actor").assertIsDisplayed()
+            show(app.getString(R.string.work_translator)).assertIsDisplayed()
+            show("Translator name").performClick()
             assertEquals("Translator name", selectedTranslator)
-            compose.onNodeWithText("Tag").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText(app.getString(R.string.work_circle, "Circle")).performScrollTo().assertIsDisplayed()
-            productPage.performScrollTo().performClick()
+            show("Tag").assertIsDisplayed()
+            show(app.getString(R.string.work_circle, "Circle")).assertIsDisplayed()
+            show(app.getString(R.string.work_product_page)).performClick()
             assertEquals("https://www.dlsite.com/home/work/=/product_id/$rj.html", openedUri)
-        } finally { db.close() }
+        } finally {
+            compose.activityRule.scenario.close()
+            db.close()
+        }
     }
 
     @Test fun libraryCardUpdatesWithoutOpeningTheWork() {
@@ -229,16 +239,16 @@ class WorkMetadataTest {
                 db.workMetadataDao().addCredits(listOf(WorkCredit(other, "Bob")))
                 db.workMetadataDao().addTags(listOf(WorkTag(other, "Tag A"), WorkTag(other, "ASMR")))
             }
-            compose.onAllNodesWithText("Bob").onFirst().performClick()
-            compose.onAllNodesWithText("Tag A").onFirst().performClick()
-            compose.onAllNodesWithText("Studio").onFirst().performClick()
+            compose.onAllNodesWithText("Bob").onFirst().performScrollTo().performClick()
+            compose.onAllNodesWithText("Tag A").onFirst().performScrollTo().performClick()
+            compose.onAllNodesWithText("Studio").onFirst().performScrollTo().performClick()
             val input = compose.onNode(hasSetTextAction())
             val combined = "\$va:Bob\$ \$tag:Tag A\$ \$circle:Studio\$"
             input.assertTextContains(combined)
             input.performTextReplacement("$combined \$-tag: ASMR\$")
             compose.waitUntil(5000) { vm.uiState.value.filteredWorks.map { it.id } == listOf(rj) }
             compose.onNodeWithText("Second work").assertDoesNotExist()
-            compose.onNodeWithText("-tag:ASMR").performClick()
+            compose.onNodeWithText("-tag:ASMR").performScrollTo().performClick()
             compose.waitUntil(5000) { vm.uiState.value.filteredWorks.size == 2 }
             input.assertTextContains(combined)
 

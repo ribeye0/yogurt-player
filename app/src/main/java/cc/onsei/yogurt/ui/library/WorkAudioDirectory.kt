@@ -11,6 +11,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.OpenInNew
+import cc.onsei.yogurt.data.db.WorkAttachment
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Subtitles
@@ -32,9 +35,31 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 internal data class AudioFileEntry(val name: String, val track: Track)
-internal data class AudioDirectory(val folders: List<String>, val files: List<AudioFileEntry>)
+internal data class AudioDirectory(val folders: List<String>, val files: List<AudioFileEntry>, val attachments: List<WorkAttachment> = emptyList())
 
-internal fun audioDirectory(tracks: List<Track>, root: String?, directory: String): AudioDirectory {
+internal data class AttachmentFolder(val folders: List<String>, val files: List<WorkAttachment>) {
+    val images = files.filter { it.isImage }
+}
+
+internal fun attachmentDirectories(attachments: List<WorkAttachment>): Map<String, AttachmentFolder> {
+    val filesByFolder = attachments.groupBy { it.path.substringBeforeLast('/', "") }
+    val children = mutableMapOf<String, MutableSet<String>>()
+    for (folder in filesByFolder.keys) {
+        var path = folder
+        while (path.isNotEmpty()) {
+            val parent = path.substringBeforeLast('/', "")
+            if (!children.getOrPut(parent) { mutableSetOf() }.add(path.substringAfterLast('/'))) break
+            path = parent
+        }
+    }
+    val order = naturalNameOrder()
+    return (children.keys + filesByFolder.keys).associateWith { folder ->
+        AttachmentFolder(children[folder].orEmpty().sortedWith(order),
+            filesByFolder[folder].orEmpty().sortedWith(compareBy(order) { it.name }))
+    }
+}
+
+internal fun audioDirectory(tracks: List<Track>, root: String?, directory: String, extras: AttachmentFolder? = null): AudioDirectory {
     val folders = mutableSetOf<String>()
     val files = mutableListOf<AudioFileEntry>()
     val prefix = if (directory.isEmpty()) "" else "$directory/"
@@ -44,8 +69,11 @@ internal fun audioDirectory(tracks: List<Track>, root: String?, directory: Strin
         val rest = path.removePrefix(prefix)
         if ('/' in rest) folders.add(rest.substringBefore('/')) else files.add(AudioFileEntry(rest, track))
     }
+    val extraFolders = extras?.folders.orEmpty()
+    if (files.isEmpty() && folders.isEmpty()) return AudioDirectory(extraFolders, emptyList(), extras?.files.orEmpty())
     val order = naturalNameOrder()
-    return AudioDirectory(folders.sortedWith(order), files.sortedWith(compareBy(order) { it.name }))
+    val sortedFolders = if (folders.isEmpty()) extraFolders else (folders + extraFolders).sortedWith(order)
+    return AudioDirectory(sortedFolders, files.sortedWith(compareBy(order) { it.name }), extras?.files.orEmpty())
 }
 
 internal fun naturalNameOrder(): Comparator<String> {
@@ -64,7 +92,6 @@ internal suspend fun PlaybackManager.playDirectoryTrack(
     val track = tracks.firstOrNull { it.id == trackId } ?: return
     val directory = track.relativeAudioPath(work.localPath).substringBeforeLast('/', "")
     val queue = audioDirectory(tracks, work.localPath, directory).files.map { it.track }
-    repository.updateWorkLastPlayed(workId)
     withContext(Dispatchers.Main.immediate) {
         playWork(work, queue, queue.indexOf(track), if (explicitResume) track.lastPositionMs else null)
     }
@@ -72,7 +99,7 @@ internal suspend fun PlaybackManager.playDirectoryTrack(
 
 internal fun LazyListScope.audioDirectoryRows(
     work: Work, directory: String, entries: AudioDirectory, indexFailed: Boolean, playingId: Long?, rememberProgress: Boolean,
-    openFolder: (String) -> Unit, playFile: (Track) -> Unit,
+    openFolder: (String) -> Unit, playFile: (Track) -> Unit, openAttachment: (WorkAttachment) -> Unit,
 ) {
     item(key = "directory-header") {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -93,6 +120,12 @@ internal fun LazyListScope.audioDirectoryRows(
             Icon(Icons.Default.Folder, null, tint = MaterialTheme.colorScheme.primary)
         }
     }
+    items(entries.attachments, key = { "attachment:${it.path}" }) { file ->
+        AudioEntryRow(file.name, onClick = { openAttachment(file) },
+            description = if (file.isImage) null else stringResource(R.string.open_other_app)) {
+            Icon(if (file.isImage) Icons.Default.Image else Icons.Default.OpenInNew, null)
+        }
+    }
     items(entries.files, key = { it.track.id }) { file ->
         val track = file.track
         val active = playingId == track.id
@@ -106,7 +139,7 @@ internal fun LazyListScope.audioDirectoryRows(
 
 @Composable
 private fun AudioEntryRow(name: String, onClick: () -> Unit, active: Boolean = false,
-    progress: Long? = null, subtitled: Boolean = false, icon: @Composable () -> Unit) {
+    description: String? = null, progress: Long? = null, subtitled: Boolean = false, icon: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().background(if (active) colors.primaryContainer else colors.surfaceContainerLow)
         .clickable(onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 8.dp),
@@ -114,6 +147,7 @@ private fun AudioEntryRow(name: String, onClick: () -> Unit, active: Boolean = f
         icon()
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.bodyMedium)
+            if (description != null) Text(description, style = MaterialTheme.typography.labelSmall)
             if (progress != null) Text(stringResource(R.string.work_track_position, formatTime(progress)),
                 style = MaterialTheme.typography.labelSmall, color = colors.primary)
         }

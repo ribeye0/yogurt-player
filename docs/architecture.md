@@ -96,3 +96,9 @@ Room v2 保留 v1 作品與音軌主鍵，增添音軌的來源路徑、可用�
 ### 5.3 畫面訂閱與字幕寫入
 
 作品、社團及資料夾分頁讀取各作品的可用音軌數，音軌分頁才訂閱完整音軌列。導覽與詳細頁只觀察目前的音軌 ID 和播放狀態，迷你播放器與完整播放頁另外觀察位置。每個完成的推理窗口先保存私有 checkpoint。第一段、最後一段及正常暫停時匯出完整 VTT；生成期間每八個窗口或距上次匯出滿一分鐘後的下一個窗口同步。程序意外終止時，下次還原會合併並匯出最新進度。覆寫前會在檔案寫入層核對原有字幕的來源和完整性。
+
+## DLsite 分類標籤
+
+Yogurt 以分類 ID 對應四種語言的名稱。資料來自 DLsite 進階搜尋使用的 `/{store}/fsr/modal/lists?locale=…`，涵蓋 home、maniax、girls 和 bl。作品庫有 DLsite 標籤時，App 回到前景會檢查上次更新時間，每七天同步一次。四種語言都讀取成功才寫入 Room。官方未列出的 ID 和語言保留已知名稱，連線失敗則在一小時後的下次開啟重試。
+
+發布前可執行 `./gradlew :tools:genres:run`，用與手機相同的 DLsite 用戶端更新內建詞庫 `app/src/main/assets/dlsite-genres.json`。舊詞庫中的歷史別名保留供搜尋，其授權收錄於 `app/src/main/assets/licenses/DLDR.txt`。要從空白重建官方現行詞庫，可透過 `--args=/path/to/new.json` 指定新檔案。

@@ -1,0 +1,20 @@
+<resources>
+    <string name="work_directories">作品目錄</string>
+    <string name="add_work_directory">新增掃描目錄</string>
+    <string name="work_directory_hint">選擇存放多部作品的資料夾，每個子資料夾視為一部作品。也可直接選擇 RJ 作品目錄。</string>
+    <string name="remove_work_directory">停止掃描 %1$s</string>
+    <string name="work_scanning">正在掃描作品目錄…</string>
+    <string name="scan_roots_hint">搜尋新增的作品並更新音軌。移除掃描目錄後，已匯入的作品仍會保留。</string>
+    <string name="dl_folder">DLsite 下載位置</string>
+    <string name="dl_default_folder">恢復預設位置（%1$s）</string>
+    <string name="folder_access_failed">無法存取資料夾，請重新選擇。</string>
+    <string name="folder_regrant">請授權下載位置 %1$s。使用預設位置時可選取 Music。</string>
+    <string name="internal_storage_label">內部儲存空間</string>
+    <string name="download_rate">下載速率上限</string>
+    <string name="rate_unlimited">不限速</string>
+    <string name="download_rate_hint">DLsite 作品與字幕模型共用此上限。輸入 0 表示不限速，可填至小數點後兩位。</string>
+    <string name="selected_work_directories">已選目錄</string>
+    <string name="no_work_directories">尚未選擇掃描目錄</string>
+    <string name="remove_scan_root">移除</string>
+    <string name="directory_remove_failed">無法儲存變更，請重試。</string>
+</resources>

@@ -37,7 +37,7 @@ internal suspend fun decodeTrack(context: Context, uri: Uri, pcm: File) {
         // miniaudio handles WAV, FLAC and MP3. Android supplies codecs for AAC, Opus, etc.
         val wave = File(pcm.parentFile, "offline-translation-input.wav")
         try {
-            decodeWithPlatform(context, uri, wave)
+            withAudioTrack(context, uri) { extractor, format -> decodeWithPlatform(extractor, format, wave) }
             check(decodeNative(wave.path, pcm))
         } finally {
             wave.delete()
@@ -72,9 +72,7 @@ private suspend fun decodeNative(path: String, pcm: File, range: Window? = null)
 
 private data class SliceOrigin(val start: Int, val atEnd: Boolean)
 
-private suspend fun decodeWithPlatform(context: Context, uri: Uri, wave: File, range: Window? = null): SliceOrigin {
-    val startUs = (range?.start ?: 0) * 10_000L
-    val endUs = range?.end?.times(10_000L) ?: Long.MAX_VALUE
+private inline fun <T> withAudioTrack(context: Context, uri: Uri, read: (MediaExtractor, MediaFormat) -> T): T {
     val extractor = MediaExtractor()
     try {
         extractor.setDataSource(context, uri, null)
@@ -82,83 +80,90 @@ private suspend fun decodeWithPlatform(context: Context, uri: Uri, wave: File, r
             extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
         }
         extractor.selectTrack(index)
-        val format = extractor.getTrackFormat(index)
-        if (startUs > 0) extractor.seekTo((startUs - 500_000L).coerceAtLeast(0), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-        val codec = MediaCodec.createDecoderByType(checkNotNull(format.getString(MediaFormat.KEY_MIME)))
-        try {
-            format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
-            codec.configure(format, null, null, 0)
-            codec.start()
-            RandomAccessFile(wave, "rw").use { output ->
-                output.setLength(0)
-                output.seek(44)
-                var inputEnded = false
-                val info = MediaCodec.BufferInfo()
-                var firstUs: Long? = null
-                var reachedLimit = false
-                var channels = 0
-                var rate = 0
-                while (!reachedLimit) {
-                    currentCoroutineContext().ensureActive()
-                    if (!inputEnded) {
-                        val id = codec.dequeueInputBuffer(0)
-                        if (id >= 0) {
-                            val buffer = checkNotNull(codec.getInputBuffer(id))
-                            val size = extractor.readSampleData(buffer, 0)
-                            inputEnded = size < 0
-                            codec.queueInputBuffer(id, 0, size.coerceAtLeast(0),
-                                extractor.sampleTime.coerceAtLeast(0), if (inputEnded) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
-                            if (!inputEnded) extractor.advance()
-                        }
-                    }
-                    val id = codec.dequeueOutputBuffer(info, 1000)
-                    if (id == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                        val actual = codec.outputFormat
-                        check(actual.getInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT) == AudioFormat.ENCODING_PCM_16BIT)
-                        val nextChannels = actual.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                        val nextRate = actual.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                        check(channels == 0 || (channels == nextChannels && rate == nextRate))
-                        channels = nextChannels
-                        rate = nextRate
-                    } else if (id >= 0) {
-                        if (info.size > 0) {
-                            val data = checkNotNull(codec.getOutputBuffer(id))
-                            val stride = channels * 2
-                            val frames = info.size / stride
-                            val pts = info.presentationTimeUs
-                            fun frameAt(us: Long): Int {
-                                if (us <= pts) return 0
-                                if (us == Long.MAX_VALUE) return frames
-                                return minOf(frames.toLong(), ((us - pts) * rate + 999999) / 1000000).toInt()
-                            }
-                            val from = if (range == null) 0 else frameAt(startUs)
-                            val until = frameAt(endUs)
-                            reachedLimit = until < frames
-                            if (firstUs == null && until > from) firstUs = pts + from * 1000000L / rate
-                            data.position(info.offset + from * stride)
-                            data.limit(info.offset + until * stride)
-                            while (data.hasRemaining()) output.channel.write(data)
-                        }
-                        codec.releaseOutputBuffer(id, false)
-                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
-                    }
-                }
-                val bytes = output.length() - 44
-                if (bytes == 0L && range != null) return SliceOrigin(range.start, true)
-                check(bytes in 1..0xffff_ffdbL && channels > 0 && rate > 0)
-                val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
-                header.put("RIFF".toByteArray()).putInt((36 + bytes).toInt()).put("WAVEfmt ".toByteArray())
-                    .putInt(16).putShort(1).putShort(channels.toShort()).putInt(rate).putInt(rate * channels * 2)
-                    .putShort((channels * 2).toShort()).putShort(16).put("data".toByteArray()).putInt(bytes.toInt())
-                output.seek(0)
-                output.write(header.array())
-                return SliceOrigin(((firstUs ?: 0L).coerceAtLeast(0) / 10000L).toInt(), !reachedLimit)
-            }
-        } finally {
-            codec.release()
-        }
+        return read(extractor, extractor.getTrackFormat(index))
     } finally {
         extractor.release()
+    }
+}
+
+private suspend fun decodeWithPlatform(
+    extractor: MediaExtractor, format: MediaFormat, wave: File, range: Window? = null,
+): SliceOrigin {
+    val startUs = (range?.start ?: 0) * 10_000L
+    val endUs = range?.end?.times(10_000L) ?: Long.MAX_VALUE
+    if (startUs > 0) extractor.seekTo((startUs - 500_000L).coerceAtLeast(0), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+    val codec = MediaCodec.createDecoderByType(checkNotNull(format.getString(MediaFormat.KEY_MIME)))
+    try {
+        format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+        codec.configure(format, null, null, 0)
+        codec.start()
+        RandomAccessFile(wave, "rw").use { output ->
+            output.setLength(0)
+            output.seek(44)
+            var inputEnded = false
+            val info = MediaCodec.BufferInfo()
+            var firstUs: Long? = null
+            var reachedLimit = false
+            var channels = 0
+            var rate = 0
+            while (!reachedLimit) {
+                currentCoroutineContext().ensureActive()
+                if (!inputEnded) {
+                    val id = codec.dequeueInputBuffer(0)
+                    if (id >= 0) {
+                        val buffer = checkNotNull(codec.getInputBuffer(id))
+                        val size = extractor.readSampleData(buffer, 0)
+                        inputEnded = size < 0
+                        codec.queueInputBuffer(id, 0, size.coerceAtLeast(0),
+                            extractor.sampleTime.coerceAtLeast(0), if (inputEnded) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+                        if (!inputEnded) extractor.advance()
+                    }
+                }
+                val id = codec.dequeueOutputBuffer(info, 1000)
+                if (id == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    val actual = codec.outputFormat
+                    check(actual.getInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT) == AudioFormat.ENCODING_PCM_16BIT)
+                    val nextChannels = actual.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                    val nextRate = actual.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    check(channels == 0 || (channels == nextChannels && rate == nextRate))
+                    channels = nextChannels
+                    rate = nextRate
+                } else if (id >= 0) {
+                    if (info.size > 0) {
+                        val data = checkNotNull(codec.getOutputBuffer(id))
+                        val stride = channels * 2
+                        val frames = info.size / stride
+                        val pts = info.presentationTimeUs
+                        fun frameAt(us: Long): Int {
+                            if (us <= pts) return 0
+                            if (us == Long.MAX_VALUE) return frames
+                            return minOf(frames.toLong(), ((us - pts) * rate + 999999) / 1000000).toInt()
+                        }
+                        val from = if (range == null) 0 else frameAt(startUs)
+                        val until = frameAt(endUs)
+                        reachedLimit = until < frames
+                        if (firstUs == null && until > from) firstUs = pts + from * 1000000L / rate
+                        data.position(info.offset + from * stride)
+                        data.limit(info.offset + until * stride)
+                        while (data.hasRemaining()) output.channel.write(data)
+                    }
+                    codec.releaseOutputBuffer(id, false)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+                }
+            }
+            val bytes = output.length() - 44
+            if (bytes == 0L && range != null) return SliceOrigin(range.start, true)
+            check(bytes in 1..0xffff_ffdbL && channels > 0 && rate > 0)
+            val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+            header.put("RIFF".toByteArray()).putInt((36 + bytes).toInt()).put("WAVEfmt ".toByteArray())
+                .putInt(16).putShort(1).putShort(channels.toShort()).putInt(rate).putInt(rate * channels * 2)
+                .putShort((channels * 2).toShort()).putShort(16).put("data".toByteArray()).putInt(bytes.toInt())
+            output.seek(0)
+            output.write(header.array())
+            return SliceOrigin(((firstUs ?: 0L).coerceAtLeast(0) / 10000L).toInt(), !reachedLimit)
+        }
+    } finally {
+        codec.release()
     }
 }
 
@@ -169,14 +174,56 @@ internal data class AudioSlice(val start: Int, val samples: ShortArray, val atEn
         samples.copyOfRange((window.start - start) * 160, minOf(samples.size, (window.end - start) * 160))
 }
 
-/** Seek at the container level before decoding, including for MP3/AAC. Use a native decoder
- * for providers/codecs where Android cannot provide a timestamped slice. */
+/** Use the full-track decoder's sample clock for MP3, including files with rewritten seek headers. */
+private suspend fun readMp3Slice(context: Context, uri: Uri, range: Window): AudioSlice? {
+    val descriptor = try {
+        context.contentResolver.openFileDescriptor(uri, "r")
+    } catch (_: java.io.IOException) {
+        null
+    } ?: return null
+    descriptor.use {
+        val decoder = NativeAudio.openDecoder("/proc/self/fd/${it.fd}")
+        if (decoder == 0L) return null
+        try {
+            when (NativeAudio.positionMp3Slice(decoder, range.start * 160L)) {
+                -1 -> return null
+                0 -> return AudioSlice(range.start, ShortArray(0), true)
+            }
+            val samples = ShortArray((range.end - range.start) * 160)
+            val bytes = ByteArray(16384)
+            val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            var written = 0
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val count = NativeAudio.readPcm(decoder, bytes)
+                check(count >= 0)
+                if (count == 0) {
+                    return AudioSlice(range.start, if (written == samples.size) samples else samples.copyOf(written), true)
+                }
+                val copied = minOf(count / 2, samples.size - written)
+                buffer.position(0)
+                buffer.get(samples, written, copied)
+                written += copied
+                if (copied < count / 2) return AudioSlice(range.start, samples, false)
+            }
+        } finally {
+            NativeAudio.closeDecoder(decoder)
+        }
+    }
+}
+
+/** Prefer the MP3 sample clock. Other containers use the timestamps supplied by Android. */
 internal suspend fun readAudioSlice(context: Context, uri: Uri, range: Window): AudioSlice? {
     val wave = File.createTempFile("subtitle-seek-", ".wav", SubtitleScratch.directory(context))
     val pcm = File.createTempFile("subtitle-seek-", ".pcm", SubtitleScratch.directory(context))
     try {
         val platform = try {
-            val origin = decodeWithPlatform(context, uri, wave, range)
+            val origin = withAudioTrack(context, uri) { extractor, format ->
+                if (format.getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_MPEG) {
+                    readMp3Slice(context, uri, range)?.let { return it }
+                }
+                decodeWithPlatform(extractor, format, wave, range)
+            }
             if (wave.length() <= 44 && origin.atEnd) return AudioSlice(range.start, ShortArray(0), true)
             if (decodeNative(wave.path, pcm)) origin else null
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -185,6 +232,7 @@ internal suspend fun readAudioSlice(context: Context, uri: Uri, range: Window): 
             null
         }
         val origin = platform ?: run {
+            readMp3Slice(context, uri, range)?.let { return it }
             val ok = context.contentResolver.openFileDescriptor(uri, "r")?.use {
                 decodeNative("/proc/self/fd/${it.fd}", pcm, range)
             } ?: false

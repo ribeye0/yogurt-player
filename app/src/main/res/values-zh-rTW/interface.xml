@@ -96,9 +96,7 @@
     <string name="clear_cache">清除快取空間</string>
     <string name="clear_cache_hint">清除暫存圖片與 WebView 檔案快取，釋放內部儲存空間</string>
     <string name="downloads_network">下載與網路</string>
-    <string name="about_player">Yogurt 語音播放器</string>
-    <string name="official_site">官方網站</string>
-    <string name="site_desc">onsei.cc · 同人音聲愛好者交流與作品庫</string>
+    <string name="about_player">Yogurt 音聲播放器</string>
     <string name="filter_show_all">不過濾 (顯示全部)</string>
     <string name="filter_threshold">過濾極短音訊門檻</string>
     <string name="time_seconds">%1$d 秒</string>
@@ -122,4 +120,6 @@
     <string name="search_close">關閉搜尋</string>
     <string name="favorite">收藏作品</string>
     <string name="navigate_back">返回</string>
+    <string name="back_to_library">返回作品庫</string>
+    <string name="recent_works_empty">播放過的作品會顯示在這裡。</string>
 </resources>

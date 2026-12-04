@@ -1,6 +1,7 @@
 package cc.onsei.yogurt.ui.library
 
 import cc.onsei.yogurt.data.repository.NoSupportedAudio
+import cc.onsei.yogurt.data.db.FavoriteGroup
 import androidx.annotation.StringRes
 import cc.onsei.yogurt.data.repository.libraryFolder
 import cc.onsei.yogurt.R
@@ -40,7 +41,6 @@ enum class LibraryCategoryTab(@StringRes val label: Int) {
 
 enum class LibraryFilter(@StringRes val label: Int) {
     All(R.string.library_all),
-    Recent(R.string.library_recent),
     Favorites(R.string.library_favorites),
 }
 
@@ -104,6 +104,9 @@ internal data class LibraryUiState(
     val selectedFolderFilter: String? = null,
     val filters: List<WorkFilter> = emptyList(),
     val metadata: Map<String, WorkCardMetadata> = emptyMap(),
+    val collections: List<FavoriteGroup> = emptyList(),
+    val activeCollection: FavoriteGroup? = null,
+    val defaultFavorites: Set<String> = emptySet(),
     val works: List<Work> = emptyList(),
     val filteredWorks: List<Work> = emptyList(),
     val trackItems: List<TrackItemUi> = emptyList(),
@@ -194,13 +197,54 @@ class LibraryViewModel(
         else repository.trackCounts().distinctUntilChanged().map { counts -> LibraryTracks(counts.associate { it.workId to it.count }) }
     }
 
+    internal val favorites = repository.favorites
+    private val selectedCollection = MutableStateFlow<Long?>(null)
+    private val selection = MutableStateFlow(emptySet<String>())
+    internal val selectedWorkIds = selection.asStateFlow()
+    internal fun selectWorks(ids: Set<String>) { selection.value = ids }
+    internal fun toggleWorkSelection(id: String) {
+        selection.update { ids -> if (id in ids) ids - id else ids + id }
+    }
+
+    internal fun openCollection(id: Long) {
+        selectWorks(emptySet())
+        selectedCollection.value = id
+    }
+
+    internal val recentlyPlayed = repository.recentlyPlayed()
+    private val historyOpen = MutableStateFlow(false)
+    internal val showingHistory = historyOpen.asStateFlow()
+    internal fun showHistory() {
+        selectWorks(emptySet())
+        historyOpen.value = true
+    }
+
+    internal fun closeHistory() { historyOpen.value = false }
+
+    internal fun browseCollection(id: Long?) {
+        closeHistory()
+        selectWorks(emptySet())
+        _currentTab.value = LibraryCategoryTab.Works
+        _selectedFilter.value = if (id == null) LibraryFilter.All else LibraryFilter.Favorites
+        if (id != null) selectedCollection.value = id
+        _selectedCircleFilter.value = null
+        _selectedFolderFilter.value = null
+        _searchQuery.value = ""
+    }
+
+    private val collectionFilter = combine(favorites.observe(), selectedCollection) { groups, selected ->
+        groups to (groups.firstOrNull { it.collection.id == selected } ?: groups.firstOrNull { it.collection.isDefault })
+    }
+
     internal val uiState: StateFlow<LibraryUiState> = combine(
         combine(repository.getAllWorks(), cardMetadata) { works, names -> works to names },
         libraryTracks,
-        _filterParamsFlow,
+        combine(_filterParamsFlow, collectionFilter) { params, collections -> params to collections },
         _isImporting,
         _importMessage
-    ) { (allWorks, metadata), trackData, params, isImporting, importMsg ->
+    ) { (allWorks, metadata), trackData, filter, isImporting, importMsg ->
+        val (params, collections) = filter
+        val (groups, activeCollection) = collections
         val counts = trackData.counts
         val worksById = allWorks.associateBy { it.id }
         val folders = allWorks.associate { it.id to it.libraryFolder() }
@@ -212,8 +256,7 @@ class LibraryViewModel(
         val eligibleWorks = matchingWorks.filter { work ->
             when (params.filter) {
                 LibraryFilter.All -> true
-                LibraryFilter.Recent -> work.lastPlayedAt != null
-                LibraryFilter.Favorites -> work.isFavorite
+                LibraryFilter.Favorites -> activeCollection?.workIds?.contains(work.id) == true
             }
         }
         fun matchesCircle(work: Work) = params.circleFilter == null ||
@@ -241,8 +284,7 @@ class LibraryViewModel(
             val matchesQuery = query.matches(work, metadata[work.id], track.title)
             val matchesFilter = when (params.filter) {
                 LibraryFilter.All -> true
-                LibraryFilter.Recent -> work.lastPlayedAt != null || track.lastPositionMs > 0
-                LibraryFilter.Favorites -> work.isFavorite
+                LibraryFilter.Favorites -> activeCollection?.workIds?.contains(work.id) == true
             }
 
             if (matchesQuery && matchesFilter && matchesCircle(work) && matchesFolder(work)) {
@@ -293,6 +335,9 @@ class LibraryViewModel(
             selectedFolderFilter = params.folderFilter,
             filters = query.filters,
             metadata = metadata,
+            collections = groups,
+            activeCollection = activeCollection,
+            defaultFavorites = groups.firstOrNull { it.collection.isDefault }?.workIds.orEmpty(),
             works = allWorks,
             filteredWorks = sortedWorks,
             trackItems = if (trackItems.size < 2) trackItems else trackItems.sortedWith(params.trackSortOrder.comparator()),
@@ -310,10 +355,12 @@ class LibraryViewModel(
     )
 
     fun setTab(tab: LibraryCategoryTab) {
+        selectWorks(emptySet())
         _currentTab.value = tab
     }
 
     fun setFilter(filter: LibraryFilter) {
+        selectWorks(emptySet())
         _selectedFilter.value = filter
     }
 
@@ -338,6 +385,8 @@ class LibraryViewModel(
     }
 
     internal fun showWorksByTranslator(name: String) {
+        closeHistory()
+        selectWorks(emptySet())
         _currentTab.value = LibraryCategoryTab.Works
         _selectedFilter.value = LibraryFilter.All
         _selectedCircleFilter.value = null
@@ -367,7 +416,7 @@ class LibraryViewModel(
 
     fun toggleFavorite(work: Work) {
         viewModelScope.launch {
-            repository.toggleFavorite(work.id, !work.isFavorite)
+            favorites.toggleDefault(work.id)
         }
     }
 
@@ -381,7 +430,6 @@ class LibraryViewModel(
         viewModelScope.launch {
             val tracks = repository.getTracksForWork(work.id).first()
             if (tracks.isNotEmpty()) {
-                repository.updateWorkLastPlayed(work.id)
                 playbackManager.playWork(work, tracks, startIndex = 0)
             }
         }
@@ -395,7 +443,6 @@ class LibraryViewModel(
                 val tracks = repository.getTracksForWork(randomWork.id).first()
                 if (tracks.isNotEmpty()) {
                     val randomTrackIdx = tracks.indices.random()
-                    repository.updateWorkLastPlayed(randomWork.id)
                     playbackManager.playWork(randomWork, tracks, startIndex = randomTrackIdx)
                 }
             }

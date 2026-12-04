@@ -40,6 +40,48 @@ extern "C" JNIEXPORT jboolean JNICALL AUDIO(seekDecoder)(JNIEnv*, jobject, jlong
     return ma_decoder_seek_to_pcm_frame(reinterpret_cast<ma_decoder*>(handle), sample) == MA_SUCCESS;
 }
 
+// On a freshly opened decoder, position a slice on the same 16 kHz clock as a full read.
+// Return -1 for another format, 0 at EOF, or 1 when positioned.
+extern "C" JNIEXPORT jint JNICALL AUDIO(positionMp3Slice)(JNIEnv*, jobject, jlong handle, jlong sample) {
+    auto* decoder = reinterpret_cast<ma_decoder*>(handle);
+    auto* source = static_cast<ma_data_source_base*>(decoder->pBackend);
+    if (source->vtable != &g_ma_mp3_ds_vtable) return -1;
+    auto& mp3 = static_cast<ma_mp3*>(decoder->pBackend)->dr;
+    const ma_uint64 target = static_cast<ma_uint64>(sample);
+    const ma_uint32 rate = decoder->outputSampleRate;
+
+    // Restart the resampler at an integral second (same fractional phase at every MP3
+    // sample rate). Leave at least 100 ms of real audio to warm its filters.
+    const ma_uint64 second = target > rate / 10 ? (target - rate / 10) / rate : 0;
+    if (second > 0) {
+        const ma_uint64 anchor = second * mp3.sampleRate + mp3.delayInPCMFrames;
+        // Walk encoded frames up to the anchor without synthesizing the entire prefix.
+        // Then decode enough complete frames to rebuild the bit reservoir and MDCT state.
+        const ma_uint64 preroll = mp3.sampleRate / 4;
+        while (mp3.currentPCMFrame + mp3.pcmFramesRemainingInMP3Frame + preroll < anchor) {
+            mp3.currentPCMFrame += mp3.pcmFramesRemainingInMP3Frame;
+            mp3.pcmFramesRemainingInMP3Frame = 0;
+            if (!ma_dr_mp3_decode_next_frame_ex(&mp3, nullptr, nullptr, nullptr)) return 0;
+        }
+        // A header-only frame has no PCM to return. Start synthesis on the next frame.
+        mp3.currentPCMFrame += mp3.pcmFramesRemainingInMP3Frame;
+        mp3.pcmFramesRemainingInMP3Frame = 0;
+        const auto skip = anchor - mp3.currentPCMFrame;
+        if (ma_dr_mp3_read_pcm_frames_raw(&mp3, skip, nullptr) != skip) return 0;
+        decoder->readPointerInPCMFrames = second * rate;
+    }
+    std::array<ma_int16, 1024> scratch;
+    ma_uint64 remaining = target - second * rate;
+    while (remaining > 0) {
+        ma_uint64 count = 0;
+        ma_decoder_read_pcm_frames(decoder, scratch.data(),
+            std::min<ma_uint64>(remaining, scratch.size()), &count);
+        if (count == 0) return 0;
+        remaining -= count;
+    }
+    return 1;
+}
+
 extern "C" JNIEXPORT jint JNICALL AUDIO(readPcm)(JNIEnv* env, jobject, jlong handle, jbyteArray output) {
     std::array<int16_t, 8192> samples;
     ma_uint64 frames = 0;

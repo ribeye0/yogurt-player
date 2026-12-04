@@ -5,7 +5,7 @@ import androidx.room.*
 @Entity(tableName = "download_tasks")
 internal data class DownloadRecord(@PrimaryKey val workId: String, val title: String, val phase: String,
     val attempt: String, val total: Long = 0L, val issue: String? = null, val publishing: Boolean = false,
-    val conflictingSource: String? = null, val approvedSource: String? = null)
+    val conflictingSource: String? = null, val approvedSource: String? = null, val destination: String? = null)
 
 @Dao
 internal interface DownloadDao {

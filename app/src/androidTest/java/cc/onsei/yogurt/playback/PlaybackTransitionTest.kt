@@ -1,5 +1,6 @@
 package cc.onsei.yogurt.playback
 
+import androidx.media3.common.Player
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import cc.onsei.yogurt.MainActivity
@@ -62,6 +63,7 @@ class PlaybackTransitionTest {
             val error = withTimeout(12000) { player.playerState.first { it.issue == PlaybackIssue.MISSING } }
             assertEquals(tracks.single().id, error.currentTrack?.id)
             assertEquals(1200L, error.positionMs)
+            assertFalse(app.libraryRepository.recentlyPlayed().first().any { it.id == work.id })
             assertFalse(withContext(Dispatchers.Main) { player.rescanAndRetry(tracks.single()) })
             val size = 32000 * 8
             val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
@@ -73,6 +75,7 @@ class PlaybackTransitionTest {
             val playing = withTimeout(10000) { player.playerState.first { it.issue == null && it.isPlaying } }
             assertEquals(tracks.single().id, playing.currentTrack?.id)
             assertTrue(playing.positionMs >= 1200L)
+            withTimeout(5000) { app.libraryRepository.recentlyPlayed().first { it.firstOrNull()?.id == work.id } }
         } finally {
             withContext(Dispatchers.Main) { player.controller?.stop(); player.disconnect() }
             scenario.close()
@@ -154,6 +157,15 @@ class PlaybackTransitionTest {
             delay(250)
             // Both the seek and the final pause may be queued. Neither disabled seek may replace them.
             assertTrue(app.database.trackDao().getTrackById(b.id)!!.lastPositionMs in 4550L..5100L)
+            withContext(Dispatchers.Main) {
+                assertEquals(Player.REPEAT_MODE_OFF, player.controller!!.repeatMode)
+                player.seekTo(7600)
+                player.togglePlayPause()
+                withTimeout(5000) {
+                    while (player.controller!!.playbackState != Player.STATE_ENDED) delay(50)
+                }
+                assertEquals(b.id, player.playerState.value.currentTrack?.id)
+            }
         } finally {
             withContext(Dispatchers.Main) { player.controller?.stop(); player.disconnect() }
             scenario.close()

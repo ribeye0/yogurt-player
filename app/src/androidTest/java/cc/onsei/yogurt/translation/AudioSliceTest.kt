@@ -12,6 +12,40 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 class AudioSliceTest {
+    @Test fun editedMp3SlicesMatchSequentialPcm() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext
+        // Synthetic changing tones: a stream-copy cut at 44.1 kHz, and four joined 16 kHz segments.
+        for (name in listOf("cut-vbr.mp3", "joined-cbr.mp3")) {
+            val source = File.createTempFile("edited-audio-", ".bin", app.cacheDir)
+            val pcm = File.createTempFile("full-audio-", ".pcm", app.cacheDir)
+            try {
+                instrumentation.context.assets.open("audio/$name").use { input ->
+                    source.outputStream().use { input.copyTo(it) }
+                }
+                val uri = Uri.fromFile(source)
+                decodeTrack(app, uri, pcm)
+                RandomAccessFile(pcm, "r").use { reader ->
+                    val end = ((reader.length() + 319) / 320).toInt()
+                    for (range in listOf(Window(0, 41), Window(17, 98), Window(151, 329),
+                            Window(end / 2, end / 2 + 67), Window(end - 37, end + 49))) {
+                        val slice = requireNotNull(readAudioSlice(app, uri, range))
+                        val expected = reader.samples(range.start, minOf(range.end, end))
+                        assertEquals(range.start, slice.start)
+                        assertEquals("$name $range EOF", range.end >= end, slice.atEnd)
+                        assertArrayEquals("$name $range PCM", expected, slice.samples)
+                    }
+                    val pastEnd = requireNotNull(readAudioSlice(app, uri, Window(end + 7, end + 29)))
+                    assertTrue(pastEnd.atEnd)
+                    assertEquals(0, pastEnd.samples.size)
+                }
+            } finally {
+                source.delete()
+                pcm.delete()
+            }
+        }
+    }
+
     /** Compare the seeked decoder against the complete decode, including their absolute time origin. */
     @Test fun compressedSliceMatchesFullTrackClock() = runBlocking {
         val app = InstrumentationRegistry.getInstrumentation().targetContext

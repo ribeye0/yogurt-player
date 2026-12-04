@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import cc.onsei.yogurt.ui.revealListItem
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.YogurtApplication
 import cc.onsei.yogurt.data.model.Track
@@ -47,9 +48,28 @@ class WorkSubtitlePanelTest {
         fun cache(track: Track, task: SubtitleTask) =
             TranslationCache(File(app.noBackupFilesDir, "${task.cacheDirectory}/${subtitleKey(track)}.json"))
         fun dialogFile(name: String) = hasText(name) and hasAnyAncestor(isDialog())
-        fun row(track: Track) = compose.onNode(dialogFile(Uri.parse(track.fileUri).lastPathSegment!!))
-        fun button(label: Int) = compose.onNodeWithText(app.getString(label))
-        fun awaitRows() = compose.waitUntil(10000) { compose.onAllNodes(dialogFile("1.wav")).fetchSemanticsNodes().isNotEmpty() }
+        val dialogList = compose.onNode(hasScrollToIndexAction() and hasAnyAncestor(isDialog()))
+        fun row(track: Track): SemanticsNodeInteraction {
+            val name = Uri.parse(track.fileUri).lastPathSegment!!
+            dialogList.performScrollToNode(hasText(name))
+            return compose.onNode(dialogFile(name))
+        }
+        fun button(label: Int): SemanticsNodeInteraction {
+            val text = app.getString(label)
+            if (label in setOf(R.string.batch_japanese, R.string.batch_chinese, R.string.batch_select_all))
+                dialogList.performScrollToNode(hasText(text))
+            if (label == R.string.batch_subtitles) return compose.revealListItem(hasText(text))
+            return compose.onNodeWithText(text)
+        }
+        fun awaitRows() = compose.waitUntil(10000) {
+            // A language change can add model controls above the first file in the lazy list.
+            try {
+                dialogList.performScrollToNode(hasText("1.wav"))
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
         val original = player.playerState.value.currentTrack
         val complete = Checkpoint(complete = true, plan = emptyList(), durationMs = 1000)
         val window = Window(0, 5)
@@ -67,16 +87,16 @@ class WorkSubtitlePanelTest {
             silentWav(File(wav, "2.wav"))
             kotlinx.coroutines.runBlocking { app.database.workDao().insertWork(work); app.database.trackDao().insertTracks(tracks + outside) }
             compose.setContent { WorkDetailScreen(work.id, {}, {}) }
-            compose.onNodeWithText("WAV").performScrollTo().performClick()
-            val circle = compose.onNodeWithText(app.getString(R.string.work_circle, work.circleName))
-            circle.performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("bonus").performScrollTo().performClick()
-            circle.performScrollTo().assertIsDisplayed()
-            compose.onNodeWithContentDescription(app.getString(R.string.work_parent_folder)).performScrollTo().performClick()
-            compose.onNodeWithText("WAV").performScrollTo().assertIsDisplayed()
+            compose.revealListItem(hasText("WAV")).performClick()
+            val circle = hasText(app.getString(R.string.work_circle, work.circleName))
+            compose.revealListItem(circle).assertIsDisplayed()
+            compose.revealListItem(hasText("bonus")).performClick()
+            compose.revealListItem(circle).assertIsDisplayed()
+            compose.revealListItem(hasContentDescription(app.getString(R.string.work_parent_folder))).performClick()
+            compose.revealListItem(hasText("WAV")).assertIsDisplayed()
             button(R.string.batch_subtitles).performScrollTo().performClick()
             awaitRows()
-            for (other in outside) row(other).assertDoesNotExist()
+            for (other in outside) compose.onNode(dialogFile(Uri.parse(other.fileUri).lastPathSegment!!)).assertDoesNotExist()
             row(first).assertIsOn().assertIsNotEnabled()
             row(second).assertIsOn().assertIsEnabled()
             row(third).assertIsOn().assertIsEnabled()

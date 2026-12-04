@@ -1,0 +1,20 @@
+<resources>
+    <string name="work_directories">Work folders</string>
+    <string name="add_work_directory">Add scan folder</string>
+    <string name="work_directory_hint">Each subfolder is imported as one work. You can also select an RJ work folder directly.</string>
+    <string name="remove_work_directory">Stop scanning %1$s</string>
+    <string name="work_scanning">Scanning work folders…</string>
+    <string name="scan_roots_hint">Find new works and update tracks. Removing a folder keeps works already in your library.</string>
+    <string name="dl_folder">DLsite download folder</string>
+    <string name="dl_default_folder">Restore default (%1$s)</string>
+    <string name="folder_access_failed">Cannot access this folder. Select it again.</string>
+    <string name="folder_regrant">Allow access to %1$s. For the default folder, you can select Music.</string>
+    <string name="internal_storage_label">Internal storage</string>
+    <string name="download_rate">Download speed limit</string>
+    <string name="rate_unlimited">Unlimited</string>
+    <string name="download_rate_hint">DLsite works and subtitle models share this limit. Enter 0 for unlimited, or a speed with up to two decimal places.</string>
+    <string name="selected_work_directories">Selected folders</string>
+    <string name="no_work_directories">No scan folders selected</string>
+    <string name="remove_scan_root">Remove</string>
+    <string name="directory_remove_failed">Could not save the change. Try again.</string>
+</resources>

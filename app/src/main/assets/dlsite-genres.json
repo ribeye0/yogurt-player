@@ -728,9 +728,12 @@
   {
     "id": 117,
     "zhTw": "放置play",
-    "zhCn": "放置プレイ",
+    "zhCn": "放置PLAY",
     "ja": "放置プレイ",
-    "en": "Erotic Sexual Denial"
+    "en": "Erotic Sexual Denial",
+    "aliases": [
+      "放置プレイ"
+    ]
   },
   {
     "id": 118,
@@ -2434,6 +2437,13 @@
     ]
   },
   {
+    "id": 465,
+    "zhTw": "路人播種",
+    "zhCn": "路人大叔",
+    "ja": "モブおじさん",
+    "en": "Mob Sex"
+  },
+  {
     "id": 472,
     "zhTw": "肌肉型",
     "zhCn": "健壮",
@@ -2491,6 +2501,13 @@
     "zhCn": "吞精/食精",
     "ja": "ごっくん/食ザー",
     "en": "Cum Swallowing"
+  },
+  {
+    "id": 490,
+    "zhTw": "蟲蟲危機",
+    "zhCn": "虫X",
+    "ja": "虫えっち",
+    "en": "Insect Sex"
   },
   {
     "id": 493,

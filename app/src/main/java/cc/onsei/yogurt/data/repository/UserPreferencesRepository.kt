@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -33,6 +34,7 @@ class UserPreferencesRepository(private val context: Context) {
         val DEFAULT_SLEEP_MINUTES = intPreferencesKey("default_sleep_minutes")
         val STOP_AFTER_TRACK = booleanPreferencesKey("stop_after_track")
         val FILTER_SHORT_AUDIO = intPreferencesKey("filter_short_audio")
+        val DOWNLOAD_RATE = doublePreferencesKey("download_rate_mib")
         val WIFI_ONLY_DOWNLOAD = booleanPreferencesKey("wifi_only_download")
     }
 
@@ -58,6 +60,12 @@ class UserPreferencesRepository(private val context: Context) {
     val filterShortAudioSeconds: Flow<Int> = context.dataStore.data.map { it[PreferencesKeys.FILTER_SHORT_AUDIO] ?: 10 }
 
     // --- Download ---
+    val downloadRateMiB: Flow<Double> = context.dataStore.data.map { it[PreferencesKeys.DOWNLOAD_RATE] ?: 0.0 }
+    suspend fun setDownloadRateMiB(rate: Double) {
+        require(rate.isFinite() && (rate == 0.0 || rate >= 0.01))
+        context.dataStore.edit { it[PreferencesKeys.DOWNLOAD_RATE] = rate }
+    }
+
     val isWifiOnlyDownload: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.WIFI_ONLY_DOWNLOAD] ?: false }
 
     // --- Setters ---

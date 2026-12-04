@@ -1,0 +1,24 @@
+<resources>
+    <string name="collection_original">我的收藏</string>
+    <string name="collection_manage">管理收藏库</string>
+    <string name="collection_default">默认收藏库</string>
+    <string name="collection_default_hint">选择点击作品卡片爱心时要加入的收藏库。</string>
+    <string name="collection_create">新建收藏库</string>
+    <string name="collection_name">收藏库名称</string>
+    <string name="collection_rename">重命名</string>
+    <string name="collection_delete">删除收藏库</string>
+    <string name="collection_delete_hint">删除“%1$s”？作品仍会保留在作品库及其他收藏库。</string>
+    <string name="collection_duplicate">这个名称已被使用。</string>
+    <string name="collection_actions">%1$s 的选项</string>
+    <string name="collection_add">加入收藏库</string>
+    <string name="collection_copy">复制到其他收藏库</string>
+    <string name="collection_remove">从这个收藏库移除</string>
+    <string name="collection_remove_hint">从“%2$s”移除选中的 %1$d 部作品？</string>
+    <string name="collection_selected">已选中 %1$d 部</string>
+    <string name="collection_included">已加入</string>
+    <string name="collection_heart_add">加入默认收藏库</string>
+    <string name="collection_heart_remove">从默认收藏库移除</string>
+    <string name="collection_exit_selection">退出选择</string>
+    <string name="collection_menu">打开收藏库菜单</string>
+    <string name="collection_all_works">全部作品</string>
+</resources>

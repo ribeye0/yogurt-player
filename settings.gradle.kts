@@ -22,3 +22,5 @@ dependencyResolutionManagement {
 rootProject.name = "Yogurt"
 include(":app")
 include(":whisper-i8mm")
+
+include(":tools:genres")

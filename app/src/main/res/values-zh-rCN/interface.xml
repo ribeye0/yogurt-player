@@ -96,9 +96,7 @@
     <string name="clear_cache">清除缓存</string>
     <string name="clear_cache_hint">清除图片和网页缓存，释放存储空间。</string>
     <string name="downloads_network">下载与网络</string>
-    <string name="about_player">Yogurt 语音播放器</string>
-    <string name="official_site">官方网站</string>
-    <string name="site_desc">onsei.cc · 同人音声爱好者交流与作品库</string>
+    <string name="about_player">Yogurt 音声播放器</string>
     <string name="filter_show_all">不过滤 (显示全部)</string>
     <string name="filter_threshold">最短音频时长</string>
     <string name="time_seconds">%1$d 秒</string>
@@ -122,4 +120,6 @@
     <string name="search_close">关闭搜索</string>
     <string name="favorite">收藏作品</string>
     <string name="navigate_back">返回</string>
+    <string name="back_to_library">返回作品库</string>
+    <string name="recent_works_empty">播放过的作品会显示在这里。</string>
 </resources>

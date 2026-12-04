@@ -37,6 +37,9 @@ internal data class CardMetadataName(
 
 @Dao
 internal interface WorkMetadataDao {
+    @Query("SELECT EXISTS(SELECT 1 FROM work_genres)")
+    fun observeHasGenres(): Flow<Boolean>
+
     @Transaction
     @Query("SELECT * FROM works WHERE id = :id")
     fun observe(id: String): Flow<WorkDetails?>

@@ -35,14 +35,8 @@ interface WorkDao {
     @Query("SELECT * FROM works WHERE title LIKE '%' || :query || '%' OR circle_name LIKE '%' || :query || '%' ORDER BY updated_at DESC")
     fun searchWorks(query: String): Flow<List<Work>>
 
-    @Query("SELECT * FROM works WHERE is_favorite = 1 ORDER BY updated_at DESC")
-    fun getFavoriteWorks(): Flow<List<Work>>
-
-    @Query("SELECT * FROM works WHERE last_played_at IS NOT NULL ORDER BY last_played_at DESC LIMIT :limit")
-    fun getRecentlyPlayed(limit: Int = 20): Flow<List<Work>>
-
-    @Query("UPDATE works SET is_favorite = :isFavorite WHERE id = :workId")
-    suspend fun updateFavorite(workId: String, isFavorite: Boolean)
+    @Query("SELECT * FROM works WHERE last_played_at IS NOT NULL ORDER BY last_played_at DESC, id ASC LIMIT 100")
+    fun getRecentlyPlayed(): Flow<List<Work>>
 
     @Insert
     suspend fun insertWork(work: Work)
@@ -53,11 +47,14 @@ interface WorkDao {
     @Query("SELECT * FROM works WHERE id = :id OR dlsite_work_id = :id ORDER BY (id = :id) DESC, created_at, id LIMIT 1")
     suspend fun findByProduct(id: String): Work?
 
-    @Query("UPDATE works SET last_played_at = :time WHERE id = :id")
-    suspend fun updateLastPlayed(id: String, time: Long)
+    @Query("UPDATE works SET last_played_at = :time WHERE id = (SELECT work_id FROM tracks WHERE id = :trackId)")
+    suspend fun recordPlayedTrack(trackId: Long, time: Long)
 
-    @Query("UPDATE works SET last_played_at = :time, last_track_id = :trackId WHERE id = (SELECT work_id FROM tracks WHERE id = :trackId)")
-    suspend fun touchTrackWork(trackId: Long, time: Long)
+    @Query("UPDATE works SET last_track_id = :trackId WHERE id = (SELECT work_id FROM tracks WHERE id = :trackId)")
+    suspend fun rememberTrack(trackId: Long)
+
+    @Query("UPDATE works SET attachments_indexed = 1 WHERE id = :workId")
+    suspend fun markAttachmentsIndexed(workId: String)
 
     @Update
     suspend fun updateWork(work: Work)
@@ -105,17 +102,20 @@ interface TrackDao {
 }
 
 @Database(
-    entities = [Work::class, Track::class, WorkCredit::class, WorkTag::class, WorkGenre::class, GenreLabel::class, BatchRecord::class, BatchTrack::class, DownloadRecord::class],
-    version = 11,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10)],
+    entities = [FavoriteCollection::class, FavoriteMember::class, Work::class, Track::class, WorkCredit::class, WorkTag::class, WorkAttachment::class, WorkGenre::class, GenreLabel::class, BatchRecord::class, BatchTrack::class, DownloadRecord::class],
+    version = 14,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13, spec = FavoriteMigration::class), AutoMigration(from = 13, to = 14)],
     exportSchema = true,
 )
 abstract class YogurtDatabase : RoomDatabase() {
     companion object {
         fun open(context: Context, name: String): YogurtDatabase =
-            Room.databaseBuilder(context, YogurtDatabase::class.java, name).addMigrations(genreMigration).build()
+            Room.databaseBuilder(context, YogurtDatabase::class.java, name).addMigrations(genreMigration)
+                .addCallback(createFavoriteCollection).build()
     }
 
+    internal abstract fun favoriteDao(): FavoriteDao
+    internal abstract fun attachmentDao(): AttachmentDao
     internal abstract fun workMetadataDao(): WorkMetadataDao
     internal abstract fun downloadDao(): DownloadDao
     internal abstract fun subtitleBatchDao(): SubtitleBatchDao

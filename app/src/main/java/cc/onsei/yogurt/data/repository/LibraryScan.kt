@@ -14,7 +14,11 @@ internal data class ScannedTrack(val audio: LibraryFile, val subtitle: LibraryFi
 internal data class LibraryScan(val cover: LibraryFile?, val tracks: List<ScannedTrack>)
 
 private val audioExtensions = setOf("mp3", "wav", "flac", "m4a", "aac", "ogg", "opus")
-private val imageExtensions = setOf("jpg", "jpeg", "png", "webp")
+private val imageTypes = mapOf("jpg" to "image/jpeg", "jpeg" to "image/jpeg", "png" to "image/png", "webp" to "image/webp")
+private val videoTypes = mapOf("mp4" to "video/mp4", "m4v" to "video/mp4", "mkv" to "video/x-matroska",
+    "webm" to "video/webm", "mov" to "video/quicktime", "avi" to "video/x-msvideo", "wmv" to "video/x-ms-wmv",
+    "mpg" to "video/mpeg", "mpeg" to "video/mpeg", "3gp" to "video/3gpp")
+internal fun attachmentMime(extension: String): String? = imageTypes[extension] ?: videoTypes[extension]
 private val coverNames = listOf("cover", "folder", "main", "thumb")
 
 /** Separate the two halves of a path such as Disc1/wav/bonus to pair it with Disc1/mp3/bonus. */
@@ -55,7 +59,7 @@ internal fun scanLibrary(files: List<LibraryFile>, isGenerated: (LibraryFile) ->
         val sharedSubtitle = matches.values.firstOrNull { it != null }
         versions.map { ScannedTrack(it, matches[it] ?: sharedSubtitle) }
     }.sortedBy { it.audio.path }
-    val images = sorted.filter { it.extension in imageExtensions }
+    val images = sorted.filter { it.extension in imageTypes }
     val cover = images.firstOrNull { file -> coverNames.any { file.name.contains(it, ignoreCase = true) } }
     return LibraryScan(cover ?: images.firstOrNull(), tracks)
 }

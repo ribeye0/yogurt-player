@@ -69,7 +69,7 @@ data class PlayerState(
     val stopAfterCurrentTrack: Boolean = false,
     val issue: PlaybackIssue? = null,
     val playbackState: Int = Player.STATE_IDLE,
-    val repeatMode: Int = Player.REPEAT_MODE_ALL,
+    val repeatMode: Int = Player.REPEAT_MODE_OFF,
 )
 
 /**

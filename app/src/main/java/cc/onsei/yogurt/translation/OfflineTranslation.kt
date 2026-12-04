@@ -23,7 +23,7 @@ enum class SubtitleSource { SUPPLIED, GENERATED, HIDDEN }
 
 data class TranslationStatus(
     val phase: TranslationPhase = TranslationPhase.IDLE,
-    val source: SubtitleSource = SubtitleSource.SUPPLIED,
+    val source: SubtitleSource = SubtitleSource.HIDDEN,
     val task: SubtitleTask = SubtitleTask.CHINESE,
     val completed: Int = 0,
     val total: Int = 0,
@@ -100,16 +100,28 @@ class OfflineTranslation(
     private val selections = context.getSharedPreferences("subtitle-source", Context.MODE_PRIVATE)
 
     fun attach(next: Track?) {
-        if (next?.id == track?.id && next?.fileUri == track?.fileUri) return
+        if (next?.id == track?.id && next?.fileUri == track?.fileUri) {
+            if (next != null && next.subtitleUri != track?.subtitleUri) {
+                track = next
+                status.value = status.value.copy(source = preferredSource(next))
+            }
+            return
+        }
         job?.cancel()
         track = next
         status.value = TranslationStatus()
         if (next == null) return
         key = subtitleKey(next)
         val task = SubtitleTask.entries.firstOrNull { it.name == selections.getString("$key.task", null) } ?: SubtitleTask.CHINESE
-        val source = SubtitleSource.entries.firstOrNull { it.name == selections.getString("$key.source", null) }
-            ?: if (selections.getBoolean(key, next.subtitleUri == null)) SubtitleSource.GENERATED else SubtitleSource.SUPPLIED
-        restore(task, source)
+        restore(task, preferredSource(next))
+    }
+
+    private fun preferredSource(track: Track): SubtitleSource {
+        val name = selections.getString("$key.source", null)
+        val saved = SubtitleSource.entries.firstOrNull { it.name == name }
+        // Older versions stored an explicit machine-subtitle choice as a boolean.
+        val source = saved ?: if (selections.getBoolean(key, false)) SubtitleSource.GENERATED else SubtitleSource.SUPPLIED
+        return if (source == SubtitleSource.SUPPLIED && track.subtitleUri == null) SubtitleSource.HIDDEN else source
     }
 
     fun selectTask(task: SubtitleTask) {

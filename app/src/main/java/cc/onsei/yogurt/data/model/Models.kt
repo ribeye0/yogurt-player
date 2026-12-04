@@ -38,8 +38,9 @@ data class Work(
     @ColumnInfo(name = "local_path")
     val localPath: String? = null,
 
+    // Read by the v12 migration. Memberships are now stored in favorite_members.
     @ColumnInfo(name = "is_favorite")
-    val isFavorite: Boolean = false,
+    val legacyFavorite: Boolean = false,
 
     @ColumnInfo(name = "last_played_at")
     val lastPlayedAt: Long? = null,
@@ -61,6 +62,9 @@ data class Work(
 
     @ColumnInfo(name = "all_audio_files_indexed", defaultValue = "0")
     val allAudioFilesIndexed: Boolean = false,
+
+    @ColumnInfo(name = "attachments_indexed", defaultValue = "0")
+    val attachmentsIndexed: Boolean = false,
 
     @ColumnInfo(name = "last_track_id")
     val lastTrackId: Long? = null,
