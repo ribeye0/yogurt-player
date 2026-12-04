@@ -1,0 +1,74 @@
+<p align="center">
+  <img src="docs/yogurt-icon.png" alt="Yogurt 啟動圖示" width="96" height="96">
+</p>
+
+<h1 align="center">Yogurt</h1>
+
+<p align="center"><a href="README.md">English</a> · 繁體中文 · <a href="README.zh-CN.md">简体中文</a></p>
+
+Yogurt 是專為同人音聲開發的 Android 播放器，讓你可以有個獨立的 App 把音聲作品和日常聽的音樂分開管理，並且不會遇到諸如 VTT 字幕無法支援、字幕跳轉功能不夠友好等問題。
+
+此外，你還可以登入 DLsite 帳號，在 Yogurt 直接線上聽音聲，一鍵下載、解壓並導入已購買作品。遇到沒有字幕的日語音聲，也能在手機上離線的 whisper 模型轉錄成日文（efwkjn/whisper-ja-760M, 51M），或直接翻成中文（chickenrice0721/whisper-large-v2-translate-zh-v0.2-st）。
+
+**[下載 Android 版](https://github.com/ribeye0/yogurt-player/releases)** · 支援 Android 10 以上
+
+## 安裝與播放
+
+從 Releases 的 **Assets** 下載 APK，在手機上安裝。打開「作品庫 → 匯入」，選一部作品的資料夾。若從 DLsite Play 下載，切到背景也會繼續，下載完成後就能在作品庫裡找到。
+
+作品同時附有 `WAV/` 和 `MP3/` 時，選一個資料夾播放即可，Yogurt 只會接著播同一層的音軌。想重聽某句台詞，可以展開台本，點那句字幕跳回原音。開啟「記憶各音軌播放進度」後，下次點「接續播放」就能從上次停下的地方繼續。特典圖片可以邊聽邊看，影片則可用其他 App 開啟。
+
+## 搜尋與收藏
+
+有 RJ 號的作品會從 DLsite 取得社團、聲優和分類標籤。點聲優名就能找出同一位聲優的其他作品，社團、標籤和譯者也可以這樣找。Yogurt 會直接向 DLsite 更新標籤名稱。標籤會跟著介面語言顯示，離線時也能用日文原名搜尋。
+
+搜尋欄可以組合多個條件。例如找みもりあいの參演、帶有「男性受」標籤的作品，同時排除「ASMR」。
+
+```text
+$va:みもりあいの$ $tag:男性受$ $-tag:ASMR$
+```
+
+也可以加上 `$circle:社團名$` 或 `$translator:book387$`。
+
+點卡片上的愛心會加入預設收藏庫，在作品頁則可勾選多個收藏庫。長按卡片可一次整理多部作品，左上角選單可切換收藏庫或查看最近聽過的 100 部作品。
+
+## 離線字幕
+
+在播放頁打開「離線字幕」，從 Hugging Face 或 ModelScope 下載所選模型，也可以直接匯入本機模型檔。日文轉錄預設使用 **51M Q6_K**。如果只想看中文字幕，裝中文翻譯模型就夠了，這項功能以 Snapdragon 8 Elite 或以上等級的手機為目標。
+
+從長音軌中間開始聽，Yogurt 會先處理播放位置附近的台詞。想一次做好幾首，可以在資料夾裡點「本目錄批量字幕」勾選音軌。已完成該語言字幕的音軌會自動略過，暫停後也能接續。
+
+字幕存在音檔旁的 `sub/`，例如 `sub/01.wav.ja.vtt` 和 `sub/01.wav.zh.vtt`。換手機時，把音檔和 `sub/` 一起複製過去再匯入，就能直接切換日文和中文。
+
+<details>
+<summary>模型大小、來源與手動下載</summary>
+
+| 用途 | 原始模型 | 量化 | 下載大小 | Hugging Face | ModelScope |
+| --- | --- | :---: | ---: | :---: | :---: |
+| 日文轉錄（預設） | [efwkjn/whisper-ja-51M](https://huggingface.co/efwkjn/whisper-ja-51M) | Q6_K | 62.2 MiB | [下載](https://huggingface.co/yzk9/whisper-ja-51M-ggml/resolve/main/whisper-ja-51M-q6_k.bin) | [下載](https://modelscope.cn/models/ribeye/whisper-ja-51M-ggml/resolve/master/whisper-ja-51M-q6_k.bin) |
+| 日文轉錄 | [efwkjn/whisper-ja-51M](https://huggingface.co/efwkjn/whisper-ja-51M) | Q4_0 | 44.8 MiB | [下載](https://huggingface.co/yzk9/whisper-ja-51M-ggml/resolve/main/whisper-ja-51M-q4_0.bin) | [下載](https://modelscope.cn/models/ribeye/whisper-ja-51M-ggml/resolve/master/whisper-ja-51M-q4_0.bin) |
+| 日文轉錄 | [efwkjn/whisper-ja-760M](https://huggingface.co/efwkjn/whisper-ja-760M) | Q4_0 | 452 MiB | [下載](https://huggingface.co/yzk9/whisper-ja-760M-ggml/resolve/main/whisper-ja-760M-q4_0.bin) | [下載](https://modelscope.cn/models/ribeye/whisper-ja-760M-ggml/resolve/master/whisper-ja-760M-q4_0.bin) |
+| 日語語音翻成中文 | [chickenrice0721/whisper-large-v2-translate-zh-v0.2-st](https://huggingface.co/chickenrice0721/whisper-large-v2-translate-zh-v0.2-st) | Q4_0 | 848 MiB | [下載](https://huggingface.co/yzk9/whisper-large-v2-translate-zh-v0.2-st-ggml/resolve/main/whisper-large-v2-translate-zh-v0.2-st-q4_0.bin) | [下載](https://modelscope.cn/models/ribeye/whisper-large-v2-translate-zh-v0.2-st-ggml/resolve/master/whisper-large-v2-translate-zh-v0.2-st-q4_0.bin) |
+
+</details>
+
+## 設定與更新
+
+介面支援繁體中文、簡體中文、日文和英文。Android 13 以上可在「設定 → 應用程式語言」切換。睡前聽可以設睡眠計時器，想隱藏鎖定畫面、通知與藍牙裝置上的作品資訊，可以開啟隱私模式。
+
+在「設定 → 關於 → 檢查更新」下載新版，下載期間可以繼續聽，方便時再按「安裝更新」。
+
+## 從原始碼建置
+
+需要 JDK 21、Android SDK Platform 35、NDK 27.2.12479018 和 CMake 3.22.1。首次建置需連網下載依賴。
+
+```sh
+./gradlew test :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+字幕引擎使用 FireRedVAD 偵測語音片段，再用 whisper.cpp 在手機上轉錄或翻譯。[系統架構](docs/architecture.md) · [日文模型轉換工具](tools/convert_whisper_ja_760m.py)
+
+## 授權
+
+Yogurt 是獨立開發的第三方播放器，採用 MIT 授權。各模型的授權請見表格中的原始模型頁面。[MIT 授權](LICENSE) · [第三方元件授權](app/src/main/assets/licenses/)
