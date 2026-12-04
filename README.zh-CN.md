@@ -40,7 +40,7 @@ $va:みもりあいの$ $tag:男性受$ $-tag:ASMR$
 
 生成的字幕保存在音频文件旁的 `sub/` 文件夹，例如 `sub/01.wav.ja.vtt` 和 `sub/01.wav.zh.vtt`。换手机时，把音频文件和 `sub/` 一起复制过去，重新导入作品，就能直接切换日文字幕和中文字幕。
 
-<details>
+<details open>
 <summary>模型大小、来源与手动下载</summary>
 
 | 用途 | 原始模型 | 量化 | 下载大小 | Hugging Face | ModelScope |

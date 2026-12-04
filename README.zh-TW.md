@@ -40,7 +40,7 @@ $va:みもりあいの$ $tag:男性受$ $-tag:ASMR$
 
 字幕存在音檔旁的 `sub/`，例如 `sub/01.wav.ja.vtt` 和 `sub/01.wav.zh.vtt`。換手機時，把音檔和 `sub/` 一起複製過去再匯入，就能直接切換日文和中文。
 
-<details>
+<details open>
 <summary>模型大小、來源與手動下載</summary>
 
 | 用途 | 原始模型 | 量化 | 下載大小 | Hugging Face | ModelScope |

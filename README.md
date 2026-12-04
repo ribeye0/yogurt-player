@@ -40,7 +40,7 @@ Start in the middle of a long track and Yogurt works on the lines near your play
 
 Generated subtitles go in a `sub/` folder beside the audio, for example `sub/01.wav.ja.vtt` and `sub/01.wav.zh.vtt`. Copy the audio and its `sub/` folder to another phone, import the work, and you can switch between Japanese and Chinese there too.
 
-<details>
+<details open>
 <summary>Model sizes, sources, and manual downloads</summary>
 
 | Use | Original model | Quantization | Download size | Hugging Face | ModelScope |
