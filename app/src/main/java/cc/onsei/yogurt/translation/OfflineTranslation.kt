@@ -1,0 +1,241 @@
+package cc.onsei.yogurt.translation
+
+import android.content.Context
+import cc.onsei.yogurt.data.db.YogurtDatabase
+import cc.onsei.yogurt.data.model.Track
+import cc.onsei.yogurt.subtitle.Cue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+enum class TranslationPhase { IDLE, PREPARING, TRANSLATING, COMPLETE, ERROR, DELETING, DELETE_FAILED }
+
+enum class SubtitleSource { SUPPLIED, GENERATED, HIDDEN }
+
+data class TranslationStatus(
+    val phase: TranslationPhase = TranslationPhase.IDLE,
+    val source: SubtitleSource = SubtitleSource.SUPPLIED,
+    val task: SubtitleTask = SubtitleTask.CHINESE,
+    val completed: Int = 0,
+    val total: Int = 0,
+    val cues: List<Cue> = emptyList(),
+    val ready: List<SubtitleSpan> = emptyList(),
+    val durationMs: Long = 0,
+    val storageIssue: SubtitleStorageIssue? = null,
+) {
+    val selected get() = source == SubtitleSource.GENERATED
+    val displayCues: List<Cue>? get() = when (source) {
+        SubtitleSource.SUPPLIED -> null
+        SubtitleSource.GENERATED -> cues
+        SubtitleSource.HIDDEN -> emptyList()
+    }
+    val canDelete get() = phase != TranslationPhase.DELETING &&
+        (completed > 0 || total > 0 || running || phase == TranslationPhase.COMPLETE || phase == TranslationPhase.DELETE_FAILED)
+    val running get() = phase == TranslationPhase.PREPARING || phase == TranslationPhase.TRANSLATING
+}
+
+/** Shared application coordinator for playback and foreground batch jobs. */
+class OfflineTranslation(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    database: YogurtDatabase,
+    private val playhead: (() -> Long)? = null,
+    private val display: (List<Cue>?) -> Unit = {},
+) {
+    @Volatile internal var playbackPositionMs = 0L
+    private fun positionMs() = playhead?.invoke() ?: playbackPositionMs
+    private val models = SubtitleModelSpec.entries.associateWith { TranslationModel(context, scope, it) }
+    private val modelPreferences = context.getSharedPreferences("subtitle-models", Context.MODE_PRIVATE)
+    private val selectedJapanese = MutableStateFlow(SubtitleTask.JAPANESE.models.firstOrNull {
+        it.name == modelPreferences.getString("japanese", null)
+    } ?: SubtitleTask.JAPANESE.defaultModel)
+    val japaneseModel = selectedJapanese.asStateFlow()
+
+    fun modelFor(spec: SubtitleModelSpec) = models.getValue(spec)
+    fun modelFor(task: SubtitleTask) = modelFor(if (task == SubtitleTask.JAPANESE) japaneseModel.value else task.defaultModel)
+
+    fun selectJapaneseModel(spec: SubtitleModelSpec) {
+        require(spec in SubtitleTask.JAPANESE.models)
+        if (!canChangeJapaneseModel(state.value, batch.state.value)) return
+        modelPreferences.edit().putString("japanese", spec.name).apply()
+        selectedJapanese.value = spec
+    }
+
+    val model get() = modelFor(state.value.task)
+    private val status = MutableStateFlow(TranslationStatus())
+    val state = status.asStateFlow()
+    private val generator = TrackSubtitleGenerator(context)
+    internal suspend fun completedTracks(tracks: List<Track>, task: SubtitleTask) = generator.completedTracks(tracks, task)
+
+    val batch = WorkSubtitleBatch(database, scope,
+        modelReady = { modelFor(it).state.value.ready },
+        startService = { SubtitleBatchService.start(context, it) },
+        canStart = { !state.value.running && state.value.phase != TranslationPhase.DELETING },
+        process = { target, task, progress ->
+            generator.generate(target, task, modelFor(task).file, {
+                val playing = track
+                if (playing?.id == target.id && playing.fileUri == target.fileUri) positionMs() else 0L
+            }) { saved, phase, issue ->
+                withContext(Dispatchers.Main.immediate) {
+                    progress(saved.windows.size, saved.plan?.size ?: 0, issue)
+                    if (target.id == track?.id && target.fileUri == track?.fileUri && state.value.task == task) {
+                        publish(saved, if (phase == TranslationPhase.COMPLETE) phase else TranslationPhase.IDLE, issue)
+                    }
+                }
+            }
+        })
+    private val engine = Mutex()
+    private var job: Job? = null
+    @Volatile private var track: Track? = null
+    private var key = ""
+    private val selections = context.getSharedPreferences("subtitle-source", Context.MODE_PRIVATE)
+
+    fun attach(next: Track?) {
+        if (next?.id == track?.id && next?.fileUri == track?.fileUri) return
+        job?.cancel()
+        track = next
+        status.value = TranslationStatus()
+        if (next == null) return
+        key = subtitleKey(next)
+        val task = SubtitleTask.entries.firstOrNull { it.name == selections.getString("$key.task", null) } ?: SubtitleTask.CHINESE
+        val source = SubtitleSource.entries.firstOrNull { it.name == selections.getString("$key.source", null) }
+            ?: if (selections.getBoolean(key, next.subtitleUri == null)) SubtitleSource.GENERATED else SubtitleSource.SUPPLIED
+        restore(task, source)
+    }
+
+    fun selectTask(task: SubtitleTask) {
+        if (state.value.phase == TranslationPhase.DELETING) return
+        if (state.value.task == task) {
+            select(true)
+            return
+        }
+        selections.edit().putString("$key.task", task.name).putString("$key.source", SubtitleSource.GENERATED.name).apply()
+        restore(task, SubtitleSource.GENERATED)
+        display(emptyList())
+    }
+
+    private fun restore(task: SubtitleTask, source: SubtitleSource) {
+        status.value = TranslationStatus(task = task, source = source)
+        val current = track ?: return
+        val cache = generator.storeFor(current, task)
+        runTask {
+            val saved = generator.restore(cache)
+            publish(saved, if (saved.complete) TranslationPhase.COMPLETE else TranslationPhase.IDLE, cache.issue)
+        }
+    }
+
+    fun retrySubtitleFolder() {
+        val current = state.value
+        if (track != null && !current.running && current.phase != TranslationPhase.DELETING) {
+            restore(current.task, current.source)
+        }
+    }
+
+    fun select(machine: Boolean) = selectSource(if (machine) SubtitleSource.GENERATED else SubtitleSource.SUPPLIED)
+
+    fun selectSource(source: SubtitleSource) {
+        if (state.value.phase == TranslationPhase.DELETING) return
+        selections.edit().putString("$key.source", source.name).apply()
+        status.value = status.value.copy(source = source)
+        display(status.value.displayCues)
+    }
+
+    fun stop() {
+        if (state.value.phase == TranslationPhase.DELETING) return
+        job?.cancel()
+        status.value = status.value.copy(phase = TranslationPhase.IDLE)
+    }
+
+    fun deleteGenerated(target: Track, task: SubtitleTask) {
+        val before = state.value
+        if (track?.id != target.id || track?.fileUri != target.fileUri || before.task != task ||
+            !before.canDelete || batch.state.value.covers(target, task)) return
+        val targetKey = key
+        val cache = generator.storeFor(target, task)
+        job?.cancel()
+        // Save the source choice before another track can attach and restore it.
+        val source = if (before.selected && target.subtitleUri != null) SubtitleSource.SUPPLIED else before.source
+        selections.edit().putString("$key.source", source.name).apply()
+        status.value = before.copy(phase = TranslationPhase.DELETING, source = source)
+        display(if (source == SubtitleSource.SUPPLIED) null else emptyList())
+
+        // Queue behind any in-flight write before returning to the UI. Switching track or
+        // language can cancel its own worker, but must not cancel a confirmed deletion.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            engine.withLock {
+                val removed = withContext(Dispatchers.IO) {
+                    try {
+                        generator.delete(cache)
+                        true
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+                if (key == targetKey && state.value.task == task && state.value.phase == TranslationPhase.DELETING) {
+                    if (removed) {
+                        status.value = TranslationStatus(task = task, source = source)
+                        display(status.value.displayCues)
+                    } else {
+                        status.value = before.copy(phase = TranslationPhase.DELETE_FAILED, storageIssue = SubtitleStorageIssue.FOLDER)
+                        selectSource(before.source)
+                    }
+                }
+            }
+        }
+    }
+
+    fun generate() {
+        val current = track ?: return
+        val task = state.value.task
+        val activeModel = modelFor(task)
+        if (status.value.phase == TranslationPhase.DELETING || status.value.running || !activeModel.state.value.ready) return
+        if (batch.state.value.running) return
+        if (status.value.source != SubtitleSource.HIDDEN) select(true)
+        status.value = status.value.copy(phase = TranslationPhase.PREPARING)
+        runTask {
+            generator.generate(current, task, activeModel.file, ::positionMs, ::publish)
+        }
+    }
+
+    private fun runTask(block: suspend () -> Unit) {
+        job?.cancel()
+        job = scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    engine.withLock {
+                        block()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (isActive) status.value = status.value.copy(phase = TranslationPhase.ERROR)
+            } catch (_: LinkageError) {
+                if (isActive) status.value = status.value.copy(phase = TranslationPhase.ERROR)
+            }
+        }
+    }
+
+    private suspend fun publish(saved: Checkpoint, phase: TranslationPhase, issue: SubtitleStorageIssue?) {
+        val cues = saved.cues()
+        val ready = readySpans(saved.plan, saved.windows.keys, saved.durationMs)
+        withContext(Dispatchers.Main.immediate) {
+            status.value = status.value.copy(phase = phase, storageIssue = issue, completed = saved.windows.size,
+                total = saved.plan?.size ?: 0, cues = cues, ready = ready, durationMs = saved.durationMs)
+            if (status.value.selected) display(cues)
+        }
+    }
+}
+
+internal fun canChangeJapaneseModel(single: TranslationStatus, batch: SubtitleBatchStatus): Boolean =
+    batch.ready && !(single.running && single.task == SubtitleTask.JAPANESE) &&
+        !(batch.running && batch.task == SubtitleTask.JAPANESE)

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Yogurt</string>
+    <string name="app_tagline">An audio player that makes yogurt for your body.</string>
+
+    <!-- Navigation -->
+    <string name="nav_library">Library</string>
+    <string name="nav_dlsite_play">DLsite Play</string>
+    <string name="nav_downloads">Downloads</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Library -->
+    <string name="search">Search</string>
+    <string name="import_work">Import</string>
+    <string name="empty_library_title">Your library is empty</string>
+    <string name="empty_library_message">Import voice works from local files or download from DLsite Play.</string>
+
+    <!-- Downloads -->
+    <string name="no_downloads">No downloads</string>
+    <string name="no_downloads_message">Use DLsite Play to browse and download your purchased works.</string>
+    <string name="download_to_yogurt">Download to Yogurt</string>
+
+    <!-- Settings -->
+    <string name="settings_storage">Storage</string>
+    <string name="settings_library_folder">Library folder</string>
+    <string name="settings_library_folder_desc">Choose where downloaded works are stored.</string>
+    <string name="settings_playback">Playback</string>
+    <string name="settings_privacy_mode">Privacy mode</string>
+    <string name="settings_privacy_mode_desc">Hide work titles, circles, and cover art on lock screen, system notifications, and Bluetooth devices.</string>
+    <string name="settings_background_playback">Background playback</string>
+    <string name="settings_background_playback_desc">Continue playing audio when the app is in the background.</string>
+    <string name="settings_downloads">Downloads</string>
+    <string name="settings_wifi_only">Wi-Fi only</string>
+    <string name="settings_wifi_only_desc">Only download works when connected to Wi-Fi.</string>
+    <string name="settings_about">About</string>
+    <string name="settings_onsei_desc">Open-source voice work tools by onsei.cc.</string>
+    <string name="player_open_script">Open transcript</string>
+    <string name="library_rescan">Rescan library</string>
+    <string name="library_rescan_desc">Refresh tracks in imported folders and downloaded works.</string>
+    <string name="library_rescan_result">Scanned %1$d folders. Failed: %2$d.</string>
+    <string name="dl_notification_title">DLsite downloads</string>
+    <string name="dl_notification_multiple">Downloading %1$d works</string>
+    <string name="dl_notification_progress">%1$d%% of %2$s</string>
+    <string name="dl_notification_received">%1$s downloaded</string>
+    <string name="dl_notification_connecting">Preparing download…</string>
+    <string name="dl_notification_importing">Unpacking and importing…</string>
+    <string name="dl_notification_start_denied">Open Yogurt and retry to start the background download.</string>
+    <string name="dl_wifi">Connect to Wi-Fi and retry.</string>
+    <string name="dl_login">Check your sign-in and purchase in DLsite Play.</string>
+    <string name="dl_redirect">DLsite returned an unsupported download address.</string>
+    <string name="dl_split">Split archives are not supported yet.</string>
+    <string name="dl_archive">The archive could not be verified.</string>
+    <string name="dl_storage">Check available storage and retry.</string>
+    <string name="dl_conflict">A different copy already exists in the library folder.</string>
+    <string name="dl_import">The work could not be imported. Retry to finish importing.</string>
+    <string name="dl_transfer">Transfer failed. Check the connection and free space.</string>
+    <string name="dl_restart">Paused. Resume continues where supported.</string>
+    <string name="dl_retry">Retry</string>
+    <string name="dl_work_start">Download %1$s</string>
+    <string name="dl_work_active">Downloading %1$s</string>
+    <string name="dl_work_done">Downloaded %1$s</string>
+    <string name="dl_work_retry">Retry %1$s</string>
+    <string name="work_circle_label">Circle</string>
+    <string name="work_product_page">DLsite product page</string>
+    <string name="work_product_page_open_failed">Couldn’t open the product page in a browser.</string>
+    <string name="work_translator">Translator</string>
+    <string name="work_voices">Voice cast</string>
+    <string name="work_resume_playback">Resume · Track %1$d (%2$s)</string>
+    <string name="work_audio_folder">Work folder</string>
+    <string name="work_parent_folder">Parent folder</string>
+    <string name="work_index_failed">Could not read the work folder. Showing previously indexed audio.</string>
+    <string name="work_track_position">Played to %1$s</string>
+    <string name="work_file_subtitles">Subtitles</string>
+    <string name="work_genres">Tags</string>
+    <string name="work_circle">Circle · %1$s</string>
+    <string name="work_not_found">DLsite did not return product details for this RJ number. Availability can vary by region.</string>
+    <string name="work_original_unavailable">The original work’s circle could not be verified. You can try refreshing later.</string>
+    <string name="work_metadata_failed">Could not load work information. Try again later.</string>
+    <string name="work_link_rj">Link RJ number</string>
+    <string name="work_rj_number">RJ number</string>
+    <string name="library_search_hint">Keywords or $tag:name$</string>
+    <string name="library_remove_filter">Remove filter</string>
+    <string name="library_folder_filter">Folder · %1$s</string>
+    <string name="source_change">Change the source for %1$s?</string>
+    <string name="source_paths">Current folder\n%1$s\n\nNew folder\n%2$s\n\nPlayback progress follows tracks with the same relative path.</string>
+    <string name="source_replace">Use new source</string>
+    <string name="source_keep">Keep current source</string>
+    <string name="downloaded_source">Yogurt download folder</string>
+    <string name="play_recovery_failed">Could not restore this track. Check its location and folder access.</string>
+    <string name="play_access">Select the original folder to restore access to this track.</string>
+    <string name="play_missing">Audio file missing. Restore the file and rescan this work.</string>
+    <string name="play_decoder">Cannot decode this audio. Check its format or try a different copy.</string>
+    <string name="play_failed">Playback failed. You can retry this track.</string>
+    <string name="play_regrant">Grant folder access</string>
+    <string name="play_rescan">Rescan and retry</string>
+    <string name="play_open_recovery">Playback failed · Open player for options</string>
+    <string name="library_skipped_sources">Skipped %1$d alternate sources.</string>
+    <string name="track_sort_work">Work title and track order</string>
+    <string name="track_sort_asc">Track title (A–Z)</string>
+    <string name="track_sort_desc">Track title (Z–A)</string>
+</resources>

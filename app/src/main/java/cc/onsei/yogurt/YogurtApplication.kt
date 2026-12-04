@@ -1,0 +1,78 @@
+package cc.onsei.yogurt
+
+import android.app.Application
+import cc.onsei.yogurt.data.db.YogurtDatabase
+import cc.onsei.yogurt.data.repository.LibraryRepository
+import cc.onsei.yogurt.data.repository.WorkMetadataRepository
+import cc.onsei.yogurt.data.repository.hasCurrentMetadata
+import cc.onsei.yogurt.data.repository.rjId
+import cc.onsei.yogurt.dlsite.DlsiteGenreCatalog
+import cc.onsei.yogurt.dlsite.productLocale
+import cc.onsei.yogurt.playback.PlaybackManager
+import cc.onsei.yogurt.translation.OfflineTranslation
+import cc.onsei.yogurt.translation.TranslationNotifications
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+class YogurtApplication : Application() {
+
+    val database: YogurtDatabase by lazy {
+        YogurtDatabase.open(applicationContext, "yogurt.db")
+    }
+
+    internal val genreCatalog by lazy {
+        assets.open("dlsite-genres.json").bufferedReader().use { DlsiteGenreCatalog.parse(it.readText()) }
+    }
+
+    private val metadataScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val workMetadata by lazy { WorkMetadataRepository(database) }
+
+    val libraryRepository: LibraryRepository by lazy {
+        LibraryRepository(database) { work ->
+            val locale = productLocale(resources.configuration.locales[0])
+            if (work.rjId != null && !work.hasCurrentMetadata(locale)) {
+                metadataScope.launch { workMetadata.refresh(work.id, locale) }
+            }
+        }
+    }
+
+    val preferencesRepository: cc.onsei.yogurt.data.repository.UserPreferencesRepository by lazy {
+        cc.onsei.yogurt.data.repository.UserPreferencesRepository(applicationContext)
+    }
+
+    val subtitleNotifications by lazy { TranslationNotifications(this) }
+    val subtitles by lazy {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        // Create the notification channel even when only the batch service is running.
+        val notifications = subtitleNotifications
+        OfflineTranslation(this, scope, database).also { subtitles ->
+            scope.launch { subtitles.state.collect(notifications::update) }
+        }
+    }
+
+    val playbackManager: PlaybackManager by lazy {
+        PlaybackManager(this, preferencesRepository, libraryRepository, subtitles, subtitleNotifications).apply {
+            connect()
+        }
+    }
+
+    val downloadManager: cc.onsei.yogurt.download.DownloadManager by lazy {
+        cc.onsei.yogurt.download.DownloadManager(this, libraryRepository, database.downloadDao(),
+            cc.onsei.yogurt.download.downloadNetwork(this, preferencesRepository), cc.onsei.yogurt.dlsite.DlsiteDownloads())
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+        metadataScope.launch { libraryRepository.backfillSourceFolders(this@YogurtApplication) }
+        // Replay any local publication interrupted between the directory rename and Room commit.
+        downloadManager
+    }
+
+    companion object {
+        lateinit var instance: YogurtApplication
+            private set
+    }
+}

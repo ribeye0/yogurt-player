@@ -1,0 +1,124 @@
+package cc.onsei.yogurt.data.db
+
+import android.content.Context
+import androidx.room.Room
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.AutoMigration
+import androidx.room.Query
+import androidx.room.RoomDatabase
+import androidx.room.Update
+import cc.onsei.yogurt.data.model.Track
+import cc.onsei.yogurt.data.model.Work
+import cc.onsei.yogurt.data.model.WorkCredit
+import cc.onsei.yogurt.data.model.GenreLabel
+import cc.onsei.yogurt.data.model.WorkGenre
+import cc.onsei.yogurt.data.model.WorkTag
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface WorkDao {
+    @Query("SELECT * FROM works ORDER BY updated_at DESC")
+    fun getAllWorks(): Flow<List<Work>>
+
+    @Query("SELECT * FROM works WHERE id = :id")
+    suspend fun getWorkById(id: String): Work?
+
+    @Query("SELECT * FROM works WHERE folder_key IS NULL AND local_path LIKE 'content://%'")
+    suspend fun sourcesWithoutFolder(): List<Work>
+
+    @Query("UPDATE works SET folder_key = :key, folder_name = :name WHERE id = :id AND local_path = :location AND folder_key IS NULL")
+    suspend fun saveSourceFolder(id: String, location: String, key: String, name: String)
+
+    @Query("SELECT * FROM works WHERE title LIKE '%' || :query || '%' OR circle_name LIKE '%' || :query || '%' ORDER BY updated_at DESC")
+    fun searchWorks(query: String): Flow<List<Work>>
+
+    @Query("SELECT * FROM works WHERE is_favorite = 1 ORDER BY updated_at DESC")
+    fun getFavoriteWorks(): Flow<List<Work>>
+
+    @Query("SELECT * FROM works WHERE last_played_at IS NOT NULL ORDER BY last_played_at DESC LIMIT :limit")
+    fun getRecentlyPlayed(limit: Int = 20): Flow<List<Work>>
+
+    @Query("UPDATE works SET is_favorite = :isFavorite WHERE id = :workId")
+    suspend fun updateFavorite(workId: String, isFavorite: Boolean)
+
+    @Insert
+    suspend fun insertWork(work: Work)
+
+    @Query("SELECT * FROM works WHERE local_path = :source ORDER BY created_at, id LIMIT 1")
+    suspend fun findBySource(source: String): Work?
+
+    @Query("SELECT * FROM works WHERE id = :id OR dlsite_work_id = :id ORDER BY (id = :id) DESC, created_at, id LIMIT 1")
+    suspend fun findByProduct(id: String): Work?
+
+    @Query("UPDATE works SET last_played_at = :time WHERE id = :id")
+    suspend fun updateLastPlayed(id: String, time: Long)
+
+    @Query("UPDATE works SET last_played_at = :time, last_track_id = :trackId WHERE id = (SELECT work_id FROM tracks WHERE id = :trackId)")
+    suspend fun touchTrackWork(trackId: Long, time: Long)
+
+    @Update
+    suspend fun updateWork(work: Work)
+
+    @Delete
+    suspend fun deleteWork(work: Work)
+}
+
+data class WorkTrackCount(val workId: String, val count: Int)
+
+@Dao
+interface TrackDao {
+    @Query("SELECT work_id AS workId, COUNT(*) AS count FROM tracks WHERE available = 1 GROUP BY work_id ORDER BY work_id")
+    fun countsByWork(): Flow<List<WorkTrackCount>>
+
+    @Query("SELECT * FROM tracks WHERE available = 1 ORDER BY id ASC")
+    fun getAllTracks(): Flow<List<Track>>
+
+    @Query("SELECT * FROM tracks WHERE work_id = :workId AND available = 1 ORDER BY track_number ASC")
+    fun getTracksForWork(workId: String): Flow<List<Track>>
+
+    @Query("SELECT * FROM tracks WHERE id = :trackId")
+    suspend fun getTrackById(trackId: Long): Track?
+
+    @Insert
+    suspend fun insertTrack(track: Track)
+
+    @Insert
+    suspend fun insertTracks(tracks: List<Track>)
+
+    @Update
+    suspend fun updateTrack(track: Track)
+
+    @Query("UPDATE tracks SET last_position_ms = :positionMs WHERE id = :trackId")
+    suspend fun updatePlaybackPosition(trackId: Long, positionMs: Long)
+
+    @Delete
+    suspend fun deleteTrack(track: Track)
+
+    @Query("SELECT * FROM tracks WHERE work_id = :workId ORDER BY id")
+    suspend fun scanRecords(workId: String): List<Track>
+
+    @Query("UPDATE tracks SET available = 0 WHERE id = :id")
+    suspend fun markMissing(id: Long)
+}
+
+@Database(
+    entities = [Work::class, Track::class, WorkCredit::class, WorkTag::class, WorkGenre::class, GenreLabel::class, BatchRecord::class, BatchTrack::class, DownloadRecord::class],
+    version = 11,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10)],
+    exportSchema = true,
+)
+abstract class YogurtDatabase : RoomDatabase() {
+    companion object {
+        fun open(context: Context, name: String): YogurtDatabase =
+            Room.databaseBuilder(context, YogurtDatabase::class.java, name).addMigrations(genreMigration).build()
+    }
+
+    internal abstract fun workMetadataDao(): WorkMetadataDao
+    internal abstract fun downloadDao(): DownloadDao
+    internal abstract fun subtitleBatchDao(): SubtitleBatchDao
+    abstract fun workDao(): WorkDao
+    abstract fun trackDao(): TrackDao
+}

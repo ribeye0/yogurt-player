@@ -1,0 +1,252 @@
+package cc.onsei.yogurt.ui.downloads
+
+import cc.onsei.yogurt.ui.library.SourceChangeDialog
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import cc.onsei.yogurt.YogurtApplication
+import cc.onsei.yogurt.R
+import androidx.compose.ui.platform.LocalContext
+import cc.onsei.yogurt.download.DownloadService
+import cc.onsei.yogurt.download.DownloadStatus
+import cc.onsei.yogurt.download.DownloadIssue
+import cc.onsei.yogurt.download.DownloadTask
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DownloadsScreen() {
+    val downloadManager = YogurtApplication.instance.downloadManager
+    val context = LocalContext.current
+    val startDownload = rememberStartDownload()
+    val tasks by downloadManager.tasks.collectAsState()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.nav_downloads)) },
+            )
+        },
+    ) { innerPadding ->
+        if (tasks.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "📥",
+                        style = MaterialTheme.typography.displayLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.no_downloads),
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.no_downloads_message),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp, start = 32.dp, end = 32.dp),
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(tasks, key = { it.workId }) { task ->
+                    var confirming by remember(task.conflictingSource) { mutableStateOf(false) }
+                    val old = task.conflictingSource
+                    if (confirming && old != null) {
+                        SourceChangeDialog(task.workId, old,
+                            stringResource(R.string.downloaded_source), onKeep = { confirming = false },
+                            onReplace = { confirming = false; startDownload(task.workId, task.title, old) })
+                    }
+                    DownloadTaskCard(
+                        task = task,
+                        onPause = { DownloadService.pause(context, task.workId) },
+                        onResume = { if (old == null) startDownload(task.workId, task.title, null) else confirming = true },
+                        onCancel = { DownloadService.cancel(context, task.workId) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadTaskCard(
+    task: DownloadTask,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = task.workId,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = task.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                StatusBadge(task.status)
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Progress bar
+            LinearProgressIndicator(
+                progress = { task.progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp),
+                color = when (task.status) {
+                    DownloadStatus.Completed -> MaterialTheme.colorScheme.primary
+                    DownloadStatus.Failed -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.primary
+                },
+                trackColor = MaterialTheme.colorScheme.surface,
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Speed & control row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = when (task.status) {
+                        DownloadStatus.Downloading -> "${(task.progress * 100).toInt()}% · ${task.speedText}"
+                        DownloadStatus.Unpacking -> stringResource(R.string.dl_notification_importing)
+                        DownloadStatus.Completed -> stringResource(R.string.dl_done)
+                        DownloadStatus.Failed -> if (task.conflictingSource != null) stringResource(R.string.source_change, task.workId)
+                            else stringResource(issueLabel(task.issue))
+                        DownloadStatus.Paused -> stringResource(if (task.issue == DownloadIssue.Wifi) R.string.dl_wifi else R.string.dl_restart)
+                        DownloadStatus.Queued -> stringResource(R.string.dl_waiting)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Row {
+                    if (task.status == DownloadStatus.Downloading) {
+                        IconButton(onClick = onPause, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Default.Pause, contentDescription = stringResource(R.string.player_pause), modifier = Modifier.size(20.dp))
+                        }
+                    } else if (task.status == DownloadStatus.Paused || task.status == DownloadStatus.Failed) {
+                        IconButton(onClick = onResume, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.dl_retry), modifier = Modifier.size(20.dp))
+                        }
+                    }
+
+                    IconButton(onClick = onCancel, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = stringResource(android.R.string.cancel), modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusBadge(status: DownloadStatus) {
+    val (label, containerColor, contentColor) = when (status) {
+        DownloadStatus.Downloading -> Triple(stringResource(R.string.dl_downloading), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+        DownloadStatus.Unpacking -> Triple(stringResource(R.string.dl_unpacking), MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+        DownloadStatus.Completed -> Triple(stringResource(R.string.dl_completed), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+        DownloadStatus.Paused -> Triple(stringResource(R.string.dl_paused), MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurfaceVariant)
+        DownloadStatus.Queued -> Triple(stringResource(R.string.dl_queued), MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurfaceVariant)
+        DownloadStatus.Failed -> Triple(stringResource(R.string.dl_failed), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+    }
+
+    SuggestionChip(
+        onClick = {},
+        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+        colors = SuggestionChipDefaults.suggestionChipColors(
+            containerColor = containerColor,
+            labelColor = contentColor,
+        ),
+        border = null,
+        modifier = Modifier.height(24.dp)
+    )
+}
+
+private fun issueLabel(issue: DownloadIssue?) = when (issue) {
+    DownloadIssue.Background -> R.string.dl_notification_start_denied
+    DownloadIssue.Wifi -> R.string.dl_wifi
+    DownloadIssue.Login -> R.string.dl_login
+    DownloadIssue.Redirect -> R.string.dl_redirect
+    DownloadIssue.Split -> R.string.dl_split
+    DownloadIssue.Archive -> R.string.dl_archive
+    DownloadIssue.Storage -> R.string.dl_storage
+    DownloadIssue.Conflict -> R.string.dl_conflict
+    DownloadIssue.Import -> R.string.dl_import
+    else -> R.string.dl_transfer
+}

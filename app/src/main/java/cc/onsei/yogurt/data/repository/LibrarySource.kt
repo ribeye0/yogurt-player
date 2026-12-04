@@ -1,0 +1,77 @@
+package cc.onsei.yogurt.data.repository
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
+import cc.onsei.yogurt.data.model.Track
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+
+internal data class LibrarySource(val location: String, val name: String, val files: List<LibraryFile>,
+    val folder: LibraryFolder = sourceFolder(location, name))
+
+internal fun readDirectory(directory: File): LibrarySource {
+    val root = directory.absoluteFile.normalize()
+    require(root.isDirectory) { "Cannot access library directory" }
+    val files = root.walkTopDown()
+        .onEnter { it == root || !Files.isSymbolicLink(it.toPath()) }
+        .onFail { _, cause -> throw cause }
+        .filter { it.isFile }
+        .map { LibraryFile(it.relativeTo(root).invariantSeparatorsPath, Uri.fromFile(it).toString()) }
+        .toList()
+    return LibrarySource(root.path, root.name, files)
+}
+
+/** DocumentFile.listFiles() suppresses provider errors, which would look like deleted tracks. */
+internal fun readTree(resolver: ContentResolver, tree: Uri): LibrarySource {
+    val grantedId = DocumentsContract.getTreeDocumentId(tree)
+    val rootId = if (tree.pathSegments.size == 4 && tree.pathSegments[2] == "document") {
+        DocumentsContract.getDocumentId(tree)
+    } else grantedId
+    val root = DocumentsContract.buildDocumentUriUsingTree(tree, rootId)
+    val name = documentName(resolver, root) ?: throw IOException("Cannot read library folder")
+    val files = mutableListOf<LibraryFile>()
+    val pending = ArrayDeque<Pair<String, String>>()
+    val visited = mutableSetOf<String>()
+    pending.add(rootId to "")
+    val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
+    while (pending.isNotEmpty()) {
+        val (id, prefix) = pending.removeFirst()
+        check(visited.add(id)) { "Repeated directory in document tree" }
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
+        val cursor = resolver.query(children, columns, null, null, null) ?: throw IOException("Cannot list library folder")
+        cursor.use {
+            if (it.extras.getBoolean(DocumentsContract.EXTRA_LOADING) ||
+                it.extras.containsKey(DocumentsContract.EXTRA_ERROR)) throw IOException("Incomplete folder listing")
+            while (it.moveToNext()) {
+                val childId = requireNotNull(it.getString(0))
+                val childName = requireNotNull(it.getString(1))
+                require('/' !in childName) { "Ambiguous document name" }
+                val path = prefix + childName
+                if (it.getString(2) == Document.MIME_TYPE_DIR) pending.add(childId to "$path/")
+                else files.add(LibraryFile(path, DocumentsContract.buildDocumentUriUsingTree(tree, childId).toString()))
+            }
+        }
+    }
+    val location = if (rootId == grantedId) DocumentsContract.buildTreeDocumentUri(tree.authority, rootId).toString()
+        else root.toString()
+    return LibrarySource(location, name, files, sourceFolder(location, name, resolver))
+}
+
+/** The scanner encodes the complete relative path after the last #, including any # in a filename. */
+internal fun Track.relativeAudioPath(root: String? = null): String {
+    scanPath?.substringAfterLast('#', "")?.takeIf { it.isNotEmpty() }?.let { return Uri.decode(it) }
+    val uri = Uri.parse(fileUri)
+    if (uri.scheme == "file") {
+        val path = uri.path.orEmpty()
+        if (root != null) {
+            val prefix = root.trimEnd('/') + "/"
+            if (path.startsWith(prefix)) return path.removePrefix(prefix)
+        }
+        return uri.lastPathSegment ?: title
+    }
+    // A legacy document URI can contain an opaque ID instead of a display name.
+    return title
+}

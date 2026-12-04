@@ -1,0 +1,1191 @@
+package cc.onsei.yogurt.ui.player
+
+import cc.onsei.yogurt.ui.theme.AlbumPlaceholder
+
+import android.app.Activity
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import cc.onsei.yogurt.R
+import cc.onsei.yogurt.translation.SubtitleSource
+import cc.onsei.yogurt.translation.TranslationPhase
+import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
+import cc.onsei.yogurt.YogurtApplication
+import cc.onsei.yogurt.data.model.Track
+import cc.onsei.yogurt.subtitle.Cue
+import cc.onsei.yogurt.playback.PlaybackManager
+import cc.onsei.yogurt.ui.theme.YogurtPrimaryDark
+import coil.compose.AsyncImage
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NowPlayingScreen(
+    onDismiss: () -> Unit,
+    playbackManager: PlaybackManager = YogurtApplication.instance.playbackManager,
+) {
+    val haptic = LocalHapticFeedback.current
+    val state by playbackManager.playerState.collectAsState()
+    val preferencesRepo = YogurtApplication.instance.preferencesRepository
+    val isAmbientGlow by preferencesRepo.isAmbientGlow.collectAsState(initial = true)
+    val isKeepScreenOn by preferencesRepo.isKeepScreenOn.collectAsState(initial = false)
+    val seekStepSeconds by preferencesRepo.seekStepSeconds.collectAsState(initial = 10)
+
+    val context = LocalContext.current
+    val activity = context as? Activity
+    DisposableEffect(isKeepScreenOn) {
+        if (isKeepScreenOn) {
+            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    var isReadingMode by remember { mutableStateOf(false) }
+    var showTrackListSheet by remember { mutableStateOf(false) }
+    var showSleepTimerSheet by remember { mutableStateOf(false) }
+    var showSpeedMenu by remember { mutableStateOf(false) }
+
+    val track = state.currentTrack
+    val work = state.currentWork
+    var showTranslation by remember(track?.id) { mutableStateOf(false) }
+    val translation by playbackManager.translation.state.collectAsState()
+    val captionsHidden = translation.source == SubtitleSource.HIDDEN
+    LaunchedEffect(captionsHidden) { if (captionsHidden) isReadingMode = false }
+    if (showTranslation && track != null) {
+        TranslationSheet(playbackManager.translation, playbackManager.translationNotifications, track) { showTranslation = false }
+    }
+
+    // Intercept back navigation when player is expanded
+    BackHandler(enabled = true) {
+        if (isReadingMode) {
+            isReadingMode = false
+        } else {
+            onDismiss()
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        PlayerBackdrop(work?.coverUri, isAmbientGlow)
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(bottom = 6.dp)
+                                    .size(width = 36.dp, height = 4.dp)
+                                    .background(
+                                        color = Color.White.copy(alpha = 0.35f),
+                                        shape = RoundedCornerShape(2.dp)
+                                    )
+                            )
+                            Text(
+                                text = work?.title ?: "Yogurt",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (work?.circleName != null) {
+                                Text(
+                                    text = work.circleName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.70f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(
+                                Icons.Default.KeyboardArrowDown,
+                                contentDescription = stringResource(R.string.player_close),
+                                tint = Color.White
+                            )
+                        }
+                    },
+                    actions = {
+                        // Sleep Timer button with live remaining time or stop-after-track badge
+                        IconButton(onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            showSleepTimerSheet = true
+                        }) {
+                            if (state.sleepTimerRemainingSeconds != null) {
+                                val remaining = state.sleepTimerRemainingSeconds!!
+                                val mins = remaining / 60
+                                val secs = remaining % 60
+                                Surface(
+                                    color = Color.White.copy(alpha = 0.18f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(Dp.Hairline, Color.White.copy(alpha = 0.35f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Bedtime,
+                                            contentDescription = stringResource(R.string.sleep_timer),
+                                            modifier = Modifier.size(14.dp),
+                                            tint = YogurtPrimaryDark
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = String.format(Locale.getDefault(), "%02d:%02d", mins, secs),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            } else if (state.stopAfterCurrentTrack) {
+                                Surface(
+                                    color = Color.White.copy(alpha = 0.18f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(Dp.Hairline, Color.White.copy(alpha = 0.35f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Bedtime,
+                                            contentDescription = stringResource(R.string.sleep_timer),
+                                            modifier = Modifier.size(14.dp),
+                                            tint = YogurtPrimaryDark
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = stringResource(R.string.player_single_track),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            } else {
+                                Icon(
+                                    Icons.Default.Bedtime,
+                                    contentDescription = stringResource(R.string.sleep_timer),
+                                    tint = Color.White.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+
+                        IconButton(onClick = { showTranslation = true }, enabled = track != null) {
+                            Icon(Icons.Default.Translate, stringResource(R.string.translation_title), tint = Color.White)
+                        }
+                        IconButton(onClick = { isReadingMode = !isReadingMode }, enabled = !captionsHidden) {
+                            Icon(
+                                Icons.Default.Subtitles,
+                                contentDescription = stringResource(R.string.player_script),
+                                tint = if (isReadingMode) YogurtPrimaryDark else Color.White.copy(alpha = 0.85f),
+                            )
+                        }
+                    },
+                    modifier = Modifier.pointerInput(Unit) {
+                        detectVerticalDragGestures { _, dragAmount ->
+                            if (dragAmount > 20f) {
+                                onDismiss()
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        navigationIconContentColor = Color.White,
+                        titleContentColor = Color.White,
+                        actionIconContentColor = Color.White,
+                    )
+                )
+            }
+        ) { innerPadding ->
+            PlayerBody(
+                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 24.dp),
+                media = {
+                    if (state.issue != null && track != null) {
+                        PlaybackRecovery(track, state.issue!!, playbackManager)
+                    }
+                    if (!captionsHidden && track != null && track.subtitleUri == null && !translation.running &&
+                        translation.completed == 0 && translation.phase != TranslationPhase.COMPLETE) {
+                        TranslationStatusButton(onClick = { showTranslation = true }, label = R.string.translation_title)
+                    }
+                    if (state.subtitleReadFailed && translation.source == SubtitleSource.SUPPLIED) {
+                        TranslationStatusButton(onClick = { showTranslation = true }, label = R.string.subtitle_read_error)
+                    }
+                    // Main content: either Cover+Subtitle snippet OR Full Script reader
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isReadingMode && !captionsHidden) {
+                            key(track?.id, track?.fileUri, translation.source, translation.task) {
+                                ScriptReaderView(state.cues, state.activeCueIndex) { cue ->
+                                    playbackManager.seekTo((cue.startSeconds * 1000).toLong())
+                                }
+                            }
+                        } else {
+                            CoverAndSnippetView(
+                                coverUri = work?.coverUri,
+                                trackTitle = track?.title ?: stringResource(R.string.player_no_track),
+                                trackIndex = state.currentTrackIndex,
+                                totalTracks = state.tracks.size,
+                                audioFormatText = state.audioFormatText,
+                                captionsHidden = captionsHidden,
+                                currentCueText = state.cues.getOrNull(state.activeCueIndex)?.text,
+                                machineSubtitles = translation.selected && (translation.running || translation.cues.isNotEmpty()),
+                                onSnippetClick = { isReadingMode = true },
+                            )
+                        }
+                    }
+                },
+            ) {
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Seek Bar
+                var isUserDragging by remember { mutableStateOf(false) }
+                var dragPositionMs by remember { mutableFloatStateOf(0f) }
+
+                val currentSliderPosition = if (isUserDragging) {
+                    dragPositionMs
+                } else {
+                    state.positionMs.toFloat().coerceAtMost(state.durationMs.toFloat().coerceAtLeast(1f))
+                }
+
+                val showTimeline = !captionsHidden && (translation.running || (translation.selected &&
+                    (translation.completed > 0 || translation.phase == TranslationPhase.COMPLETE)))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Slider(
+                            value = currentSliderPosition,
+                            onValueChange = {
+                                isUserDragging = true
+                                dragPositionMs = it
+                            },
+                            onValueChangeFinished = {
+                                playbackManager.seekTo(dragPositionMs.toLong())
+                                isUserDragging = false
+                            },
+                            valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color.White,
+                                activeTrackColor = Color.White,
+                                inactiveTrackColor = Color.White.copy(alpha = 0.25f),
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (showTimeline) {
+                            SubtitleTimeline(translation, currentSliderPosition.toLong(), state.durationMs)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = formatTime(if (isUserDragging) dragPositionMs.toLong() else state.positionMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.70f),
+                        )
+                        if (showTimeline) {
+                            SubtitleTimelineLabel(translation, currentSliderPosition.toLong(), state.durationMs,
+                                modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+                        }
+                        Text(
+                            text = formatTime(state.durationMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.70f),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Auxiliary Controls Row: Repeat Mode, Speed, Tracklist
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Repeat Mode Button
+                    IconButton(onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        playbackManager.toggleRepeatMode()
+                    }) {
+                        when (state.repeatMode) {
+                            Player.REPEAT_MODE_ONE -> {
+                                Icon(
+                                    imageVector = Icons.Default.RepeatOne,
+                                    contentDescription = stringResource(R.string.player_repeat_track),
+                                    tint = YogurtPrimaryDark,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Player.REPEAT_MODE_ALL -> {
+                                Icon(
+                                    imageVector = Icons.Default.Repeat,
+                                    contentDescription = stringResource(R.string.player_repeat_work),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            else -> {
+                                Icon(
+                                    imageVector = Icons.Default.Repeat,
+                                    contentDescription = stringResource(R.string.player_play_once),
+                                    tint = Color.White.copy(alpha = 0.35f),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Playback Speed Menu
+                    Box {
+                        Surface(
+                            color = Color.White.copy(alpha = 0.15f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(Dp.Hairline, Color.White.copy(alpha = 0.25f)),
+                            modifier = Modifier.clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                showSpeedMenu = true
+                            }
+                        ) {
+                            Text(
+                                text = String.format(Locale.US, "%.1fx", state.playbackSpeed),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showSpeedMenu,
+                            onDismissRequest = { showSpeedMenu = false },
+                        ) {
+                            listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { speed ->
+                                DropdownMenuItem(
+                                    text = { Text("${speed}x") },
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        playbackManager.setPlaybackSpeed(speed)
+                                        showSpeedMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // Tracklist Button
+                    IconButton(onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        showTrackListSheet = true
+                    }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
+                            contentDescription = stringResource(R.string.player_queue),
+                            tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Hero Playback Controls Row (Salt Player Centerpiece)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Rewind
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            playbackManager.seekBack(seekStepSeconds * 1000L)
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FastRewind,
+                            contentDescription = stringResource(R.string.player_back_seconds, seekStepSeconds),
+                            tint = Color.White,
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
+
+                    // Previous
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            playbackManager.skipToPrevious()
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SkipPrevious,
+                            contentDescription = stringResource(R.string.player_previous),
+                            tint = Color.White,
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+
+                    // Play / Pause - Salt Player Centerpiece
+                    FilledIconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            playbackManager.togglePlayPause()
+                        },
+                        modifier = Modifier.size(72.dp),
+                        shape = CircleShape,
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = Color.White,
+                            contentColor = Color(0xFF131318),
+                        )
+                    ) {
+                        Icon(
+                            imageVector = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (state.isPlaying) stringResource(R.string.player_pause) else stringResource(R.string.player_play),
+                            modifier = Modifier.size(40.dp),
+                        )
+                    }
+
+                    // Next
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            playbackManager.skipToNext()
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SkipNext,
+                            contentDescription = stringResource(R.string.player_next),
+                            tint = Color.White,
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+
+                    // Forward
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            playbackManager.seekForward(seekStepSeconds * 1000L)
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FastForward,
+                            contentDescription = stringResource(R.string.player_forward_seconds, seekStepSeconds),
+                            tint = Color.White,
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+
+            // SaltUI Tracklist Modal Bottom Sheet
+            if (showTrackListSheet) {
+                val sheetState = rememberModalBottomSheetState()
+                ModalBottomSheet(
+                    onDismissRequest = { showTrackListSheet = false },
+                    sheetState = sheetState,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .padding(bottom = 32.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.player_queue),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = stringResource(R.string.track_count, state.tracks.size),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(
+                                width = Dp.Hairline,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                                itemsIndexed(state.tracks) { index, t ->
+                                    val isCurrent = index == state.currentTrackIndex
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                work?.let {
+                                                    playbackManager.playWork(it, state.tracks, index)
+                                                }
+                                                showTrackListSheet = false
+                                            }
+                                            .then(
+                                                if (isCurrent) Modifier.background(
+                                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                                ) else Modifier
+                                            )
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        if (isCurrent) {
+                                            Icon(
+                                                Icons.AutoMirrored.Filled.VolumeUp,
+                                                contentDescription = stringResource(R.string.player_playing),
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        } else {
+                                            Text(
+                                                text = String.format(Locale.US, "%02d", index + 1),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                                modifier = Modifier.width(24.dp),
+                                            )
+                                        }
+
+                                        Spacer(modifier = Modifier.width(12.dp))
+
+                                        Text(
+                                            text = t.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+
+                                        if (t.subtitleUri != null) {
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Icon(
+                                                Icons.Default.Subtitles,
+                                                contentDescription = stringResource(R.string.work_file_subtitles),
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                                            )
+                                        }
+                                    }
+
+                                    if (index < state.tracks.size - 1) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(start = 52.dp),
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                                            thickness = Dp.Hairline,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Sleep Timer Modal Bottom Sheet
+            if (showSleepTimerSheet) {
+                SleepTimerBottomSheet(
+                    remainingSeconds = state.sleepTimerRemainingSeconds,
+                    stopAfterCurrentTrack = state.stopAfterCurrentTrack,
+                    onSetTimer = { mins -> playbackManager.setSleepTimer(mins) },
+                    onToggleStopAfterTrack = { enabled -> playbackManager.setStopAfterCurrentTrack(enabled) },
+                    onDismiss = { showSleepTimerSheet = false },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SleepTimerBottomSheet(
+    remainingSeconds: Long?,
+    stopAfterCurrentTrack: Boolean,
+    onSetTimer: (Int?) -> Unit,
+    onToggleStopAfterTrack: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val sheetState = rememberModalBottomSheetState()
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 36.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(bottom = 16.dp)
+            ) {
+                Icon(
+                    Icons.Default.Bedtime,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = stringResource(R.string.sleep_timer),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            // Active status card if countdown or stopAfterTrack is on
+            if (remainingSeconds != null || stopAfterCurrentTrack) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = if (stopAfterCurrentTrack) stringResource(R.string.sleep_until_track) else stringResource(R.string.sleep_counting),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            if (remainingSeconds != null) {
+                                val mins = remainingSeconds / 60
+                                val secs = remainingSeconds % 60
+                                Text(
+                                    text = String.format(Locale.getDefault(), "%02d:%02d", mins, secs),
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.sleep_stop_at_end),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSetTimer(null)
+                                onToggleStopAfterTrack(false)
+                                onDismiss()
+                            }
+                        ) {
+                            Text(stringResource(R.string.sleep_cancel))
+                        }
+                    }
+                }
+            }
+
+            // SaltUI Grouped Column for Smart Stop
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onToggleStopAfterTrack(!stopAfterCurrentTrack)
+                            if (!stopAfterCurrentTrack) {
+                                onSetTimer(null)
+                            }
+                            onDismiss()
+                        }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.sleep_stop_at_end),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = stringResource(R.string.sleep_stop_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = stopAfterCurrentTrack,
+                        onCheckedChange = { checked ->
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onToggleStopAfterTrack(checked)
+                            if (checked) {
+                                onSetTimer(null)
+                            }
+                            onDismiss()
+                        }
+                    )
+                }
+            }
+
+            // SaltUI Grouped Column for Preset Timer Options
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    val options = listOf(
+                        15 to stringResource(R.string.time_minutes, 15),
+                        30 to stringResource(R.string.time_minutes, 30),
+                        45 to stringResource(R.string.time_minutes, 45),
+                        60 to stringResource(R.string.time_minutes, 60),
+                        90 to stringResource(R.string.time_minutes, 90),
+                    )
+                    options.forEachIndexed { index, (mins, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onToggleStopAfterTrack(false)
+                                    onSetTimer(mins)
+                                    onDismiss()
+                                }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            )
+                        }
+
+                        if (index < options.size - 1) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                                thickness = Dp.Hairline
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Smooth linear volume fade-out explanation
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            ) {
+                Icon(
+                    Icons.Default.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.sleep_fade_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerBody(
+    modifier: Modifier,
+    media: @Composable ColumnScope.() -> Unit,
+    controls: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(modifier) {
+        if (maxWidth >= 600.dp && maxWidth > maxHeight) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).fillMaxHeight(), content = media)
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), content = controls)
+            }
+        } else {
+            // In a short multi-window viewport, allow scrolling to the controls.
+            val lineHeight = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() }
+            val minimum = 424.dp + lineHeight * 3
+            val body = if (maxHeight < minimum) {
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).height(minimum)
+            } else Modifier.fillMaxSize()
+            Column(body, horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, content = media)
+                controls()
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoverAndSnippetView(
+    coverUri: String?,
+    trackTitle: String,
+    trackIndex: Int,
+    totalTracks: Int,
+    audioFormatText: String?,
+    currentCueText: String?,
+    machineSubtitles: Boolean,
+    captionsHidden: Boolean,
+    onSnippetClick: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        // Measure the subtitle card first. Artwork and metadata share what remains.
+        Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center) {
+            BoxWithConstraints(Modifier.weight(1f, fill = false).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val coverWidth = minOf(maxWidth * 0.82f, maxHeight * 4 / 3)
+                if (coverWidth > 0.dp) {
+                    Box(Modifier.width(coverWidth).aspectRatio(4f / 3f).clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                        if (coverUri != null) {
+                            AsyncImage(model = coverUri, contentDescription = stringResource(R.string.player_cover),
+                                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        } else {
+                            AlbumPlaceholder(base = Color(0xFF252730), ink = YogurtPrimaryDark)
+                        }
+                    }
+                }
+            }
+            // Track title & number
+            Text(
+                text = trackTitle,
+                modifier = Modifier.padding(top = 6.dp),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 6.dp),
+            ) {
+                if (totalTracks > 0) {
+                    Text(
+                        text = stringResource(R.string.player_track_index, trackIndex + 1, totalTracks),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.65f),
+                    )
+                }
+                if (audioFormatText != null) {
+                    Surface(
+                        color = Color.White.copy(alpha = 0.15f),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(Dp.Hairline, Color.White.copy(alpha = 0.25f)),
+                    ) {
+                        Text(
+                            text = audioFormatText,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!captionsHidden) {
+            Spacer(modifier = Modifier.height(16.dp))
+            PlayerCaption(currentCueText, machineSubtitles, onSnippetClick)
+        }
+    }
+}
+
+@Composable
+internal fun PlayerCaption(text: String?, generated: Boolean, onClick: () -> Unit) {
+    val style = MaterialTheme.typography.bodyLarge
+    val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
+    val source = if (generated) stringResource(R.string.translation_machine) else null
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().semantics { if (source != null) stateDescription = source },
+        shape = RoundedCornerShape(18.dp),
+        color = Color.Black.copy(alpha = 0.40f),
+        border = BorderStroke(Dp.Hairline, Color.White.copy(alpha = 0.17f)),
+    ) {
+        // Reserve space on the container. A Text with minLines would put a lone
+        // caption on the first baseline of a two-line box.
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+                .heightIn(min = lineHeight * 2, max = lineHeight * 5),
+            contentAlignment = Alignment.Center,
+        ) {
+            key(text) {
+                Text(
+                    text = text ?: stringResource(R.string.player_open_script),
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    style = style,
+                    textAlign = TextAlign.Center,
+                    fontWeight = if (text != null) FontWeight.Medium else FontWeight.Normal,
+                    color = Color.White.copy(alpha = if (text != null) 1f else 0.84f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ScriptReaderView(
+    cues: List<Cue>,
+    activeCueIndex: Int,
+    onCueClick: (Cue) -> Unit,
+) {
+    if (cues.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = stringResource(R.string.no_script),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.6f),
+            )
+        }
+        return
+    }
+
+    val listState = rememberLazyListState()
+    val rowKeys = remember(cues) {
+        // Cues are in time order. Supplied VTT/SRT files may have several rows at the same time.
+        var ordinal = 0
+        cues.mapIndexed { index, cue ->
+            ordinal = if (index > 0 && cues[index - 1].startSeconds == cue.startSeconds) ordinal + 1 else 0
+            "${cue.startSeconds}:$ordinal"
+        }
+    }
+    SideEffect {
+        // A large prepend can move the reading anchor beyond LazyColumn's nearby key lookup.
+        val first = listState.firstVisibleItemIndex
+        val anchor = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == first }?.key
+        if (anchor is String && rowKeys.getOrNull(first) != anchor) {
+            val moved = rowKeys.indexOf(anchor)
+            if (moved >= 0) listState.requestScrollToItem(moved, listState.firstVisibleItemScrollOffset)
+        }
+    }
+    val activeKey = rowKeys.getOrNull(activeCueIndex)
+    LaunchedEffect(activeKey) {
+        if (activeKey == null) return@LaunchedEffect
+        val layout = listState.layoutInfo
+        val row = layout.visibleItemsInfo.firstOrNull { it.key == activeKey }
+        if (row == null || row.offset < layout.viewportStartOffset || row.offset + row.size > layout.viewportEndOffset) {
+            listState.scrollToItem(activeCueIndex)
+        }
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 32.dp)
+    ) {
+        itemsIndexed(cues, key = { index, _ -> rowKeys[index] }) { index, cue ->
+            val isActive = index == activeCueIndex
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .then(
+                        if (isActive) Modifier
+                            .background(Color.Black.copy(alpha = 0.36f))
+                            .border(BorderStroke(Dp.Hairline, YogurtPrimaryDark.copy(alpha = 0.65f)), RoundedCornerShape(14.dp))
+                        else Modifier
+                    )
+                    .clickable { onCueClick(cue) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Column {
+                    Text(
+                        text = formatTime((cue.startSeconds * 1000).toLong()),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isActive) YogurtPrimaryDark else Color.White.copy(alpha = 0.78f),
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = cue.text,
+                        style = if (isActive) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isActive) Color.White else Color.White.copy(alpha = 0.86f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+internal fun formatTime(ms: Long): String {
+    val totalSec = (ms / 1000).coerceAtLeast(0)
+    val minutes = totalSec / 60
+    val seconds = totalSec % 60
+    return String.format(Locale.US, "%02d:%02d", minutes, seconds)
+}
