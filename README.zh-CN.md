@@ -54,9 +54,9 @@ $va:みもりあいの$ $tag:男性受$ $-tag:ASMR$
 字幕存在音频文件旁的 `sub/`，例如 `sub/01.wav.ja.vtt` 和 `sub/01.wav.zh.vtt`。换手机时，把音频文件和 `sub/` 一起复制过去再导入，就能直接切换日文和中文。
 
 <p align="center">
-  <img src="docs/screenshots/04_original.webp" alt="中文字幕" width="42%">
+  <img src="docs/screenshots/04_original.webp" alt="作品自带的中文字幕" width="42%">
   <img src="docs/screenshots/04_transcribe.webp" alt="Whisper 760M Q4_0 转录的日文字幕" width="42%"><br>
-  <em>左图为中文字幕，右图为 Whisper 760M（Q4_0）转录的日文字幕。</em>
+  <em>左图为作品自带的中文字幕，右图为 Whisper 760M（Q4_0）转录的日文字幕。</em>
 </p>
 
 <details open>

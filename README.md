@@ -54,9 +54,9 @@ Start in the middle of a long track and Yogurt works on the lines near your play
 Generated subtitles go in a `sub/` folder beside the audio, for example `sub/01.wav.ja.vtt` and `sub/01.wav.zh.vtt`. Copy the audio and its `sub/` folder to another phone, import the work, and you can switch between Japanese and Chinese there too.
 
 <p align="center">
-  <img src="docs/screenshots/04_original.webp" alt="Chinese subtitles" width="42%">
+  <img src="docs/screenshots/04_original.webp" alt="Chinese subtitles included with the work" width="42%">
   <img src="docs/screenshots/04_transcribe.webp" alt="Japanese subtitles transcribed with Whisper 760M Q4_0" width="42%"><br>
-  <em>Chinese subtitles on the left, Japanese subtitles transcribed with Whisper 760M (Q4_0) on the right.</em>
+  <em>The left screenshot shows the Chinese subtitles included with the work. The right shows Japanese subtitles transcribed with Whisper 760M (Q4_0).</em>
 </p>
 
 <details open>
