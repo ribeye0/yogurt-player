@@ -8,7 +8,7 @@
 
 Yogurt is an Android player for doujin audio. It keeps voice works out of your music library, reads VTT subtitles, and lets you tap a line to hear it again.
 
-Sign in to DLsite Play to listen to samples, or download, unpack, and import a purchase in one tap. If a Japanese track comes without subtitles, Yogurt can transcribe it on your phone with Whisper. It can also translate the audio directly into Chinese. But you probably won't need that...
+Sign in to DLsite Play to listen to samples, or download, unpack, and import a purchase in one tap. If a Japanese track comes without subtitles, Yogurt can transcribe it on your phone with Whisper (efwkjn/whisper-ja-760M or efwkjn/whisper-ja-51M). It can also translate the audio directly into Chinese (chickenrice0721/whisper-large-v2-translate-zh-v0.2-st). But you probably won't need that...
 
 **[Download for Android](https://github.com/ribeye0/yogurt-player/releases)** · Android 10 or later with 64-bit app support
 
