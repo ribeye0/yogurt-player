@@ -38,7 +38,8 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true) // Pause on headphone disconnect
             .build()
 
-        val library = (application as YogurtApplication).libraryRepository
+        val app = application as YogurtApplication
+        val library = app.libraryRepository
         player.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
                 if (!player.isPlaying || !events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) return
@@ -59,8 +60,8 @@ class PlaybackService : MediaSessionService() {
                 player.setHandleAudioBecomingNoisy(it)
             }
         }
-        mediaSession = MediaSession.Builder(this, player)
-            .build()
+        mediaSession = MediaSession.Builder(this, player).build()
+        serviceScope.launch { observeDesktopSubtitles(app) }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {

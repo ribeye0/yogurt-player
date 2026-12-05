@@ -33,6 +33,24 @@ class SubtitleParserTest {
         readSuppliedSubtitles(oversized)
     }
 
+    @Test fun lrcRepeatsSortsAndClearsLinesAtExactBoundaries() {
+        val lrc = "\uFEFF[ti:作品]\r\n[ar:作者]\r\n[01:02.345][00:02.5]第一句\r\n" +
+            "[00:02.50]翻譯\n[00:04]\n[00:65]bad\n[offset:+250]"
+        val cues = readSuppliedSubtitles(lrc.byteInputStream())
+        assertEquals(listOf(Cue(2.25, 3.75, "第一句\n翻譯"), Cue(62.095, Double.POSITIVE_INFINITY, "第一句")), cues)
+        for ((position, index) in listOf(65.0 to 1, 3.75 to -1, 2.25 to 0, 2.249 to -1)) {
+            assertEquals(index, SubtitleParser.findActiveCue(cues, position))
+        }
+    }
+
+    @Test fun enhancedLrcUsesLineTimingAndIgnoresWordTags() {
+        val lrc = "[Offset: -200]\n[00:01.05]<00:01.05>Good <00:02.067>morning!\n[00:03.03]"
+        assertEquals(listOf(Cue(1.25, 3.23, "Good morning!")), readSuppliedSubtitles(lrc.byteInputStream()))
+        val clipped = "[00:00]Old\n[00:00.5]Current\n[00:02]\n[offset:+1000]"
+        assertEquals(listOf(Cue(0.0, 1.0, "Current")), readSuppliedSubtitles(clipped.byteInputStream()))
+        assertTrue(readSuppliedSubtitles("[ar:artist]\nuntimed".byteInputStream()).isEmpty())
+    }
+
     @Test fun choosesChineseSidecarWithoutConfusingTrackNumbers() {
         val names = listOf("Track 10.vtt", "Track 1.ja.vtt", "Track 1.mp3.vtt", "Track 1.zh-TW.srt")
         assertEquals("Track 1.zh-TW.srt", cc.onsei.yogurt.subtitle.matchingSidecar("Track 1.mp3", names) { it })

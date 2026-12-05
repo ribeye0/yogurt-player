@@ -159,7 +159,7 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
         val activity = context as? Activity
         val haptic = LocalHapticFeedback.current
 
-        var isNowPlayingExpanded by remember { mutableStateOf(false) }
+        var isNowPlayingExpanded by rememberSaveable { mutableStateOf(false) }
         var selectedWorkId by rememberSaveable { mutableStateOf<String?>(null) }
         var lastBackPressTime by remember { mutableLongStateOf(0L) }
         var showDLsiteOptions by remember { mutableStateOf(false) }

@@ -129,4 +129,5 @@
     <string name="model_in_use">模型使用中</string>
     <string name="model_removing">正在删除模型…</string>
     <string name="model_remove_failed">无法删除模型，请重试。</string>
+    <string name="copy_work_path">复制作品路径</string>
 </resources>

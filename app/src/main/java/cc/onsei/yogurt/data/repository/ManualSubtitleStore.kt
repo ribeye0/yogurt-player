@@ -1,0 +1,54 @@
+package cc.onsei.yogurt.data.repository
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import cc.onsei.yogurt.subtitle.subtitleExtensions
+import cc.onsei.yogurt.subtitle.BoundedSubtitleInputStream
+import cc.onsei.yogurt.subtitle.Cue
+import cc.onsei.yogurt.subtitle.readSuppliedSubtitles
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+data class ManualSubtitle(val name: String, val cues: List<Cue>)
+
+/** One validated private copy per audio track. The picker only needs a temporary read grant. */
+internal class ManualSubtitleStore(private val context: Context) {
+    private val directory get() = File(context.noBackupFilesDir, "manual-subtitles")
+
+    fun read(key: String, name: String): ManualSubtitle = parse(File(directory, key), name)
+
+    private fun parse(file: File, name: String): ManualSubtitle {
+        val cues = file.inputStream().use(::readSuppliedSubtitles)
+        if (cues.isEmpty()) throw IOException("No timed captions")
+        return ManualSubtitle(name, cues)
+    }
+
+    fun import(key: String, uri: Uri): ManualSubtitle {
+        require(uri.scheme == "content")
+        val resolver = context.contentResolver
+        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }.orEmpty()
+        if (name.contains('.') && name.substringAfterLast('.').lowercase() !in subtitleExtensions)
+            throw IOException("Unsupported subtitle format")
+
+        val dir = directory
+        dir.mkdirs()
+        val temp = File.createTempFile("import-", ".tmp", dir)
+        try {
+            val input = resolver.openInputStream(uri) ?: throw IOException("Cannot open subtitle")
+            BoundedSubtitleInputStream(input).use { source ->
+                temp.outputStream().use { destination -> source.copyTo(destination) }
+            }
+            val subtitle = parse(temp, name)
+            Files.move(temp.toPath(), File(dir, key).toPath(), StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING)
+            return subtitle
+        } finally {
+            temp.delete()
+        }
+    }
+}

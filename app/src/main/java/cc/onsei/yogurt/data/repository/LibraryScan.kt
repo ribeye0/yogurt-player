@@ -1,5 +1,6 @@
 package cc.onsei.yogurt.data.repository
 
+import cc.onsei.yogurt.subtitle.subtitleExtensions
 import cc.onsei.yogurt.subtitle.matchingSidecar
 import cc.onsei.yogurt.dlsite.WorkIdParser
 
@@ -50,7 +51,7 @@ internal fun scanLibrary(files: List<LibraryFile>, isGenerated: (LibraryFile) ->
         }
     val stemCounts = groups.groupingBy { it.first().stem.lowercase() }.eachCount()
     val subtitles = sorted.filter {
-        it.extension in setOf("srt", "vtt") &&
+        it.extension in subtitleExtensions &&
             !(it.directory.substringAfterLast('/') == "sub" && isGenerated(it))
     }
     val byDirectory = subtitles.groupBy { it.directory }

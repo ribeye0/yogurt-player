@@ -66,4 +66,11 @@
     <string name="cache_cleared">Cache cleared</string>
     <string name="cache_clear_failed">Some cache files could not be cleared</string>
     <string name="subtitle_read_error">Could not read these subtitles</string>
+    <string name="load_subtitle_file">Load subtitle file (VTT / SRT / LRC)</string>
+    <string name="manual_subtitle">Imported subtitles</string>
+    <string name="manual_subtitle_loaded">Subtitles loaded</string>
+    <string name="manual_subtitle_error">Could not load subtitles. Choose a VTT, SRT, or LRC file with timed captions (up to 16 MiB).</string>
+    <string name="desktop_subtitles">Desktop subtitles</string>
+    <string name="desktop_subtitles_hint">Show the current line over other apps during playback.</string>
+    <string name="desktop_subtitles_permission">Allow Yogurt to display over other apps in system settings.</string>
 </resources>

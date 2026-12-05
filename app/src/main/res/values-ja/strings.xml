@@ -129,4 +129,5 @@
     <string name="model_in_use">モデルを使用中</string>
     <string name="model_removing">モデルを削除中…</string>
     <string name="model_remove_failed">モデルを削除できませんでした。もう一度お試しください。</string>
+    <string name="copy_work_path">作品のパスをコピー</string>
 </resources>

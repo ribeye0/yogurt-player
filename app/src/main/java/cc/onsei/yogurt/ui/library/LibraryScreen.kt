@@ -355,6 +355,12 @@ internal fun LibraryScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
+                if (selecting && selected.size == 1) {
+                    val location = remember(selected, uiState.filteredWorks) {
+                        uiState.filteredWorks.firstOrNull { it.id == selected.single() }?.localPath
+                    }
+                    if (!location.isNullOrBlank()) CopyWorkPathButton(location)
+                }
                 if (!selecting) {
                     // Salt Player Primary Category Tabs Bar (作品 / 音軌 / 社團 / 資料夾)
                     LibraryCategoryTabs(

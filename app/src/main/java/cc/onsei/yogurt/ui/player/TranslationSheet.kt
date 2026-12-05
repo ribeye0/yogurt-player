@@ -31,7 +31,9 @@ import cc.onsei.yogurt.translation.subtitleTree
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun TranslationSheet(translation: OfflineTranslation, notifications: TranslationNotifications, track: Track, dismiss: () -> Unit) {
+internal fun TranslationSheet(translation: OfflineTranslation, notifications: TranslationNotifications, track: Track,
+    pickSubtitle: (Track) -> Unit = rememberManualSubtitlePicker(translation),
+    toggleDesktopSubtitles: (Boolean) -> Unit = rememberDesktopSubtitleToggle(), dismiss: () -> Unit) {
     val state by translation.state.collectAsState()
     val batch by translation.batch.state.collectAsState()
     val activeModel = subtitleModelFor(state.task, translation)
@@ -92,11 +94,19 @@ internal fun TranslationSheet(translation: OfflineTranslation, notifications: Tr
                     { Text(stringResource(R.string.subtitle_hide)) })
                 if (track.subtitleUri != null) FilterChip(state.source == SubtitleSource.SUPPLIED, { translation.select(false) },
                     { Text(stringResource(R.string.translation_supplied)) })
+                if (state.manual != null) FilterChip(state.source == SubtitleSource.MANUAL,
+                    { translation.selectSource(SubtitleSource.MANUAL) }, { Text(stringResource(R.string.manual_subtitle)) })
                 for (task in SubtitleTask.entries) {
                     FilterChip(state.selected && state.task == task, { translation.selectTask(task) },
                         { Text(stringResource(if (task == SubtitleTask.JAPANESE) R.string.subtitle_japanese else R.string.subtitle_chinese)) })
                 }
             }
+            if (state.source == SubtitleSource.MANUAL) {
+                state.manual?.name?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                if (state.manualReadFailed) Text(stringResource(R.string.subtitle_read_error))
+            }
+            DesktopSubtitleOption(toggleDesktopSubtitles)
+            OutlinedButton(onClick = { pickSubtitle(track) }) { Text(stringResource(R.string.load_subtitle_file)) }
             if (state.selected && state.task == SubtitleTask.JAPANESE) {
                 JapaneseModelPicker(translation)
                 if (state.phase == TranslationPhase.COMPLETE) Text(stringResource(R.string.asr_regenerate_hint))

@@ -1,5 +1,7 @@
 package cc.onsei.yogurt.subtitle
 
+internal val subtitleExtensions = setOf("vtt", "srt", "lrc")
+
 /** Prefer an explicitly Chinese sidecar, then DLDR's audio.ext.vtt, then audio.vtt. */
 internal fun <T> matchingSidecar(audioName: String, files: List<T>, name: (T) -> String?): T? {
     val audio = audioName.lowercase()
@@ -19,8 +21,10 @@ internal fun <T> matchingSidecar(audioName: String, files: List<T>, name: (T) ->
             }
             else -> continue
         }
-        if (rank < bestRank) {
-            bestRank = rank
+        // Preserve the existing sidecar choice when an equally specific LRC is added.
+        val priority = rank * 2 + if (filename.endsWith(".lrc")) 1 else 0
+        if (priority < bestRank) {
+            bestRank = priority
             best = file
         }
     }

@@ -56,6 +56,29 @@ internal fun documentName(resolver: ContentResolver, uri: Uri): String? =
         if (it.moveToFirst()) it.getString(0) else null
     }
 
+private fun storageVolumeDirectory(context: Context, volume: String): File? {
+    if (volume == "primary") return Environment.getExternalStorageDirectory()
+    if (Build.VERSION.SDK_INT < 30) return null
+    return context.getSystemService(StorageManager::class.java).storageVolumes
+        .firstOrNull { it.uuid.equals(volume, ignoreCase = true) }?.directory
+}
+
+/** Only ExternalStorageProvider document IDs define a volume and relative filesystem path. */
+internal fun workPathForCopy(context: Context, location: String): String {
+    if (File(location).isAbsolute) return location
+    val uri = Uri.parse(location)
+    if (uri.scheme == "file") return uri.path ?: location
+    if (uri.scheme != "content" || uri.authority != defaultMusicFolder.authority) return location
+    val id = try {
+        if (Docs.isTreeUri(uri)) documentId(uri) else Docs.getDocumentId(uri)
+    } catch (_: IllegalArgumentException) {
+        return location
+    }
+    if (':' !in id) return location
+    val root = storageVolumeDirectory(context, id.substringBefore(':')) ?: return location
+    return File(root, id.substringAfter(':')).path
+}
+
 /** Root membership uses the actual source document; a nested document can have a broader tree grant. */
 internal fun Work.isUnderRoot(context: Context, root: Uri, keepIfUnknown: Boolean = false): Boolean =
     localPath?.let { locationUnderRoot(context, root, it, folderKey, keepIfUnknown) } == true
@@ -68,9 +91,7 @@ internal fun locationUnderRoot(context: Context, root: Uri, location: String, fo
     if (path != null && File(path).isAbsolute) {
         if (root.authority != defaultMusicFolder.authority) return false
         val volume = rootId.substringBefore(':')
-        val base = if (volume == "primary") Environment.getExternalStorageDirectory()
-            else if (Build.VERSION.SDK_INT >= 30) context.getSystemService(StorageManager::class.java)
-                .storageVolumes.firstOrNull { it.uuid.equals(volume, ignoreCase = true) }?.directory else null
+        val base = storageVolumeDirectory(context, volume)
         return base != null && File(path).toPath().normalize().startsWith(
             File(base, rootId.substringAfter(':', "")).toPath().normalize())
     }

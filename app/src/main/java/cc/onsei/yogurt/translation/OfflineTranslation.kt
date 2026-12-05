@@ -1,8 +1,11 @@
 package cc.onsei.yogurt.translation
 
 import android.content.Context
+import android.net.Uri
 import cc.onsei.yogurt.data.db.YogurtDatabase
 import cc.onsei.yogurt.data.model.Track
+import cc.onsei.yogurt.data.repository.ManualSubtitle
+import cc.onsei.yogurt.data.repository.ManualSubtitleStore
 import cc.onsei.yogurt.subtitle.Cue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -19,7 +22,7 @@ import kotlinx.coroutines.withContext
 
 enum class TranslationPhase { IDLE, PREPARING, TRANSLATING, COMPLETE, ERROR, DELETING, DELETE_FAILED }
 
-enum class SubtitleSource { SUPPLIED, GENERATED, HIDDEN }
+enum class SubtitleSource { SUPPLIED, GENERATED, HIDDEN, MANUAL }
 
 data class TranslationStatus(
     val phase: TranslationPhase = TranslationPhase.IDLE,
@@ -31,9 +34,12 @@ data class TranslationStatus(
     val ready: List<SubtitleSpan> = emptyList(),
     val durationMs: Long = 0,
     val storageIssue: SubtitleStorageIssue? = null,
+    val manual: ManualSubtitle? = null,
+    val manualReadFailed: Boolean = false,
 ) {
     val selected get() = source == SubtitleSource.GENERATED
     val displayCues: List<Cue>? get() = when (source) {
+        SubtitleSource.MANUAL -> manual?.cues.orEmpty()
         SubtitleSource.SUPPLIED -> null
         SubtitleSource.GENERATED -> cues
         SubtitleSource.HIDDEN -> emptyList()
@@ -101,6 +107,51 @@ class OfflineTranslation(
     private var key = ""
     private val selections = context.getSharedPreferences("subtitle-source", Context.MODE_PRIVATE)
 
+    private val manualStore = ManualSubtitleStore(context)
+    private val manualLock = Mutex()
+    private var manualRead: Job? = null
+
+    internal fun importManualSubtitle(targetKey: String, uri: Uri, onResult: (Boolean) -> Unit) {
+        scope.launch {
+            val imported = try {
+                manualLock.withLock {
+                    val subtitle = withContext(Dispatchers.IO) { manualStore.import(targetKey, uri) }
+                    selections.edit().putString("$targetKey.manual", subtitle.name)
+                        .putString("$targetKey.source", SubtitleSource.MANUAL.name).apply()
+                    if (track != null && key == targetKey) {
+                        status.value = status.value.copy(source = SubtitleSource.MANUAL,
+                            manual = subtitle, manualReadFailed = false)
+                        display(subtitle.cues)
+                    }
+                }
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            onResult(imported)
+        }
+    }
+
+    private fun restoreManual(targetKey: String) {
+        if (!selections.contains("$targetKey.manual")) return
+        manualRead = scope.launch {
+            manualLock.withLock {
+                val name = selections.getString("$targetKey.manual", null) ?: return@withLock
+                val subtitle = try {
+                    withContext(Dispatchers.IO) { manualStore.read(targetKey, name) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                status.value = status.value.copy(manual = subtitle, manualReadFailed = subtitle == null)
+                if (status.value.source == SubtitleSource.MANUAL) display(status.value.displayCues)
+            }
+        }
+    }
+
     fun attach(next: Track?) {
         if (next?.id == track?.id && next?.fileUri == track?.fileUri) {
             if (next != null && next.subtitleUri != track?.subtitleUri) {
@@ -110,12 +161,14 @@ class OfflineTranslation(
             return
         }
         job?.cancel()
+        manualRead?.cancel()
         track = next
         status.value = TranslationStatus()
         if (next == null) return
         key = subtitleKey(next)
         val task = SubtitleTask.entries.firstOrNull { it.name == selections.getString("$key.task", null) } ?: SubtitleTask.CHINESE
         restore(task, preferredSource(next))
+        restoreManual(key)
     }
 
     private fun preferredSource(track: Track): SubtitleSource {
@@ -138,7 +191,8 @@ class OfflineTranslation(
     }
 
     private fun restore(task: SubtitleTask, source: SubtitleSource) {
-        status.value = TranslationStatus(task = task, source = source)
+        status.value = TranslationStatus(task = task, source = source, manual = state.value.manual,
+            manualReadFailed = state.value.manualReadFailed)
         val current = track ?: return
         val cache = generator.storeFor(current, task)
         runTask {
@@ -180,7 +234,7 @@ class OfflineTranslation(
         val source = if (before.selected && target.subtitleUri != null) SubtitleSource.SUPPLIED else before.source
         selections.edit().putString("$key.source", source.name).apply()
         status.value = before.copy(phase = TranslationPhase.DELETING, source = source)
-        display(if (source == SubtitleSource.SUPPLIED) null else emptyList())
+        display(if (source == SubtitleSource.GENERATED) emptyList() else status.value.displayCues)
 
         // Queue behind any in-flight write before returning to the UI. Switching track or
         // language can cancel its own worker, but must not cancel a confirmed deletion.
@@ -196,11 +250,12 @@ class OfflineTranslation(
                 }
                 if (key == targetKey && state.value.task == task && state.value.phase == TranslationPhase.DELETING) {
                     if (removed) {
-                        status.value = TranslationStatus(task = task, source = source)
+                        status.value = TranslationStatus(task = task, source = state.value.source,
+                            manual = state.value.manual, manualReadFailed = state.value.manualReadFailed)
                         display(status.value.displayCues)
                     } else {
-                        status.value = before.copy(phase = TranslationPhase.DELETE_FAILED, storageIssue = SubtitleStorageIssue.FOLDER)
-                        selectSource(before.source)
+                        status.value = state.value.copy(phase = TranslationPhase.DELETE_FAILED, storageIssue = SubtitleStorageIssue.FOLDER)
+                        if (state.value.source != SubtitleSource.MANUAL) selectSource(before.source)
                     }
                 }
             }

@@ -30,6 +30,14 @@ class LibraryScanTest {
             "wav/Disc1/01.wav" to "wav/Disc1/01.wav.vtt", "wav/Disc2/01.wav" to "wav/Disc2/sub/01.srt"), scan.tracks.associate { it.audio.path to it.subtitle?.path })
     }
 
+    @Test fun picksLrcSidecarsAndPreservesEquallySpecificExistingSubtitles() {
+        val paths = listOf("01.mp3", "01.LRC", "02.wav", "sub/02.wav.zh-TW.lrc",
+            "03.mp3", "03.lrc", "03.srt", "04.wav", "04.wav.lrc", "04.wav.vtt")
+        val tracks = scanLibrary(paths.map { LibraryFile(it, it) }) { false }.tracks
+        assertEquals(listOf("01.LRC", "sub/02.wav.zh-TW.lrc", "03.srt", "04.wav.vtt"),
+            tracks.map { it.subtitle?.path })
+    }
+
     @Test fun noCrossDiscGuessWhenSidecarIsMissing() {
         val paths = listOf("Disc1/01.wav", "Disc1/01.vtt", "Disc2/01.wav", "02.wav", "scripts/02.vtt")
         val tracks = scanLibrary(paths.map { LibraryFile(it, it) }) { false }.tracks

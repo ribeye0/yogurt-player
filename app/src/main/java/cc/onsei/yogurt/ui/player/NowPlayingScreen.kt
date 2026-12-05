@@ -91,6 +91,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -152,12 +153,14 @@ fun NowPlayingScreen(
 
     val track = state.currentTrack
     val work = state.currentWork
-    var showTranslation by remember(track?.id) { mutableStateOf(false) }
+    val toggleDesktopSubtitles = rememberDesktopSubtitleToggle()
+    val pickSubtitle = rememberManualSubtitlePicker(playbackManager.translation)
+    var showTranslation by rememberSaveable(track?.id) { mutableStateOf(false) }
     val translation by playbackManager.translation.state.collectAsState()
     val captionsHidden = translation.source == SubtitleSource.HIDDEN
     LaunchedEffect(captionsHidden) { if (captionsHidden) isReadingMode = false }
     if (showTranslation && track != null) {
-        TranslationSheet(playbackManager.translation, playbackManager.translationNotifications, track) { showTranslation = false }
+        TranslationSheet(playbackManager.translation, playbackManager.translationNotifications, track, pickSubtitle, toggleDesktopSubtitles) { showTranslation = false }
     }
 
     // Intercept back navigation when player is expanded
@@ -319,11 +322,12 @@ fun NowPlayingScreen(
                     if (state.issue != null && track != null) {
                         PlaybackRecovery(track, state.issue!!, playbackManager)
                     }
-                    if (!captionsHidden && track != null && track.subtitleUri == null && !translation.running &&
+                    if (translation.selected && track != null && track.subtitleUri == null && !translation.running &&
                         translation.completed == 0 && translation.phase != TranslationPhase.COMPLETE) {
                         TranslationStatusButton(onClick = { showTranslation = true }, label = R.string.translation_title)
                     }
-                    if (state.subtitleReadFailed && translation.source == SubtitleSource.SUPPLIED) {
+                    if ((state.subtitleReadFailed && translation.source == SubtitleSource.SUPPLIED) ||
+                        (translation.manualReadFailed && translation.source == SubtitleSource.MANUAL)) {
                         TranslationStatusButton(onClick = { showTranslation = true }, label = R.string.subtitle_read_error)
                     }
                     // Main content: either Cover+Subtitle snippet OR Full Script reader

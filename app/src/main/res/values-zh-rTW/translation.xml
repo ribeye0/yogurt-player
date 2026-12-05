@@ -63,4 +63,11 @@
     <string name="cache_cleared">已清除快取</string>
     <string name="cache_clear_failed">部分暫存檔案無法清除</string>
     <string name="subtitle_read_error">無法讀取這份字幕</string>
+    <string name="load_subtitle_file">載入字幕檔（VTT / SRT / LRC）</string>
+    <string name="manual_subtitle">手動字幕</string>
+    <string name="manual_subtitle_loaded">已載入字幕</string>
+    <string name="manual_subtitle_error">無法載入字幕。請選擇含時間軸且不超過 16 MiB 的 VTT、SRT 或 LRC 檔案。</string>
+    <string name="desktop_subtitles">桌面字幕</string>
+    <string name="desktop_subtitles_hint">播放時，在其他 App 上顯示目前的台詞。</string>
+    <string name="desktop_subtitles_permission">請在系統設定中允許 Yogurt 顯示在其他 App 上層。</string>
 </resources>

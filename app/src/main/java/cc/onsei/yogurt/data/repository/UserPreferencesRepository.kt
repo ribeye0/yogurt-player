@@ -29,6 +29,7 @@ class UserPreferencesRepository(private val context: Context) {
         val HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback")
         val SEEK_STEP_SECONDS = intPreferencesKey("seek_step_seconds")
         val PAUSE_ON_UNPLUG = booleanPreferencesKey("pause_on_unplug")
+        val DESKTOP_SUBTITLES = booleanPreferencesKey("desktop_subtitles")
         val FOLLOW_TRANSCRIPT = booleanPreferencesKey("follow_transcript")
         val REMEMBER_PROGRESS = booleanPreferencesKey("remember_progress")
         val AUDIO_FADE = booleanPreferencesKey("audio_fade")
@@ -50,6 +51,7 @@ class UserPreferencesRepository(private val context: Context) {
     val isPrivacyMode: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.PRIVACY_MODE] ?: false }
     val seekStepSeconds: Flow<Int> = context.dataStore.data.map { it[PreferencesKeys.SEEK_STEP_SECONDS] ?: 10 }
     val isPauseOnUnplug: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.PAUSE_ON_UNPLUG] ?: true }
+    val desktopSubtitles: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.DESKTOP_SUBTITLES] ?: false }
     val followTranscript: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.FOLLOW_TRANSCRIPT] ?: true }
     val isRememberProgress: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.REMEMBER_PROGRESS] ?: true }
     val isAudioFade: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.AUDIO_FADE] ?: true }
@@ -101,6 +103,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setPauseOnUnplug(enabled: Boolean) {
         context.dataStore.edit { it[PreferencesKeys.PAUSE_ON_UNPLUG] = enabled }
+    }
+
+    suspend fun setDesktopSubtitles(enabled: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.DESKTOP_SUBTITLES] = enabled }
     }
 
     suspend fun setFollowTranscript(enabled: Boolean) {

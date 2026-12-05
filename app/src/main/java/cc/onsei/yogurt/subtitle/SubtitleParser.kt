@@ -3,7 +3,7 @@ package cc.onsei.yogurt.subtitle
 /**
  * A single subtitle cue with timing information.
  *
- * Compatible with both WebVTT and SRT formats.
+ * Shared by WebVTT, SRT and LRC subtitles.
  * Uses seconds (floating point) for timing, matching DLDR's VTT cue format.
  */
 data class Cue(
@@ -13,7 +13,7 @@ data class Cue(
 )
 
 /**
- * WebVTT and SRT subtitle parser.
+ * WebVTT and SRT subtitle parser with content-based dispatch for LRC.
  *
  * Based on DLDR's vtt.rs parser, adapted for Kotlin.
  * Handles BOM, line ending normalization, HTML tag stripping, and entity decoding.
@@ -26,7 +26,17 @@ object SubtitleParser {
     fun parseSrt(input: String) = parse(input.reader().buffered(), requireVtt = false)
 
     internal fun parse(reader: java.io.BufferedReader, requireVtt: Boolean? = null): List<Cue> {
-        val first = reader.readLine()?.removePrefix("\uFEFF").orEmpty()
+        var first = reader.readLine()?.removePrefix("\uFEFF").orEmpty()
+        if (requireVtt == null) {
+            // SAF providers may expose only an opaque ID. Identify the first timing line
+            // even if an LRC file starts with metadata or an SRT file starts with a cue ID.
+            while (!first.startsWith("WEBVTT")) {
+                val line = first.trim()
+                if (LrcParser.recognizes(line)) return LrcParser.parse(line, reader)
+                if ("-->" in first) break
+                first = reader.readLine() ?: return emptyList()
+            }
+        }
         val header = first == "WEBVTT" || first.startsWith("WEBVTT ") || first.startsWith("WEBVTT\t")
         if (requireVtt == true) require(header) { "Not a valid WebVTT file" }
         val cues = mutableListOf<Cue>()
