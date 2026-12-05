@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -20,9 +19,10 @@ import cc.onsei.yogurt.data.model.Track
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.translation.OfflineTranslation
 import cc.onsei.yogurt.translation.SubtitleSource
-import cc.onsei.yogurt.translation.SubtitleModelSpec
 import cc.onsei.yogurt.translation.canChangeJapaneseModel
 import cc.onsei.yogurt.translation.TranslationModel
+import cc.onsei.yogurt.ui.downloads.SubtitleModelSetup
+import cc.onsei.yogurt.ui.downloads.modelLabel
 import cc.onsei.yogurt.translation.SubtitleTask
 import cc.onsei.yogurt.translation.TranslationPhase
 import cc.onsei.yogurt.translation.SubtitleStorageIssue
@@ -196,57 +196,6 @@ internal fun JapaneseModelPicker(engine: OfflineTranslation) {
         for (spec in SubtitleTask.JAPANESE.models) {
             FilterChip(selected = spec == selected, enabled = canChangeJapaneseModel(single, batch),
                 onClick = { engine.selectJapaneseModel(spec) }, label = { Text(modelLabel(spec)) })
-        }
-    }
-}
-
-@Composable
-private fun modelLabel(spec: SubtitleModelSpec) = stringResource(when (spec) {
-    SubtitleModelSpec.JA_760M -> R.string.asr_760m
-    SubtitleModelSpec.JA_51M -> R.string.asr_51m
-    SubtitleModelSpec.JA_51M_Q6_K -> R.string.asr_51m_q6_k
-    SubtitleModelSpec.CHINESE -> R.string.subtitle_chinese
-})
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun SubtitleModelSetup(activeModel: TranslationModel, modelFor: (SubtitleModelSpec) -> TranslationModel) {
-    val spec = activeModel.spec
-    val model = key(spec) { activeModel.state.collectAsState().value }
-    var pickerModel by rememberSaveable { mutableStateOf(spec.name) }
-    var showUrl by rememberSaveable(spec) { mutableStateOf(false) }
-    var url by rememberSaveable(spec) { mutableStateOf("") }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) modelFor(SubtitleModelSpec.valueOf(pickerModel)).import(uri)
-    }
-
-    Text(if (spec == SubtitleModelSpec.CHINESE) stringResource(R.string.translation_model_help)
-        else stringResource(R.string.asr_model_help, modelLabel(spec)))
-    val percent = model.percent
-    if (percent != null) {
-        LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
-        Text(stringResource(R.string.translation_installing, percent))
-    } else {
-        if (model.error) Text(stringResource(R.string.translation_model_error), color = MaterialTheme.colorScheme.error)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { activeModel.download(spec.huggingFaceUrl) }) {
-                Text(stringResource(R.string.translation_install_from, "Hugging Face"))
-            }
-            Button(onClick = { activeModel.download(spec.modelScopeUrl) }) {
-                Text(stringResource(R.string.translation_install_from, "ModelScope"))
-            }
-        }
-        TextButton(onClick = { pickerModel = spec.name; picker.launch(arrayOf("*/*")) }) {
-            Text(stringResource(R.string.translation_import))
-        }
-        if (showUrl) {
-            OutlinedTextField(url, { url = it }, label = { Text(stringResource(R.string.translation_url)) },
-                singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedButton(onClick = { activeModel.download(url) }, enabled = url.isNotBlank()) {
-                Text(stringResource(R.string.translation_download))
-            }
-        } else {
-            TextButton(onClick = { showUrl = true }) { Text(stringResource(R.string.translation_url)) }
         }
     }
 }

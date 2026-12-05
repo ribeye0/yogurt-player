@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.ui.player.JapaneseModelPicker
 import cc.onsei.yogurt.ui.player.subtitleModelFor
-import cc.onsei.yogurt.ui.player.SubtitleModelSetup
+import cc.onsei.yogurt.ui.downloads.SubtitleModelSetup
 import cc.onsei.yogurt.data.model.Track
 import cc.onsei.yogurt.data.model.Work
 import cc.onsei.yogurt.YogurtApplication

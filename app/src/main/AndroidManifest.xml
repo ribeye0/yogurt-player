@@ -50,6 +50,9 @@
             </intent-filter>
         </activity>
 
+        <service android:name=".translation.ModelDownloadService" android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <service android:name=".download.DownloadService" android:exported="false"
             android:foregroundServiceType="dataSync" />
 

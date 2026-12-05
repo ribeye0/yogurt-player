@@ -1,5 +1,8 @@
 package cc.onsei.yogurt.ui.settings
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.outlined.Download
+import cc.onsei.yogurt.ui.downloads.ModelDownloadsScreen
 import android.app.LocaleConfig
 import android.app.LocaleManager
 import android.os.Build
@@ -96,6 +99,12 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+
+    var showModels by rememberSaveable { mutableStateOf(false) }
+    if (showModels) {
+        ModelDownloadsScreen(onBack = { showModels = false })
+        return
+    }
 
     // --- Preferences Flows ---
     val themeMode by preferencesRepo.themeMode.collectAsState(initial = "system")
@@ -339,6 +348,9 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
                         }
 
                         R.string.downloads_network -> SaltSettingsGroup {
+                            SaltActionSettingItem(Icons.Outlined.Download, stringResource(R.string.model_downloads),
+                                stringResource(R.string.model_downloads_hint), onClick = { showModels = true })
+                            DirectoryDivider()
                             DownloadFolderSetting()
                             DirectoryDivider()
                             DownloadRateSetting(preferencesRepo)

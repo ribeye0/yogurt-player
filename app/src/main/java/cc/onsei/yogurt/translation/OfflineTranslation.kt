@@ -81,14 +81,16 @@ class OfflineTranslation(
         startService = { SubtitleBatchService.start(context, it) },
         canStart = { !state.value.running && state.value.phase != TranslationPhase.DELETING },
         process = { target, task, progress ->
-            generator.generate(target, task, modelFor(task).file, {
-                val playing = track
-                if (playing?.id == target.id && playing.fileUri == target.fileUri) positionMs() else 0L
-            }) { saved, phase, issue ->
-                withContext(Dispatchers.Main.immediate) {
-                    progress(saved.windows.size, saved.plan?.size ?: 0, issue)
-                    if (target.id == track?.id && target.fileUri == track?.fileUri && state.value.task == task) {
-                        publish(saved, if (phase == TranslationPhase.COMPLETE) phase else TranslationPhase.IDLE, issue)
+            modelFor(task).withModelFile { file ->
+                generator.generate(target, task, file, {
+                    val playing = track
+                    if (playing?.id == target.id && playing.fileUri == target.fileUri) positionMs() else 0L
+                }) { saved, phase, issue ->
+                    withContext(Dispatchers.Main.immediate) {
+                        progress(saved.windows.size, saved.plan?.size ?: 0, issue)
+                        if (target.id == track?.id && target.fileUri == track?.fileUri && state.value.task == task) {
+                            publish(saved, if (phase == TranslationPhase.COMPLETE) phase else TranslationPhase.IDLE, issue)
+                        }
                     }
                 }
             }
@@ -205,6 +207,11 @@ class OfflineTranslation(
         }
     }
 
+    internal fun removeModel(spec: SubtitleModelSpec) {
+        if (modelInUse(spec, state.value, batch.state.value, japaneseModel.value)) return
+        modelFor(spec).removeInstalled()
+    }
+
     fun generate() {
         val current = track ?: return
         val task = state.value.task
@@ -214,7 +221,7 @@ class OfflineTranslation(
         if (status.value.source != SubtitleSource.HIDDEN) select(true)
         status.value = status.value.copy(phase = TranslationPhase.PREPARING)
         runTask {
-            generator.generate(current, task, activeModel.file, ::positionMs, ::publish)
+            activeModel.withModelFile { generator.generate(current, task, it, ::positionMs, ::publish) }
         }
     }
 
@@ -251,3 +258,10 @@ class OfflineTranslation(
 internal fun canChangeJapaneseModel(single: TranslationStatus, batch: SubtitleBatchStatus): Boolean =
     batch.ready && !(single.running && single.task == SubtitleTask.JAPANESE) &&
         !(batch.running && batch.task == SubtitleTask.JAPANESE)
+
+internal fun modelInUse(spec: SubtitleModelSpec, single: TranslationStatus, batch: SubtitleBatchStatus,
+    japanese: SubtitleModelSpec): Boolean {
+    val task = if (spec == SubtitleModelSpec.CHINESE) SubtitleTask.CHINESE else SubtitleTask.JAPANESE
+    if (task == SubtitleTask.JAPANESE && spec != japanese) return false
+    return (single.running && single.task == task) || (batch.running && batch.task == task)
+}

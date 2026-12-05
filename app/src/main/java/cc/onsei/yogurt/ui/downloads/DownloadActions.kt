@@ -26,7 +26,7 @@ import cc.onsei.yogurt.download.DownloadService
 @Composable
 internal fun rememberStartDownload(): (workId: String, title: String?, approvedSource: String?) -> Unit {
     val context = LocalContext.current
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val requestNotifications = rememberDownloadNotificationRequest()
     val app = YogurtApplication.instance
     val folders = app.workDirectories
     val scope = rememberCoroutineScope()
@@ -36,14 +36,7 @@ internal fun rememberStartDownload(): (workId: String, title: String?, approvedS
     var expected by rememberSaveable { mutableStateOf<String?>(null) }
     fun start(id: String, title: String?, source: String?) {
         DownloadService.start(context, id, title, source)
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context,
-                Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            val prefs = context.getSharedPreferences("download-notifications", Context.MODE_PRIVATE)
-            if (!prefs.getBoolean("requested", false)) {
-                prefs.edit().putBoolean("requested", true).apply()
-                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
+        requestNotifications()
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         val id = pendingId
@@ -85,6 +78,22 @@ internal fun rememberStartDownload(): (workId: String, title: String?, approvedS
                     Docs.buildDocumentUri(destination.authority, Docs.getTreeDocumentId(destination))
                 Toast.makeText(context, context.getString(R.string.folder_regrant, folderLabel(context, destination)), Toast.LENGTH_LONG).show()
                 picker.launch(initial)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun rememberDownloadNotificationRequest(): () -> Unit {
+    val context = LocalContext.current
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    return {
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context,
+                Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            val prefs = context.getSharedPreferences("download-notifications", Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("requested", false)) {
+                prefs.edit().putBoolean("requested", true).apply()
+                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
     }

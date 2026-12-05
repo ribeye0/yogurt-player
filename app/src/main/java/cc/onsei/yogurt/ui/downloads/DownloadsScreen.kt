@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import cc.onsei.yogurt.YogurtApplication
 import cc.onsei.yogurt.R
 import androidx.compose.ui.platform.LocalContext
+import cc.onsei.yogurt.translation.ModelDownloadPhase
+import cc.onsei.yogurt.translation.SubtitleModelSpec
 import cc.onsei.yogurt.download.DownloadService
 import cc.onsei.yogurt.download.DownloadStatus
 import cc.onsei.yogurt.download.DownloadIssue
@@ -58,6 +60,12 @@ fun DownloadsScreen() {
     val startDownload = rememberStartDownload()
     val tasks by downloadManager.tasks.collectAsState()
 
+    val subtitles = YogurtApplication.instance.subtitles
+    val modelTasks = SubtitleModelSpec.entries.map { subtitles.modelFor(it) }
+        .mapNotNull { model -> model.state.collectAsState().value.download?.let { model to it } }
+        .sortedBy { (_, phase) -> phase == ModelDownloadPhase.Installed }
+        .map { it.first }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -65,7 +73,7 @@ fun DownloadsScreen() {
             )
         },
     ) { innerPadding ->
-        if (tasks.isEmpty()) {
+        if (tasks.isEmpty() && modelTasks.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -98,6 +106,7 @@ fun DownloadsScreen() {
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                items(modelTasks, key = { "model-${it.spec.name}" }) { ModelDownloadCard(it, catalog = false) }
                 items(tasks, key = { it.workId }) { task ->
                     var confirming by remember(task.conflictingSource) { mutableStateOf(false) }
                     val old = task.conflictingSource

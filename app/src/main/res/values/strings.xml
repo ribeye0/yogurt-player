@@ -17,7 +17,7 @@
 
     <!-- Downloads -->
     <string name="no_downloads">No downloads</string>
-    <string name="no_downloads_message">Use DLsite Play to browse and download your purchased works.</string>
+    <string name="no_downloads_message">Download works from DLsite Play or subtitle models from Settings.</string>
     <string name="download_to_yogurt">Download to Yogurt</string>
 
     <!-- Settings -->
@@ -31,7 +31,7 @@
     <string name="settings_background_playback_desc">Continue playing audio when the app is in the background.</string>
     <string name="settings_downloads">Downloads</string>
     <string name="settings_wifi_only">Wi-Fi only</string>
-    <string name="settings_wifi_only_desc">Use Wi-Fi for work downloads and app updates.</string>
+    <string name="settings_wifi_only_desc">Download works, models, and app updates over Wi-Fi only.</string>
     <string name="settings_about">About</string>
     <string name="settings_onsei_desc">Open-source voice work tools by onsei.cc.</string>
     <string name="script_follow_playback">Follow playback</string>
@@ -123,4 +123,14 @@
     <string name="update_signer">This release uses a different signing key. Check for updates from the source of your installed copy.</string>
     <string name="update_permission">Allow installs from Yogurt, then return and tap Install update.</string>
     <string name="update_no_installer">The system installer could not be opened.</string>
+    <string name="model_downloads">Subtitle models</string>
+    <string name="model_downloads_hint">Download models for Japanese transcription and Chinese translation.</string>
+    <string name="model_installed">Installed</string>
+    <string name="model_verifying">Verifying model</string>
+    <string name="model_resume">Resume download</string>
+    <string name="model_remove">Delete model</string>
+    <string name="model_remove_message">Delete “%1$s” from this device? You can download it again at any time. Existing subtitles will stay available.</string>
+    <string name="model_in_use">Model in use</string>
+    <string name="model_removing">Deleting model…</string>
+    <string name="model_remove_failed">Could not delete the model. Try again.</string>
 </resources>

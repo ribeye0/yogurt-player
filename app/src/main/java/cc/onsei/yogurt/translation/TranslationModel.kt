@@ -3,19 +3,28 @@ package cc.onsei.yogurt.translation
 import cc.onsei.yogurt.YogurtApplication
 import android.content.Context
 import android.net.Uri
+import cc.onsei.yogurt.download.*
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
-import okhttp3.Request
+import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.File
-import java.io.InputStream
+import java.net.InetAddress
 import java.security.MessageDigest
+import kotlinx.coroutines.flow.update
 
 enum class SubtitleModelSpec(
     val modelName: String,
@@ -44,7 +53,12 @@ enum class SubtitleTask(val cacheDirectory: String, val models: List<SubtitleMod
     val defaultModel get() = models.first()
 }
 
-data class ModelStatus(val ready: Boolean, val percent: Int? = null, val error: Boolean = false)
+enum class ModelDownloadPhase { Queued, Downloading, Verifying, Paused, Failed, Installed }
+
+data class ModelStatus(
+    val ready: Boolean, val percent: Int? = null, val error: Boolean = false,
+    val download: ModelDownloadPhase? = null, val wifiRequired: Boolean = false, val removing: Boolean = false,
+)
 
 internal fun HttpUrl.isModelDownloadLink(): Boolean {
     if (!isHttps || username.isNotEmpty() || password.isNotEmpty()) return false
@@ -62,58 +76,143 @@ internal fun HttpUrl.isModelDownloadLink(): Boolean {
 
 class TranslationModel(private val context: Context, private val scope: CoroutineScope, val spec: SubtitleModelSpec) {
     internal val file = File(context.noBackupFilesDir, spec.modelName)
-    private val status = MutableStateFlow(ModelStatus(file.length() == spec.bytes))
+    private val partial = File(file.parentFile, "${file.name}.download")
+    private val prefs = context.getSharedPreferences("model-downloads", Context.MODE_PRIVATE)
+    private val sourceKey = spec.name + ".source"
+    private val installedKey = spec.name + ".installed"
+    private val status = MutableStateFlow(when {
+        file.length() == spec.bytes -> ModelStatus(true, download = ModelDownloadPhase.Installed.takeIf { prefs.getBoolean(installedKey, false) })
+        prefs.contains(sourceKey) -> stopped()
+        else -> ModelStatus(false)
+    })
     val state = status.asStateFlow()
+    private var transfer: Job? = null
 
-    fun import(uri: Uri) = install { copy ->
-        requireNotNull(context.contentResolver.openInputStream(uri)).use { copy(it) }
-    }
+    private val fileUse = Mutex()
 
-    fun download(address: String) = install(throttle = YogurtApplication.instance.downloadLimiter::consume) { copy ->
-        val url = address.trim().toHttpUrl()
-        require(url.isModelDownloadLink())
-        val client = OkHttpClient.Builder().followSslRedirects(false).build()
-        client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-            check(response.isSuccessful)
-            requireNotNull(response.body).byteStream().use { copy(it) }
+    internal suspend fun withModelFile(action: suspend (File) -> Unit) = fileUse.withLock { action(file) }
+
+    internal fun removeInstalled() {
+        val installed = status.value
+        if (!installed.ready) return
+        status.value = ModelStatus(false, removing = true)
+        scope.launch(Dispatchers.IO) {
+            fileUse.withLock {
+                try {
+                    for (owned in listOf(partial, File(file.parentFile, "${file.name}.part"), file)) {
+                        if (owned.exists()) check(owned.delete())
+                    }
+                    prefs.edit().remove(sourceKey).remove(installedKey).apply()
+                    status.value = ModelStatus(false)
+                } catch (_: Exception) {
+                    status.value = installed.copy(error = true)
+                }
+            }
         }
     }
 
-    private fun install(throttle: suspend (Int) -> Unit = {}, read: suspend (suspend (InputStream) -> Unit) -> Unit) {
+    private fun percent(bytes: Long) = (100 * bytes / spec.bytes).toInt().coerceIn(0, 100)
+    private fun stopped(error: Boolean = false, wifi: Boolean = false) = ModelStatus(false, percent(partial.length()), error,
+        if (error) ModelDownloadPhase.Failed else ModelDownloadPhase.Paused, wifi)
+
+    // UI commands and service ownership changes are serialized on the main thread.
+    fun download(address: String) {
         val current = status.value
-        if (current.ready || current.percent != null || !status.compareAndSet(current, ModelStatus(false, 0))) return
+        if (current.ready || current.removing || current.percent != null && current.download !in stoppedPhases) return
+        val url = runCatching { address.trim().toHttpUrl().takeIf { it.isModelDownloadLink() } }.getOrNull()
+        if (url == null) { status.value = current.copy(error = true); return }
+        prefs.edit().putString(sourceKey, url.toString()).remove(installedKey).apply()
+        status.value = ModelStatus(false, percent(partial.length()), download = ModelDownloadPhase.Queued)
+        try { ModelDownloadService.start(context, spec) }
+        catch (_: IllegalStateException) { status.value = stopped(error = true) }
+    }
+
+    fun resume() { prefs.getString(sourceKey, null)?.let(::download) }
+    fun pause() {
+        if (status.value.download == ModelDownloadPhase.Queued) status.value = stopped()
+        else transfer?.cancel()
+    }
+
+    fun discard() {
+        if (status.value.download !in stoppedPhases || transfer != null) return
+        if (partial.exists() && !partial.delete()) { status.value = stopped(error = true); return }
+        prefs.edit().remove(sourceKey).apply()
+        status.value = ModelStatus(false)
+    }
+
+    internal fun startDenied() {
+        if (status.value.download == ModelDownloadPhase.Queued) status.value = stopped(error = true)
+    }
+
+    internal suspend fun receive() {
+        if (status.value.download != ModelDownloadPhase.Queued || transfer != null) return
+        transfer = currentCoroutineContext()[Job]
+        val app = context.applicationContext as YogurtApplication
+        status.value = status.value.copy(download = ModelDownloadPhase.Downloading)
+        try {
+            val url = requireNotNull(prefs.getString(sourceKey, null)).toHttpUrl()
+            require(url.isModelDownloadLink())
+            withContext(Dispatchers.IO) {
+                if (partial.length() != spec.bytes) withDownloadNetwork(downloadNetwork(context, app.preferencesRepository)) { network ->
+                    val client = if (network == null) http else http.newBuilder().socketFactory(network.socketFactory)
+                        .dns(object : Dns { override fun lookup(hostname: String): List<InetAddress> = network.getAllByName(hostname).toList() })
+                        .build()
+                    receiveModel(client, url, partial, spec.bytes, app.downloadLimiter::consume) { bytes ->
+                        val value = percent(bytes)
+                        if (status.value.percent != value) status.update { it.copy(percent = value) }
+                    }
+                }
+                status.value = ModelStatus(false, 100, download = ModelDownloadPhase.Verifying)
+                publishVerifiedModel(partial, file, spec.bytes, spec.sha256)
+            }
+        } catch (e: CancellationException) {
+            status.value = stopped()
+            throw e
+        } catch (e: Exception) {
+            status.value = stopped(error = currentCoroutineContext().isActive, wifi = (e as? TransferFailure)?.issue == DownloadIssue.Wifi)
+        } finally {
+            transfer = null
+            if (file.length() == spec.bytes) {
+                prefs.edit().remove(sourceKey).putBoolean(installedKey, true).apply()
+                status.value = ModelStatus(true, download = ModelDownloadPhase.Installed)
+            }
+        }
+    }
+
+    fun import(uri: Uri) {
+        val current = status.value
+        if (current.ready || current.removing || current.percent != null || !status.compareAndSet(current, ModelStatus(false, 0))) return
         scope.launch(Dispatchers.IO) {
-            val partial = File(file.parentFile, "${file.name}.part")
-            val result = try {
+            val staging = File(file.parentFile, "${file.name}.part")
+            try {
                 val digest = MessageDigest.getInstance("SHA-256")
-                var bytes = 0L
-                partial.outputStream().buffered().use { output ->
-                    read { input ->
+                requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                    staging.outputStream().use { output ->
                         val buffer = ByteArray(128 * 1024)
+                        var bytes = 0L
                         while (true) {
+                            currentCoroutineContext().ensureActive()
                             val n = input.read(buffer)
                             if (n < 0) break
                             bytes += n
                             require(bytes <= spec.bytes)
-                            throttle(n)
                             output.write(buffer, 0, n)
                             digest.update(buffer, 0, n)
-                            status.value = ModelStatus(false, (bytes * 100 / spec.bytes).toInt())
+                            status.value = ModelStatus(false, percent(bytes))
                         }
                     }
                 }
-                check(bytes == spec.bytes && digest.digest().toHex() == spec.sha256)
-                check(partial.renameTo(file))
-                ModelStatus(true)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                ModelStatus(false, error = true)
-            } finally {
-                partial.delete()
-            }
-            status.value = result
+                commitModel(staging, file, spec.bytes, spec.sha256, digest)
+                status.value = ModelStatus(true)
+            } catch (e: CancellationException) { status.value = ModelStatus(false); throw e }
+            catch (_: Exception) { status.value = ModelStatus(false, error = true) }
+            finally { staging.delete() }
         }
+    }
+
+    companion object {
+        private val http = OkHttpClient.Builder().followSslRedirects(false).build()
+        private val stoppedPhases = setOf(ModelDownloadPhase.Paused, ModelDownloadPhase.Failed)
     }
 }
 

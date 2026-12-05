@@ -14,7 +14,7 @@
     <string name="empty_library_message">ローカルファイルから音声作品をインポートするか、DLsite Playからダウンロードしてください。</string>
 
     <string name="no_downloads">ダウンロードなし</string>
-    <string name="no_downloads_message">DLsite Playで購入済み作品を閲覧してダウンロードできます。</string>
+    <string name="no_downloads_message">DLsite Play で作品を、設定から字幕モデルをダウンロードできます。</string>
     <string name="download_to_yogurt">Yogurtにダウンロード</string>
 
     <string name="settings_storage">ストレージ</string>
@@ -25,7 +25,7 @@
     <string name="settings_background_playback_desc">アプリがバックグラウンドにあるときも音声を再生し続けます。</string>
     <string name="settings_downloads">ダウンロード</string>
     <string name="settings_wifi_only">Wi-Fiのみ</string>
-    <string name="settings_wifi_only_desc">作品とアプリの更新は Wi-Fi 接続時のみダウンロードします。</string>
+    <string name="settings_wifi_only_desc">作品、字幕モデル、アプリの更新は Wi-Fi 接続時のみダウンロードします。</string>
     <string name="settings_about">アプリについて</string>
     <string name="settings_onsei_desc">onsei.ccによるオープンソース音声作品ツール。</string>
     <string name="script_follow_playback">再生位置に追従</string>
@@ -119,4 +119,14 @@
     <string name="update_signer">署名が異なります。インストール元で対応する更新を確認してください。</string>
     <string name="update_permission">Yogurt からのインストールを許可し、戻ってもう一度インストールをタップしてください。</string>
     <string name="update_no_installer">システムのインストーラを開けませんでした。</string>
+    <string name="model_downloads">字幕モデル</string>
+    <string name="model_downloads_hint">日本語の文字起こし・中国語翻訳用のモデルをダウンロードします。</string>
+    <string name="model_installed">インストール済み</string>
+    <string name="model_verifying">モデルを検証中</string>
+    <string name="model_resume">ダウンロードを再開</string>
+    <string name="model_remove">モデルを削除</string>
+    <string name="model_remove_message">この端末から「%1$s」を削除しますか？作成済みの字幕は引き続き利用できます。モデルはいつでも再ダウンロードできます。</string>
+    <string name="model_in_use">モデルを使用中</string>
+    <string name="model_removing">モデルを削除中…</string>
+    <string name="model_remove_failed">モデルを削除できませんでした。もう一度お試しください。</string>
 </resources>

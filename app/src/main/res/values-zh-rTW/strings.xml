@@ -14,7 +14,7 @@
     <string name="empty_library_message">從本機檔案匯入音聲作品，或從 DLsite Play 下載已購作品。</string>
 
     <string name="no_downloads">沒有下載</string>
-    <string name="no_downloads_message">使用 DLsite Play 瀏覽及下載已購作品。</string>
+    <string name="no_downloads_message">可從 DLsite Play 下載作品，或到設定下載字幕模型。</string>
     <string name="download_to_yogurt">下載至 Yogurt</string>
 
     <string name="settings_storage">儲存空間</string>
@@ -25,7 +25,7 @@
     <string name="settings_background_playback_desc">App 在背景時繼續播放音訊。</string>
     <string name="settings_downloads">下載</string>
     <string name="settings_wifi_only">僅在 Wi-Fi 下載</string>
-    <string name="settings_wifi_only_desc">僅在連接 Wi-Fi 時下載作品和應用程式更新。</string>
+    <string name="settings_wifi_only_desc">僅在連接 Wi-Fi 時下載作品、字幕模型和應用程式更新。</string>
     <string name="settings_about">關於</string>
     <string name="settings_onsei_desc">由 onsei.cc 開發的開源音聲工具。</string>
     <string name="script_follow_playback">跟隨播放</string>
@@ -119,4 +119,14 @@
     <string name="update_signer">簽章與目前安裝的 Yogurt 不相容，請向原安裝來源取得更新。</string>
     <string name="update_permission">允許 Yogurt 安裝應用程式後，請返回再點「安裝更新」。</string>
     <string name="update_no_installer">無法開啟系統安裝畫面。</string>
+    <string name="model_downloads">字幕模型</string>
+    <string name="model_downloads_hint">下載日文轉錄與中文翻譯使用的模型。</string>
+    <string name="model_installed">已安裝</string>
+    <string name="model_verifying">正在驗證模型</string>
+    <string name="model_resume">繼續下載</string>
+    <string name="model_remove">刪除模型</string>
+    <string name="model_remove_message">要從裝置刪除「%1$s」嗎？已產生的字幕會保留，之後可以重新下載模型。</string>
+    <string name="model_in_use">模型使用中</string>
+    <string name="model_removing">正在刪除模型…</string>
+    <string name="model_remove_failed">無法刪除模型，請再試一次。</string>
 </resources>
