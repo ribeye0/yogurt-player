@@ -1,7 +1,7 @@
 <resources>
     <string name="work_directories">作品目錄</string>
     <string name="add_work_directory">新增掃描目錄</string>
-    <string name="work_directory_hint">選擇存放多部作品的資料夾，每個子資料夾視為一部作品。也可直接選擇 RJ 作品目錄。</string>
+    <string name="work_directory_hint">選擇存放作品的資料夾，Yogurt 會往下尋找含 RJ、BJ、VJ 編號的作品目錄。也可以直接選擇有作品編號的資料夾。</string>
     <string name="remove_work_directory">從作品庫移除 %1$s 和其中的作品</string>
     <string name="work_scanning">正在掃描作品目錄…</string>
     <string name="scan_roots_hint">搜尋新增的作品並更新音軌。</string>

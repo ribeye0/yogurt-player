@@ -10,7 +10,6 @@ import cc.onsei.yogurt.data.db.voiceRoles
 import cc.onsei.yogurt.data.db.YogurtDatabase
 import cc.onsei.yogurt.data.model.Track
 import cc.onsei.yogurt.data.model.Work
-import cc.onsei.yogurt.dlsite.WorkIdParser
 import cc.onsei.yogurt.translation.GeneratedVtt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -180,50 +179,127 @@ class LibraryRepository(
         RescanResult(successes, failures, skippedSources)
     }
 
-    /** Each immediate child is one work. A selected RJ folder is itself a work. */
+    /** Find numbered works beneath grouping folders; keep unnumbered audio under its original work. */
     internal suspend fun scanRoots(context: Context, roots: Set<String>, directories: WorkDirectories,
         onProgress: (ScanProgress) -> Unit = {}): RescanResult = withContext(Dispatchers.IO) {
         val known = workDao.getAllWorks().first().mapNotNull { it.localPath }.filter { it.startsWith("content://") }
             .map(Uri::parse).filter(Docs::isTreeUri).associateBy { it.authority to documentId(it) }
-        val visited = mutableSetOf<Pair<String?, String>>()
-        var scanned = 0
-        var failed = 0
-        var skipped = 0
+        val scan = FolderScan(context, known)
         rootLoop@ for ((rootIndex, root) in roots.sorted().withIndex()) {
             try {
                 if (root !in directories.roots.first()) continue
                 val uri = Uri.parse(root)
-                val rootProgress = ScanProgress(folderLabel(context, uri), rootIndex + 1, roots.size)
-                onProgress(rootProgress)
+                val progress = ScanProgress(folderLabel(context, uri), rootIndex + 1, roots.size)
+                onProgress(progress)
                 val name = documentName(context.contentResolver, treeDocument(uri)) ?: throw java.io.IOException()
-                val works = if (workFolderId.containsMatchIn(name)) listOf(FolderChild(uri, name, true)) else
+                val branches = if (folderProductId(name) != null) listOf(FolderChild(uri, name, true)) else
                     folderChildren(context.contentResolver, uri).filter { it.directory && !it.name.startsWith(".yogurt-") }
-                for ((index, entry) in works.withIndex()) {
-                    onProgress(rootProgress.copy(completed = index, total = works.size, workName = entry.name))
-                    val child = entry.uri
-                    val key = child.authority to documentId(child)
-                    if (!visited.add(key)) continue
-                    val existing = known[key]
-                    // Prefer an existing usable grant to keep playback and sidecar URIs stable.
-                    val source = existing?.takeIf {
-                        context.checkUriPermission(treeDocument(it), android.os.Process.myPid(), android.os.Process.myUid(),
-                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                    } ?: child
-                    val result = directories.whileSelected(root) {
-                        importFromFolder(context, source, replaceSource = existing?.toString())
+                var total = branches.size
+                var completed = 0
+                for (branch in branches) {
+                    var branchSize = 1
+                    directories.whileSelected(root) {
+                        scan.branch(branch) { index, size, work ->
+                            branchSize = size
+                            onProgress(progress.copy(completed = completed + index, total = total + size - 1, workName = work))
+                        }
                     } ?: continue@rootLoop
-                    when (result.exceptionOrNull()) {
-                        null -> scanned++
-                        is NoSupportedAudio -> Unit
-                        is LibrarySourceConflict -> skipped++
-                        else -> failed++
+                    completed += branchSize
+                    total += branchSize - 1
+                }
+                onProgress(progress.copy(completed = completed, total = total))
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { scan.failed++ }
+        }
+        RescanResult(scan.scanned, scan.failed, scan.skipped, scan.removed)
+    }
+
+    private data class SplitParent(val workId: String, val trackIds: Map<String, Long>)
+
+    private inner class FolderScan(private val context: Context, private val known: Map<Pair<String?, String>, Uri>) {
+        private val visited = mutableSetOf<Pair<String?, String>>()
+        var scanned = 0
+        var failed = 0
+        var skipped = 0
+        var removed = 0
+
+        // Keep file and subtitle URIs stable if an overlapping root already granted access.
+        private fun sourceUri(entry: FolderChild): Uri =
+            known[entry.uri.authority to documentId(entry.uri)]?.takeIf {
+                context.checkUriPermission(treeDocument(it), android.os.Process.myPid(), android.os.Process.myUid(),
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            } ?: entry.uri
+
+        suspend fun branch(entry: FolderChild, progress: (Int, Int, String) -> Unit) {
+            val saved = mutableListOf<Work>()
+            try {
+                importLock.withLock {
+                    progress(0, 1, entry.name)
+                    if (folderProductId(entry.name) != null) {
+                        save(entry, saved)
+                        return@withLock
+                    }
+                    val oldLocation = known[entry.uri.authority to documentId(entry.uri)]
+                    val parent = oldLocation?.let { workDao.findBySource(it.toString()) }
+                    if (parent?.dlsiteWorkId != null) {
+                        save(entry, saved)
+                        return@withLock
+                    }
+                    val children = mutableListOf<FolderChild>()
+                    val remainder = readTree(context.contentResolver, sourceUri(entry), children::add)
+                    if (children.isEmpty()) {
+                        save(entry, saved, remainder)
+                        return@withLock
+                    }
+                    val split = parent?.let { work ->
+                        val tracks = trackDao.scanRecords(work.id).filter { it.available }.mapNotNull { track ->
+                            val file = Uri.parse(track.fileUri)
+                            if (file.authority == entry.uri.authority && Docs.isTreeUri(file)) documentId(file) to track.id else null
+                        }.toMap()
+                        SplitParent(work.id, tracks)
+                    }
+                    var complete = true
+                    val hasLooseAudio = remainder.files.any { it.extension in audioExtensions }
+                    val size = children.size + if (hasLooseAudio) 1 else 0
+                    for ((index, child) in children.withIndex()) {
+                        progress(index, size, child.name)
+                        if (!save(child, saved, split = split)) complete = false
+                    }
+                    // A failed or conflicting child can still depend on the old aggregate.
+                    if (complete || parent == null) {
+                        if (hasLooseAudio) {
+                            progress(children.size, size, entry.name)
+                            save(entry, saved, remainder)
+                        } else if (parent != null && children.any { (it.uri.authority to documentId(it.uri)) in visited }) {
+                            workDao.deleteWork(parent)
+                            removed++
+                        } else if (parent != null) {
+                            save(entry, saved, remainder)
+                        }
                     }
                 }
-                onProgress(rootProgress.copy(completed = works.size, total = works.size))
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { failed++ }
+            finally { saved.forEach(requestMetadata) }
         }
-        RescanResult(scanned, failed, skipped)
+
+        private suspend fun save(entry: FolderChild, saved: MutableList<Work>, source: LibrarySource? = null,
+            split: SplitParent? = null): Boolean {
+            val key = entry.uri.authority to documentId(entry.uri)
+            if (key in visited && split == null) return true
+            return try {
+                val work = indexSource(context, source ?: readTree(context.contentResolver, sourceUri(entry)), null,
+                    known[key]?.toString(), split)
+                if (visited.add(key)) {
+                    saved.add(work)
+                    scanned++
+                }
+                true
+            } catch (e: CancellationException) { throw e }
+            catch (_: NoSupportedAudio) { true }
+            catch (_: LibrarySourceConflict) { skipped++; false }
+            catch (_: Exception) { failed++; false }
+        }
     }
 
     private val importLock = Mutex()
@@ -285,7 +361,7 @@ class LibraryRepository(
         }
     }
 
-    private suspend fun indexSource(context: Context, source: LibrarySource, title: String?, replaceSource: String? = null): Work {
+    private suspend fun indexSource(context: Context, source: LibrarySource, title: String?, replaceSource: String? = null, split: SplitParent? = null): Work {
         val scan = scanLibrary(source.files) { file ->
             GeneratedVtt.isExport(file.name) { context.contentResolver.openInputStream(Uri.parse(file.uri)) }
         }
@@ -293,11 +369,11 @@ class LibraryRepository(
         val excludedUris = if (roots.isEmpty()) emptySet() else scan.tracks.mapNotNullTo(HashSet()) { track ->
             track.audio.uri.takeIf { location -> roots.any { locationUnderRoot(context, it, location) } }
         }
-        return database.withTransaction { applyScan(source, scan, title, replaceSource, excludedUris) }
+        return database.withTransaction { applyScan(source, scan, title, replaceSource, excludedUris, split) }
     }
 
-    private suspend fun applyScan(source: LibrarySource, scan: LibraryScan, title: String?, replaceSource: String?, excludedUris: Set<String>): Work {
-        val dlsiteId = WorkIdParser.parse(source.name) ?: workFolderId.find(source.name)?.value?.uppercase()
+    private suspend fun applyScan(source: LibrarySource, scan: LibraryScan, title: String?, replaceSource: String?, excludedUris: Set<String>, split: SplitParent?): Work {
+        val dlsiteId = folderProductId(source.name)
         val previous = workDao.findBySource(source.location) ?: dlsiteId?.let { workDao.findByProduct(it) }
             ?: replaceSource?.takeIf { sameFolderDocument(it, source.location) }?.let { workDao.findBySource(it) }
         val previousRoot = previous?.localPath
@@ -307,7 +383,7 @@ class LibraryRepository(
         if (previous?.localPath != source.location && scan.tracks.isEmpty()) throw NoSupportedAudio()
         val work = previous ?: Work(id = dlsiteId ?: "local_${UUID.randomUUID()}", title = title ?: source.name,
             dlsiteWorkId = dlsiteId, workType = "SOU")
-        val scannedWork = work.copy(title = if (work.dlsiteTitle == null) title ?: work.title else work.title,
+        var scannedWork = work.copy(title = if (work.dlsiteTitle == null) title ?: work.title else work.title,
             dlsiteWorkId = work.dlsiteWorkId ?: dlsiteId, localPath = source.location, localCoverUri = scan.cover?.uri,
             allAudioFilesIndexed = true, attachmentsIndexed = true, folderKey = source.folder.key, folderName = source.folder.name)
         if (previous == null) workDao.insertWork(scannedWork)
@@ -320,19 +396,37 @@ class LibraryRepository(
         fun scanPath(file: LibraryFile) = source.location + "#" + Uri.encode(file.path)
         fun recordFor(file: LibraryFile) = byUri[file.uri] ?: byPath[scanPath(file)]?.singleOrNull()
             ?: previousRoot?.takeIf { it == replaceSource }?.let { byPath[it + "#" + Uri.encode(file.path)]?.singleOrNull() }
+        val parent = split?.let { workDao.getWorkById(it.workId) }
         val seen = mutableSetOf<Long>()
         var changed = scannedWork != previous || attachmentsChanged
+        var inheritedMembership = false
         for ((index, item) in scan.tracks.withIndex()) {
             val audio = item.audio
-            val existing = recordFor(audio)
+            val inherited = split?.trackIds?.get(documentId(Uri.parse(audio.uri)))?.let {
+                trackDao.trackInWork(split.workId, it)
+            }
+            val existing = recordFor(audio) ?: inherited
+            val resume = inherited?.takeIf { it.id == parent?.lastTrackId &&
+                (work.lastTrackId == null || (parent.lastPlayedAt ?: 0) >= (work.lastPlayedAt ?: 0)) }
+            if (inherited != null) inheritedMembership = true
             val track = (existing ?: Track(workId = work.id, title = audio.stem, fileUri = audio.uri)).copy(
-                title = audio.stem, fileUri = audio.uri, trackNumber = index + 1,
+                workId = work.id, title = audio.stem, fileUri = audio.uri, trackNumber = index + 1,
+                lastPositionMs = resume?.lastPositionMs ?: existing?.lastPositionMs ?: 0L,
                 subtitleUri = item.subtitle?.uri, scanPath = scanPath(audio), available = true, excluded = audio.uri in excludedUris,
                 subtitleIdentityUri = existing?.subtitleIdentityUri ?: existing?.fileUri?.takeIf { it != audio.uri },
             )
             if (existing != null) {
                 check(seen.add(existing.id)) { "Ambiguous track identity" }
                 if (track != existing) trackDao.updateTrack(track)
+                if (inherited != null && inherited.id == parent?.lastTrackId) {
+                    if (resume != null) {
+                        scannedWork = scannedWork.copy(lastTrackId = track.id, lastPlayedAt = parent.lastPlayedAt)
+                        changed = true
+                    }
+                    workDao.clearMovedResumeTrack(parent.id, inherited.id)
+                }
+                // This file may already have been imported through a separately selected root.
+                if (inherited != null && inherited.id != track.id) trackDao.markMissing(inherited.id)
             } else {
                 trackDao.insertTrack(track)
             }
@@ -342,7 +436,8 @@ class LibraryRepository(
             trackDao.markMissing(missing.id)
             changed = true
         }
-        if (previous != null && changed) {
+        if (parent != null && inheritedMembership) favorites.copyMemberships(parent.id, work.id)
+        if (changed && (previous != null || scannedWork.lastTrackId != null)) {
             val updated = scannedWork.copy(updatedAt = System.currentTimeMillis())
             workDao.updateWork(updated)
             return updated
@@ -368,7 +463,4 @@ class LibraryRepository(
         return true
     }
 
-    private companion object {
-        val workFolderId = Regex("""(?:RJ|BJ|VJ)\d{6,8}""", RegexOption.IGNORE_CASE)
-    }
 }

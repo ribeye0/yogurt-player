@@ -72,6 +72,10 @@ internal abstract class FavoriteDao {
     suspend fun rename(id: Long, name: String): Boolean =
         name.isNotBlank() && updateName(id, name.trim()) == 1
 
+    @Query("""INSERT OR IGNORE INTO favorite_members (collection_id, work_id)
+        SELECT collection_id, :to FROM favorite_members WHERE work_id = :from""")
+    abstract suspend fun copyMemberships(from: String, to: String)
+
     @Query("UPDATE favorite_collections SET is_default = (id = :id) WHERE EXISTS (SELECT 1 FROM favorite_collections WHERE id = :id)")
     abstract suspend fun setDefault(id: Long)
 

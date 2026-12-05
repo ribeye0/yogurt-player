@@ -1,7 +1,7 @@
 <resources>
     <string name="work_directories">Work folders</string>
     <string name="add_work_directory">Add scan folder</string>
-    <string name="work_directory_hint">Each subfolder is imported as one work. You can also select an RJ work folder directly.</string>
+    <string name="work_directory_hint">Yogurt finds RJ, BJ, and VJ work folders inside nested folders. You can also select a work folder by its ID directly.</string>
     <string name="remove_work_directory">Remove %1$s and its works from the library</string>
     <string name="work_scanning">Scanning work folders…</string>
     <string name="scan_roots_hint">Find new works and update tracks.</string>

@@ -60,6 +60,9 @@ interface WorkDao {
     @Query("UPDATE works SET last_track_id = :trackId WHERE id = (SELECT work_id FROM tracks WHERE id = :trackId)")
     suspend fun rememberTrack(trackId: Long)
 
+    @Query("UPDATE works SET last_track_id = NULL, last_played_at = NULL WHERE id = :workId AND last_track_id = :trackId")
+    suspend fun clearMovedResumeTrack(workId: String, trackId: Long)
+
     @Query("UPDATE works SET attachments_indexed = 1 WHERE id = :workId")
     suspend fun markAttachmentsIndexed(workId: String)
 
@@ -106,6 +109,9 @@ interface TrackDao {
 
     @Query("SELECT * FROM tracks WHERE work_id = :workId ORDER BY id")
     suspend fun scanRecords(workId: String): List<Track>
+
+    @Query("SELECT * FROM tracks WHERE work_id = :workId AND id = :id AND available = 1")
+    suspend fun trackInWork(workId: String, id: Long): Track?
 
     @Query("UPDATE tracks SET available = 0 WHERE id = :id")
     suspend fun markMissing(id: Long)

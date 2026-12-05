@@ -4,6 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LibraryScanTest {
+    @Test fun folderIdentityIncludesShortExactIdsAndNumberedReleaseNames() {
+        assertEquals("RJ001", folderProductId("RJ001"))
+        assertEquals("BJ123456", folderProductId("[bj123456] 作品"))
+        assertEquals("VJ01234567", folderProductId("作品VJ01234567"))
+        for (name in listOf("ABC", "WAV", "Disc 01", "group123456"))
+            assertEquals(null, folderProductId(name))
+    }
+
     @Test fun localCoverPrefersNamedArtworkOverBonusImages() {
         fun cover(vararg paths: String) = scanLibrary(paths.map { LibraryFile(it, it) }) { false }.cover?.path
         for (title in listOf("Title.jpg", "title.PNG", "TITLE.webp")) {

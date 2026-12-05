@@ -32,6 +32,96 @@ class LibraryImportTest {
         try { block(this) } finally { close() }
     }
 
+    /** Pass -e scanTestTree a writable, empty scan folder previously granted to Yogurt. */
+    @Test fun rescanSplitsNestedProductFoldersAndKeepsTrackIdentity() = runBlocking {
+        val location = InstrumentationRegistry.getArguments().getString("scanTestTree")
+        assumeNotNull(location)
+        val root = Uri.parse(location)
+        val dirs = WorkDirectories(context)
+        val selectedBefore = location in dirs.roots.first()
+        val resolver = context.contentResolver
+        fun create(parent: Uri, name: String, mime: String = Docs.Document.MIME_TYPE_DIR): Uri =
+            requireNotNull(Docs.createDocument(resolver, treeDocument(parent), mime, name))
+        val db = Room.inMemoryDatabaseBuilder(context, YogurtDatabase::class.java).build()
+        val repo = LibraryRepository(db)
+        val created = mutableListOf<Uri>()
+        try {
+            assertTrue(folderChildren(resolver, root).isEmpty())
+            dirs.addRoot(root)
+            val container = create(root, "ABC").also { created.add(it) }
+            val first = create(container, "RJ001")
+            create(create(first, "MP3"), "01.mp3", "audio/mpeg")
+            val wav = create(first, "WAV")
+            create(wav, "01.wav", "audio/wav")
+            val subtitle = create(wav, "01.wav.vtt", "text/vtt")
+            val second = create(container, "RJ002")
+            create(create(second, "Disc 2"), "02.wav", "audio/wav")
+            val deep = create(create(container, "more"), "[bj123456] Title")
+            create(create(deep, "BJ123456"), "03.wav", "audio/wav")
+            val local = create(root, "Local album").also { created.add(it) }
+            create(create(local, "Disc 1"), "bonus.wav", "audio/wav")
+
+            // Reproduce the old importer, which indexed ABC and all its descendants as one work.
+            val old = repo.importFromFolder(context, container).getOrThrow()
+            val oldTracks = repo.getTracksForWork(old.id).first()
+            assertEquals(4, oldTracks.size)
+            val resume = oldTracks.single { it.title == "02" }
+            repo.savePlaybackProgress(resume.id, 3456)
+            repo.recordPlayedTrack(resume.id, 12345)
+            val collection = db.favoriteDao().create("Saved")
+            db.favoriteDao().setMembership(collection, listOf(old.id), true)
+
+            suspend fun scan() = repo.scanRoots(context, setOf(root.toString()), dirs)
+            assertEquals(RescanResult(4, 0, removed = 1), scan())
+            assertNull(repo.getWorkById(old.id))
+            assertEquals(setOf("RJ001", "RJ002", "BJ123456", "Local album"), repo.getAllWorks().first()
+                .map { it.dlsiteWorkId ?: it.title }.toSet())
+            val formats = repo.getTracksForWork("RJ001").first()
+            assertEquals(setOf("MP3/01.mp3", "WAV/01.wav"), formats.map { it.relativeAudioPath() }.toSet())
+            assertTrue(formats.all { it.subtitleUri == subtitle.toString() })
+            val migrated = repo.getTracksForWork("RJ002").first().single()
+            assertEquals(resume.id, migrated.id)
+            assertEquals(3456L, migrated.lastPositionMs)
+            assertEquals(resume.id, repo.getWorkById("RJ002")!!.lastTrackId)
+            assertEquals(12345L, repo.getWorkById("RJ002")!!.lastPlayedAt)
+            assertEquals(setOf("RJ001", "RJ002", "BJ123456"), db.favoriteDao().observe().first().single().workIds)
+            assertEquals(5, repo.getAllTracks().first().size)
+
+            db.favoriteDao().setMembership(collection, listOf("RJ001"), false)
+            assertEquals(RescanResult(4, 0), scan())
+            assertEquals(formats, repo.getTracksForWork("RJ001").first())
+            assertEquals(setOf("RJ002", "BJ123456"), db.favoriteDao().observe().first().single().workIds)
+
+            // Loose audio can coexist with numbered works without importing their tracks twice.
+            create(container, "extra.mp3", "audio/mpeg")
+            assertEquals(RescanResult(5, 0), scan())
+            val loose = repo.getAllWorks().first().single { it.title == "ABC" }
+            assertEquals(listOf("extra"), repo.getTracksForWork(loose.id).first().map { it.title })
+            assertEquals(6, repo.getAllTracks().first().size)
+
+            // Fresh import and recovery from a duplicate product at another source.
+            dirs.removeRoot(root.toString(), repo)
+            dirs.addRoot(root)
+            assertTrue(repo.getAllWorks().first().isEmpty())
+            val copy = Files.createTempDirectory(context.cacheDir.toPath(), "other-source").toFile()
+            try {
+                val other = copy.resolve("RJ001").apply { mkdir(); resolve("different.wav").createNewFile() }
+                val separate = repo.importFromDirectory(context, other).getOrThrow()
+                assertEquals(RescanResult(4, 0, skippedSources = 1), scan())
+                assertEquals(other.path, repo.getWorkById("RJ001")!!.localPath)
+                repo.deleteWork(separate)
+                assertEquals(RescanResult(5, 0), scan())
+                assertEquals(6, repo.getAllTracks().first().size)
+            } finally { copy.deleteRecursively() }
+        } finally {
+            try {
+                if (!selectedBefore) dirs.removeRoot(root.toString(), repo)
+                created.forEach { Docs.deleteDocument(resolver, it) }
+            } finally { db.close() }
+        }
+        Unit
+    }
+
     @Test fun excludedFoldersHideAudioAcrossImportsAndRestoreItsIdentity() = runBlocking {
         val root = Files.createTempDirectory(context.getExternalFilesDir(null)!!.toPath(), "exclusions").toFile()
         val name = "blacklist-${UUID.randomUUID()}.db"

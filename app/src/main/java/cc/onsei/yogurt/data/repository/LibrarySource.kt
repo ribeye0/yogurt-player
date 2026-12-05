@@ -25,7 +25,7 @@ internal fun readDirectory(directory: File): LibrarySource {
 }
 
 /** DocumentFile.listFiles() suppresses provider errors, which would look like deleted tracks. */
-internal fun readTree(resolver: ContentResolver, tree: Uri): LibrarySource {
+internal fun readTree(resolver: ContentResolver, tree: Uri, onNestedWork: ((FolderChild) -> Unit)? = null): LibrarySource {
     val grantedId = DocumentsContract.getTreeDocumentId(tree)
     val rootId = if (tree.pathSegments.size == 4 && tree.pathSegments[2] == "document") {
         DocumentsContract.getDocumentId(tree)
@@ -53,8 +53,15 @@ internal fun readTree(resolver: ContentResolver, tree: Uri): LibrarySource {
                 val childName = requireNotNull(it.getString(1))
                 require('/' !in childName) { "Ambiguous document name" }
                 val path = prefix + childName
-                if (it.getString(2) == Document.MIME_TYPE_DIR) pending.add(childId to "$path/")
-                else files.add(LibraryFile(path, DocumentsContract.buildDocumentUriUsingTree(tree, childId).toString()))
+                if (it.getString(2) != Document.MIME_TYPE_DIR) {
+                    files.add(LibraryFile(path, DocumentsContract.buildDocumentUriUsingTree(tree, childId).toString()))
+                } else if (onNestedWork != null && childName.startsWith(".yogurt-")) {
+                    continue
+                } else if (onNestedWork != null && folderProductId(childName) != null) {
+                    onNestedWork(FolderChild(DocumentsContract.buildDocumentUriUsingTree(tree, childId), childName, true))
+                } else {
+                    pending.add(childId to "$path/")
+                }
             }
         }
     }

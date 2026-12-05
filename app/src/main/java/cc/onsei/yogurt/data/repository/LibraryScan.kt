@@ -1,6 +1,12 @@
 package cc.onsei.yogurt.data.repository
 
 import cc.onsei.yogurt.subtitle.matchingSidecar
+import cc.onsei.yogurt.dlsite.WorkIdParser
+
+private val embeddedProductId = Regex("""(?:RJ|BJ|VJ)\d{6,8}(?!\d)""", RegexOption.IGNORE_CASE)
+
+internal fun folderProductId(name: String): String? =
+    WorkIdParser.parse(name) ?: embeddedProductId.find(name)?.value?.uppercase()
 
 internal data class LibraryFile(val path: String, val uri: String) {
     val name = path.substringAfterLast('/')
@@ -13,7 +19,7 @@ internal data class ScannedTrack(val audio: LibraryFile, val subtitle: LibraryFi
 
 internal data class LibraryScan(val cover: LibraryFile?, val tracks: List<ScannedTrack>)
 
-private val audioExtensions = setOf("mp3", "wav", "flac", "m4a", "aac", "ogg", "opus")
+internal val audioExtensions = setOf("mp3", "wav", "flac", "m4a", "aac", "ogg", "opus")
 private val imageTypes = mapOf("jpg" to "image/jpeg", "jpeg" to "image/jpeg", "png" to "image/png", "webp" to "image/webp")
 private val videoTypes = mapOf("mp4" to "video/mp4", "m4v" to "video/mp4", "mkv" to "video/x-matroska",
     "webm" to "video/webm", "mov" to "video/quicktime", "avi" to "video/x-msvideo", "wmv" to "video/x-ms-wmv",

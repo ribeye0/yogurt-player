@@ -1,7 +1,7 @@
 <resources>
     <string name="work_directories">作品フォルダ</string>
     <string name="add_work_directory">スキャンするフォルダを追加</string>
-    <string name="work_directory_hint">各サブフォルダを一つの作品として読み込みます。RJ 作品のフォルダも直接選べます。</string>
+    <string name="work_directory_hint">選んだフォルダの中から、RJ・BJ・VJ 番号の付いた作品フォルダを階層をたどって探します。番号の付いた作品フォルダを直接選ぶこともできます。</string>
     <string name="remove_work_directory">%1$s とその作品をライブラリから外す</string>
     <string name="work_scanning">作品をスキャン中…</string>
     <string name="scan_roots_hint">新しい作品を探してトラックを更新します。</string>

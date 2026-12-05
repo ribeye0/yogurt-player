@@ -108,7 +108,7 @@ internal class DirectorySettingsModel : ViewModel() {
                 }
                 val summary = app.libraryRepository.scanRoots(app, roots, directories) {
                     if (add == null) progress.value = it
-                }.copy(removed = cleanup.removed)
+                }.let { it.copy(removed = it.removed + cleanup.removed) }
                 review = cleanup.review
                 result = summary
                 if (add != null) Toast.makeText(app, summary.message(app), Toast.LENGTH_LONG).show()
