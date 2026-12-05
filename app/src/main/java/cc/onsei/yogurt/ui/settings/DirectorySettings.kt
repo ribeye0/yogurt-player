@@ -132,8 +132,9 @@ private fun directoryLabel(uri: Uri): String {
     val fallback = folderLabel(context, uri)
     if (uri.authority == defaultMusicFolder.authority) return fallback
     val resolver = context.contentResolver
-    val label by produceState(fallback, uri) {
-        value = withContext(Dispatchers.IO) {
+    var label by remember(uri, fallback) { mutableStateOf(fallback) }
+    LaunchedEffect(uri, fallback) {
+        label = withContext(Dispatchers.IO) {
             runCatching { documentName(resolver, treeDocument(uri)) }.getOrNull() ?: fallback
         }
     }

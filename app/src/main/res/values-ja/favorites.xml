@@ -1,8 +1,12 @@
 <resources>
     <string name="collection_original">お気に入り</string>
     <string name="collection_manage">コレクションの管理</string>
+    <string name="collection_choose_default">既定のコレクションを選択</string>
     <string name="collection_default">既定のコレクション</string>
-    <string name="collection_default_hint">作品カードのハートで追加するコレクションを選んでください。</string>
+    <string name="collection_default_hint">作品カードのハートで追加するコレクションを、下の一覧から選んでください。</string>
+    <string name="collection_long_press_hint">長押しで既定のコレクションに設定できます。</string>
+    <string name="collection_confirm_default">「%1$s」を既定のコレクションに設定しますか？</string>
+    <string name="collection_set_default">既定のコレクションに設定</string>
     <string name="collection_create">コレクションを作成</string>
     <string name="collection_name">コレクション名</string>
     <string name="collection_rename">名前を変更</string>

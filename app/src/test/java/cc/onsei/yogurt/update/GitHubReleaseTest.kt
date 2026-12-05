@@ -29,4 +29,12 @@ class GitHubReleaseTest {
         asset.put("browser_download_url", release.url).put("digest", "sha256:ab")
         assertThrows(IllegalArgumentException::class.java) { GitHubRelease.parse(metadata, "0.1.0") }
     }
+
+    @Test fun oldVersionsCanSkipStraightToTheLatestSingleApk() {
+        for (installed in listOf("0.1.0", "0.1.1", "0.1.2")) {
+            assertEquals("Yogurt-v0.10.0.apk", GitHubRelease.parse(metadata, installed)?.filename)
+        }
+        asset.put("name", "Yogurt-v0.10.0-arm64-v8a.apk")
+        assertThrows(NoSuchElementException::class.java) { GitHubRelease.parse(metadata, "0.1.1") }
+    }
 }

@@ -1,8 +1,12 @@
 <resources>
     <string name="collection_original">My favorites</string>
     <string name="collection_manage">Manage collections</string>
+    <string name="collection_choose_default">Choose default collection</string>
     <string name="collection_default">Default collection</string>
-    <string name="collection_default_hint">Choose which collection the heart on a work card adds to.</string>
+    <string name="collection_default_hint">Tap a collection below to make it the destination for the heart on a work card.</string>
+    <string name="collection_long_press_hint">Long press a collection to make it the default.</string>
+    <string name="collection_confirm_default">Set “%1$s” as your default collection?</string>
+    <string name="collection_set_default">Set as default collection</string>
     <string name="collection_create">New collection</string>
     <string name="collection_name">Collection name</string>
     <string name="collection_rename">Rename</string>

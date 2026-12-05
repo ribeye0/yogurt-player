@@ -1,8 +1,12 @@
 <resources>
     <string name="collection_original">我的收藏</string>
     <string name="collection_manage">管理收藏庫</string>
+    <string name="collection_choose_default">選擇預設收藏庫</string>
     <string name="collection_default">預設收藏庫</string>
-    <string name="collection_default_hint">選擇點擊作品卡片愛心時要加入的收藏庫。</string>
+    <string name="collection_default_hint">點選下方任一收藏庫即可設為預設。之後點作品卡片上的愛心，就會收藏到這裡。</string>
+    <string name="collection_long_press_hint">長按收藏庫可設為預設</string>
+    <string name="collection_confirm_default">將「%1$s」設為預設收藏庫？</string>
+    <string name="collection_set_default">設為預設收藏庫</string>
     <string name="collection_create">新增收藏庫</string>
     <string name="collection_name">收藏庫名稱</string>
     <string name="collection_rename">重新命名</string>

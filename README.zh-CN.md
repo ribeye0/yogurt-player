@@ -10,7 +10,7 @@ Yogurt 是专为同人音声开发的 Android 播放器。你可以把音声作�
 
 登录 DLsite 账号后，可以在 Yogurt 里试听，也可以一键下载、解压并导入已购作品。遇到没有字幕的日语音声，可以在手机上用 Whisper 离线生成日文字幕，或者直接翻译成中文。
 
-**[下载 Android 版](https://github.com/ribeye0/yogurt-player/releases)** · 支持 Android 10 及以上版本
+**[下载 Android 版](https://github.com/ribeye0/yogurt-player/releases)** · 支持 64 位应用的 Android 10 及以上系统
 
 ## 安装与播放
 
@@ -57,6 +57,8 @@ $va:みもりあいの$ $tag:男性受$ $-tag:ASMR$
 界面支持繁体中文、简体中文、日语和英语。Android 13 及以上版本可以在「设置 → 应用语言」里切换。睡前听音声可以设睡眠定时器。如果想隐藏锁屏、通知和蓝牙设备上显示的作品信息，可以开启「隐私模式」。
 
 在「设置 → 关于 → 检查更新」里下载新版。下载期间可以继续听，方便时再点「安装更新」。
+
+从 v0.1.2 起，ARM64 手机和 x86_64 设备共用同一个 APK。这两种架构上的 v0.1.0、v0.1.1 都可以从设置直接更新。只能运行 32 位应用的设备请使用 [v0.1.1](https://github.com/ribeye0/yogurt-player/releases/tag/v0.1.1)。
 
 ## 从源码构建
 

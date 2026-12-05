@@ -30,6 +30,13 @@ jobs:
       - name: Build release APK for the tag
         run: ./gradlew test :app:assembleRelease "-PyogurtVersion=${GITHUB_REF_NAME#v}"
 
+      - name: Save R8 mapping for crash reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: r8-mapping-${{ github.ref_name }}
+          path: app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+
       - name: Sign and verify the update
         env:
           KEYSTORE_BASE64: ${{ secrets.YOGURT_KEYSTORE_BASE64 }}
@@ -51,6 +58,16 @@ jobs:
             --key-pass env:KEY_PASSWORD --out "$apk" app/build/outputs/apk/release/app-release-unsigned.apk
           "$signer" verify --verbose "$apk"
 
+          entries=$(unzip -Z1 "$apk")
+          abis=$(awk -F/ '$1 == "lib" && $3 ~ /\.so$/ {print $2}' <<< "$entries" | LC_ALL=C sort -u | paste -sd' ')
+          test "$abis" = "arm64-v8a x86_64"
+          for abi in arm64-v8a x86_64; do
+            for lib in audio whisper; do
+              grep -Fxq "lib/$abi/libyogurt_$lib.so" <<< "$entries"
+            done
+          done
+          grep -Fxq 'lib/arm64-v8a/libyogurt_whisper_i8.so' <<< "$entries"
+
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
@@ -58,4 +75,6 @@ jobs:
           name: Yogurt ${{ github.ref_name }}
           draft: false
           prerelease: false
-          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body_path: ${{ hashFiles(format('.github/release-notes/{0}.md', github.ref_name)) != '' && format('.github/release-notes/{0}.md', github.ref_name) || '' }}
+          generate_release_notes: ${{ hashFiles(format('.github/release-notes/{0}.md', github.ref_name)) == '' }}

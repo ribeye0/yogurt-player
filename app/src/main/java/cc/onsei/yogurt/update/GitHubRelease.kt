@@ -13,12 +13,15 @@ internal fun versionRank(version: String): Int {
     return parts[1].toInt() * 1_000_000 + parts[2].toInt() * 1_000 + parts[3].toInt()
 }
 
+// v0.1.0 and v0.1.1 also use this asset name to find direct upgrades.
+private fun apkFilename(version: String) = "Yogurt-v$version.apk"
+
 internal data class UpdateRelease(val version: String, val size: Long, val sha256: String) {
     init {
         versionRank(version)
         require(size > 0 && sha256.matches(Regex("[0-9a-f]{64}")))
     }
-    val filename get() = "Yogurt-v$version.apk"
+    val filename get() = apkFilename(version)
     val url get() = "https://github.com/ribeye0/yogurt-player/releases/download/v$version/$filename"
 
     fun encode(): String = JSONObject().put("version", version).put("size", size).put("sha256", sha256).toString()
@@ -50,9 +53,10 @@ internal class GitHubRelease {
             require(tag.startsWith("v"))
             val version = tag.drop(1)
             if (versionRank(version) <= versionRank(installed)) return null
+            val filename = apkFilename(version)
             val assets = json.getJSONArray("assets")
             val asset = (0 until assets.length()).map(assets::getJSONObject).single {
-                it.optString("name") == "Yogurt-$tag.apk" && it.optString("state") == "uploaded"
+                it.optString("name") == filename && it.optString("state") == "uploaded"
             }
             val digest = asset.getString("digest")
             require(digest.startsWith("sha256:"))

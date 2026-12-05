@@ -49,6 +49,8 @@ class FavoriteCollectionsTest {
             compose.waitUntil(5000) { vm.uiState.value.works.size == 2 }
             tap(R.string.library_favorites)
             action(R.string.collection_manage)
+            dialogText(context.getString(R.string.collection_manage)).assertIsDisplayed()
+            dialogText(context.getString(R.string.collection_choose_default)).assertIsDisplayed()
             tap(R.string.collection_create)
             compose.onNode(hasSetTextAction()).performTextInput("Night")
             // Both the management and name dialogs have an OK button.
@@ -123,7 +125,25 @@ class FavoriteCollectionsTest {
             menu.performClick()
             compose.waitUntil(5000) { compose.onAllNodesWithText(context.getString(R.string.collection_all_works)).fetchSemanticsNodes().isNotEmpty() }
             drawerList().performScrollToNode(hasText("Night"))
-            compose.onNodeWithText("Night").performClick()
+            val originalDefault = vm.uiState.value.collections.single { it.collection.isDefault }.collection.id
+            val prompt = compose.onNodeWithText(context.getString(R.string.collection_confirm_default, "Night"))
+            fun requestDefault() {
+                compose.onNodeWithText("Night").performTouchInput { longClick() }
+                prompt.assertIsDisplayed()
+            }
+            requestDefault()
+            compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
+            prompt.assertDoesNotExist()
+            requestDefault()
+            androidx.test.espresso.Espresso.pressBack()
+            prompt.assertDoesNotExist()
+            requestDefault()
+            assertEquals(originalDefault, runBlocking { repo.favorites.observe().first() }.single { it.collection.isDefault }.collection.id)
+            compose.onNodeWithText(context.getString(R.string.collection_set_default)).performClick()
+            compose.waitUntil(5000) { vm.uiState.value.collections.single { it.collection.isDefault }.collection.id == last }
+            assertEquals(LibraryCategoryTab.Tracks, vm.uiState.value.currentTab)
+            assertEquals("Alpha", vm.searchInput.value)
+            compose.onNode(hasText("Night") and hasText(context.getString(R.string.collection_default))).performClick()
             compose.waitUntil(5000) { vm.uiState.value.activeCollection?.collection?.id == last &&
                 vm.uiState.value.filteredWorks.map { it.id } == listOf("b") }
             assertEquals(LibraryCategoryTab.Works, vm.uiState.value.currentTab)

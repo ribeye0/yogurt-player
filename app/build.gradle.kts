@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+        ndk.abiFilters += listOf("arm64-v8a", "x86_64")
         externalNativeBuild.cmake.arguments += listOf(
             "-DWHISPER_REV=${libs.versions.whisperCpp.get()}",
             "-DNCNN_RELEASE=${libs.versions.ncnn.get()}",
@@ -28,7 +28,7 @@ android {
         applicationId = "cc.onsei.yogurt"
         minSdk = 29
         targetSdk = 35
-        val releaseVersion = providers.gradleProperty("yogurtVersion").getOrElse("0.1.1")
+        val releaseVersion = providers.gradleProperty("yogurtVersion").getOrElse("0.1.2")
         require(releaseVersion.matches(Regex("""(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){2}"""))) {
             "Expected a stable major.minor.patch version (each component 0–999)"
         }
@@ -41,7 +41,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -115,6 +116,7 @@ dependencies {
 
     // Testing
     testImplementation(libs.junit)
+    testImplementation(libs.json)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

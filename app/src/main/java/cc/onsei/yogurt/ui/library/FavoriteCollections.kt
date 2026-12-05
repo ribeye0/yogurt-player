@@ -1,6 +1,8 @@
 package cc.onsei.yogurt.ui.library
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -8,6 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -19,6 +22,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,6 +53,7 @@ internal fun LibraryCollectionDrawer(
         derivedStateOf { drawer.isOpen || drawer.targetValue == DrawerValue.Open || drawer.currentOffset > -widthPx }
     }
     var managing by rememberSaveable { mutableStateOf(false) }
+    var pendingDefaultId by rememberSaveable { mutableStateOf<Long?>(null) }
     fun close() { scope.launch { drawer.close() } }
     fun openDestination(id: Long?) {
         navigate(id)
@@ -71,14 +77,14 @@ internal fun LibraryCollectionDrawer(
                         HorizontalDivider(Modifier.padding(vertical = 8.dp))
                         Text(stringResource(R.string.library_favorites), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.collection_long_press_hint),
+                            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     items(groups, key = { it.collection.id }) { group ->
-                        NavigationDrawerItem(
-                            label = { Text(group.collection.label(), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            selected = activeId == group.collection.id,
-                            onClick = { openDestination(group.collection.id) },
-                            icon = { Icon(Icons.Default.Folder, null) },
-                            badge = { Text(group.workIds.size.toString()) })
+                        DrawerCollectionItem(group, activeId == group.collection.id,
+                            onOpen = { openDestination(group.collection.id) },
+                            onSetDefault = { pendingDefaultId = group.collection.id })
                     }
                 }
                 NavigationDrawerItem(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -95,7 +101,46 @@ internal fun LibraryCollectionDrawer(
         }
     }
     BackHandler(enabled = drawer.isOpen) { close() }
+    groups.firstOrNull { it.collection.id == pendingDefaultId }?.collection?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDefaultId = null },
+            title = { Text(stringResource(R.string.collection_confirm_default, target.label())) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDefaultId = null
+                    scope.launch { favorites.setDefault(target.id) }
+                }) { Text(stringResource(R.string.collection_set_default)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDefaultId = null }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+    }
     if (managing) ManageCollections(groups, favorites) { managing = false }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DrawerCollectionItem(group: FavoriteGroup, active: Boolean, onOpen: () -> Unit, onSetDefault: () -> Unit) {
+    val collection = group.collection
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = MaterialTheme.shapes.extraLarge,
+        color = if (active) colors.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = if (active) colors.onSecondaryContainer else colors.onSurfaceVariant) {
+        Row(Modifier.fillMaxWidth().semantics { selected = active }
+            .combinedClickable(onClick = onOpen, onLongClickLabel = stringResource(R.string.collection_set_default),
+                onLongClick = onSetDefault)
+            .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Folder, null)
+            Column(Modifier.weight(1f)) {
+                Text(collection.label(), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (collection.isDefault) Text(stringResource(R.string.collection_default),
+                    style = MaterialTheme.typography.labelSmall)
+            }
+            Text(group.workIds.size.toString(), style = MaterialTheme.typography.labelLarge)
+        }
+    }
 }
 
 @Composable
@@ -186,17 +231,26 @@ private fun ManageCollections(groups: List<FavoriteGroup>, favorites: FavoriteDa
     AlertDialog(onDismissRequest = dismiss, title = { Text(stringResource(R.string.collection_manage)) },
         text = {
             Column {
-                Text(stringResource(R.string.collection_default_hint), style = MaterialTheme.typography.bodySmall)
-                LazyColumn(Modifier.weight(1f, fill = false)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.Favorite, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.collection_choose_default), style = MaterialTheme.typography.titleSmall)
+                }
+                Text(stringResource(R.string.collection_default_hint), Modifier.padding(top = 4.dp, bottom = 12.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LazyColumn(Modifier.weight(1f, fill = false).selectableGroup()) {
                     items(groups, key = { it.collection.id }) { group ->
                         val collection = group.collection
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Row(Modifier.weight(1f).selectable(collection.isDefault, role = Role.RadioButton,
-                                onClick = { scope.launch { favorites.setDefault(collection.id) } }).padding(vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
+                                onClick = { scope.launch { favorites.setDefault(collection.id) } })
+                                .heightIn(min = 52.dp).padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 RadioButton(collection.isDefault, onClick = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(collection.label())
+                                Column {
+                                    Text(collection.label(), style = MaterialTheme.typography.bodyLarge)
+                                    if (collection.isDefault) Text(stringResource(R.string.collection_default),
+                                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                }
                             }
                             var menu by remember { mutableStateOf(false) }
                             Box {
