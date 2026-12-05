@@ -284,12 +284,9 @@ internal fun WorkDetailScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.track_count, tracks.size),
-                                modifier = Modifier.alignByBaseline().clickable(onClickLabel = stringResource(R.string.work_jump_directory)) {
-                                    scope.launch { listState.animateScrollToItem(directoryHeaderIndex) }
-                                }.padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
-                                textDecoration = TextDecoration.Underline,
+                                modifier = Modifier.alignByBaseline().padding(end = 8.dp),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             if (productId != null) {
                                 val uriHandler = LocalUriHandler.current

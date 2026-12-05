@@ -134,7 +134,6 @@
     <string name="library_all_tags_hint">When off, cards show up to four rows of tags. Tap +N to see the rest.</string>
     <string name="library_more_tags">Show %1$d more tags</string>
     <string name="library_fewer_tags">Show less</string>
-    <string name="work_jump_directory">Jump to work folder</string>
     <string name="subtitle_notification_shortcut">Desktop subtitles in playback notification</string>
     <string name="subtitle_notification_hint">Add a shortcut to show or hide desktop subtitles during playback.</string>
     <string name="desktop_subtitles_show">Show desktop subtitles</string>

@@ -132,7 +132,6 @@
     <string name="library_all_tags_hint">关闭时最多显示四行分类标签，可点 +N 展开。</string>
     <string name="library_more_tags">再显示 %1$d 个分类标签</string>
     <string name="library_fewer_tags">收起</string>
-    <string name="work_jump_directory">跳到作品目录</string>
     <string name="subtitle_notification_shortcut">在播放通知中显示桌面字幕开关</string>
     <string name="subtitle_notification_hint">播放时可从媒体通知打开或隐藏桌面字幕。</string>
     <string name="desktop_subtitles_show">显示桌面字幕</string>

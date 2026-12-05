@@ -35,11 +35,10 @@ class WorkDetailBackTest {
         }
         try {
             openWork()
+            compose.revealListItem(hasText(app.getString(R.string.track_count, 21))).assertHasNoClickAction()
             openFolder("Disc")
             openFolder("Bonus")
-            compose.revealListItem(hasText(app.getString(R.string.track_count, 21))).performClick()
-            compose.onNodeWithText("Disc/Bonus").assertIsDisplayed()
-            compose.onNodeWithText(app.getString(R.string.track_count, 21)).assertIsNotDisplayed()
+            expectHeader("Disc/Bonus")
             compose.onNodeWithContentDescription(app.getString(R.string.work_parent_folder)).performClick()
             expectHeader("Disc")
             openFolder("Bonus")
