@@ -34,11 +34,16 @@ class DeleteSubtitlesSheetTest {
         val window = Window(0, 100)
         try {
             for (task in SubtitleTask.entries) {
-                val saved = Checkpoint(mutableMapOf(window to listOf(Cue(0.0, 1.0, task.language))), true, listOf(window), 1000)
+                val complete = task == SubtitleTask.CHINESE
+                val plan = if (complete) listOf(window) else listOf(window, Window(100, 200))
+                val saved = Checkpoint(mutableMapOf(window to listOf(Cue(0.0, 1.0, task.language))), complete, plan, 2000)
                 subtitleDirectory(app, Uri.fromFile(audio), task)!!.write(GeneratedVtt.encode(task, saved))
             }
             compose.runOnUiThread { engine.attach(track) }
             compose.setContent { TranslationSheet(engine, TranslationNotifications(app), track) {} }
+            tap(R.string.subtitle_setup_ja)
+            compose.runOnIdle { assertEquals(SubtitleSource.SUPPLIED, engine.state.value.source) }
+            tap(R.string.subtitle_setup_ja)
             tap(R.string.subtitle_chinese)
             compose.waitUntil(5000) { visible?.singleOrNull()?.text == "zh" }
             tap(R.string.translation_supplied)
@@ -52,9 +57,11 @@ class DeleteSubtitlesSheetTest {
                 assertEquals(emptyList<Cue>(), engine.state.value.displayCues)
             }
             compose.waitUntil(5000) { engine.state.value.canDelete }
+            tap(R.string.subtitle_setup_zh)
             tap(R.string.delete_chinese_subtitles)
             compose.onNodeWithText(app.getString(R.string.delete_subtitles_confirm)).performClick()
             compose.waitUntil(5000) { engine.state.value.phase == TranslationPhase.IDLE }
+            compose.onNodeWithText(app.getString(R.string.subtitle_chinese)).assertDoesNotExist()
             assertFalse(File(root, "sub/scene.mp3.zh.vtt").exists())
             assertTrue(File(root, "sub/scene.mp3.ja.vtt").isFile)
             assertEquals(SubtitleSource.HIDDEN, engine.state.value.source)
@@ -89,6 +96,14 @@ class DeleteSubtitlesSheetTest {
             compose.runOnUiThread { engine.attach(track) }
             compose.setContent { TranslationSheet(engine, TranslationNotifications(app), track) {} }
             compose.waitUntil(5000) { engine.state.value.phase == TranslationPhase.COMPLETE }
+            compose.onNodeWithText(app.getString(R.string.subtitle_japanese)).assertDoesNotExist()
+            compose.onNodeWithText(app.getString(R.string.subtitle_chinese)).performScrollTo().performClick()
+            compose.onNodeWithText(app.getString(R.string.subtitle_setup_ja)).performScrollTo().performClick()
+            compose.runOnIdle {
+                assertTrue(engine.state.value.selected)
+                assertEquals(SubtitleTask.CHINESE, engine.state.value.task)
+            }
+            compose.onNodeWithText(app.getString(R.string.subtitle_setup_zh)).performScrollTo().performClick()
             compose.onNodeWithText(label).performScrollTo().performClick()
             compose.onNodeWithText(app.getString(android.R.string.cancel)).performClick()
             assertTrue(cache.isFile)

@@ -53,6 +53,8 @@
     <string name="player_repeat_track">Repeat track</string>
     <string name="player_repeat_work">Repeat work</string>
     <string name="player_play_once">Play once</string>
+    <string name="player_show_track_folder">Show in work folder</string>
+    <string name="player_track_not_in_library">This track is no longer in your library.</string>
     <string name="player_queue">Play queue</string>
     <string name="sleep_timer">Sleep timer</string>
     <string name="sleep_until_track">Stopping after this track</string>

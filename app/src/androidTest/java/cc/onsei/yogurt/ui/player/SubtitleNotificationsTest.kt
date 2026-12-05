@@ -50,7 +50,7 @@ class SubtitleNotificationsTest {
             for (task in SubtitleTask.entries) {
                 val japanese = task == SubtitleTask.JAPANESE
                 val generate = if (japanese) R.string.asr_generate else R.string.translation_generate
-                tap(if (japanese) R.string.subtitle_japanese else R.string.subtitle_chinese)
+                tap(if (japanese) R.string.subtitle_setup_ja else R.string.subtitle_setup_zh)
                 val expectPrompt = notifications.shouldRequestPermission()
                 tap(generate)
                 if (expectPrompt) {

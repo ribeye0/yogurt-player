@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import cc.onsei.yogurt.data.model.Track
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.translation.OfflineTranslation
+import androidx.compose.runtime.saveable.rememberSaveable
+import cc.onsei.yogurt.translation.SavedSubtitleProgress
 import cc.onsei.yogurt.translation.SubtitleSource
 import cc.onsei.yogurt.translation.canChangeJapaneseModel
 import cc.onsei.yogurt.translation.TranslationModel
@@ -36,8 +38,18 @@ internal fun TranslationSheet(translation: OfflineTranslation, notifications: Tr
     toggleDesktopSubtitles: (Boolean) -> Unit = rememberDesktopSubtitleToggle(), dismiss: () -> Unit) {
     val state by translation.state.collectAsState()
     val batch by translation.batch.state.collectAsState()
-    val activeModel = subtitleModelFor(state.task, translation)
-    val model = key(activeModel) { activeModel.state.collectAsState().value }
+    var setupTask by rememberSaveable(track.id, track.fileUri) {
+        mutableStateOf(state.task.takeIf { state.running || state.phase == TranslationPhase.ERROR })
+    }
+    val otherTask = SubtitleTask.entries.single { it != state.task }
+    val batchGeneratingOther = batch.covers(track, otherTask) && batch.currentTitle == track.title
+    val otherProgress = key(track.id, track.fileUri, otherTask) {
+        produceState<SavedSubtitleProgress?>(null, batchGeneratingOther,
+            batchGeneratingOther && batch.windowsDone > 0) {
+            value = translation.savedProgress(track, otherTask)
+        }.value
+    }
+    val busy = state.running || state.phase == TranslationPhase.DELETING
     val context = LocalContext.current
     var notificationsEnabled by remember(notifications) { mutableStateOf(notifications.enabled()) }
     fun refreshNotifications() {
@@ -89,6 +101,7 @@ internal fun TranslationSheet(translation: OfflineTranslation, notifications: Tr
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding()
             .padding(start = 24.dp, end = 24.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.translation_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.subtitle_source), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(state.source == SubtitleSource.HIDDEN, { translation.selectSource(SubtitleSource.HIDDEN) },
                     { Text(stringResource(R.string.subtitle_hide)) })
@@ -97,24 +110,56 @@ internal fun TranslationSheet(translation: OfflineTranslation, notifications: Tr
                 if (state.manual != null) FilterChip(state.source == SubtitleSource.MANUAL,
                     { translation.selectSource(SubtitleSource.MANUAL) }, { Text(stringResource(R.string.manual_subtitle)) })
                 for (task in SubtitleTask.entries) {
-                    FilterChip(state.selected && state.task == task, { translation.selectTask(task) },
-                        { Text(stringResource(if (task == SubtitleTask.JAPANESE) R.string.subtitle_japanese else R.string.subtitle_chinese)) })
+                    val available = if (task == state.task) state.canDelete || state.selected
+                        else otherProgress == SavedSubtitleProgress.COMPLETE || otherProgress == SavedSubtitleProgress.PARTIAL
+                    if (!available) continue
+                    FilterChip(selected = state.selected && state.task == task,
+                        enabled = !busy || (state.running && task == state.task),
+                        onClick = {
+                            translation.selectTask(task)
+                            if (setupTask != null) setupTask = task
+                        },
+                        label = { Text(stringResource(if (task == SubtitleTask.JAPANESE)
+                            R.string.subtitle_japanese else R.string.subtitle_chinese)) })
                 }
             }
             if (state.source == SubtitleSource.MANUAL) {
                 state.manual?.name?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 if (state.manualReadFailed) Text(stringResource(R.string.subtitle_read_error))
             }
-            DesktopSubtitleOption(toggleDesktopSubtitles)
             OutlinedButton(onClick = { pickSubtitle(track) }) { Text(stringResource(R.string.load_subtitle_file)) }
-            if (state.selected && state.task == SubtitleTask.JAPANESE) {
-                JapaneseModelPicker(translation)
-                if (state.phase == TranslationPhase.COMPLETE) Text(stringResource(R.string.asr_regenerate_hint))
+            DesktopSubtitleOption(toggleDesktopSubtitles)
+            HorizontalDivider()
+            Text(stringResource(R.string.subtitle_generation), style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (task in SubtitleTask.entries) {
+                    FilterChip(selected = setupTask == task, enabled = !busy || task == state.task,
+                        onClick = { setupTask = if (setupTask == task) null else task },
+                        label = { Text(stringResource(if (task == SubtitleTask.JAPANESE)
+                            R.string.subtitle_setup_ja else R.string.subtitle_setup_zh)) })
+                }
             }
-            if (state.canDelete && !batch.covers(track, state.task)) {
+            val task = setupTask ?: return@Column
+            val current = task == state.task
+            if (task == SubtitleTask.JAPANESE) JapaneseModelPicker(translation)
+            if (!current && otherProgress == null) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                return@Column
+            }
+            if (!current && otherProgress == SavedSubtitleProgress.COMPLETE) {
+                Text(stringResource(R.string.translation_timeline_done))
+                OutlinedButton(onClick = { translation.selectTask(task) }, enabled = !busy) {
+                    Text(stringResource(R.string.subtitle_use_saved))
+                }
+                return@Column
+            }
+            if (current && task == SubtitleTask.JAPANESE && state.phase == TranslationPhase.COMPLETE) {
+                Text(stringResource(R.string.asr_regenerate_hint))
+            }
+            if (current && state.canDelete && !batch.covers(track, task)) {
                 TextButton(onClick = { confirmDelete = true }) { Text(deleteLabel, color = MaterialTheme.colorScheme.error) }
             }
-            if (state.storageIssue != null && (state.selected || state.canDelete)) {
+            if (current && state.storageIssue != null) {
                 Text(stringResource(if (state.storageIssue == SubtitleStorageIssue.CONFLICT)
                     R.string.subtitle_file_conflict else R.string.subtitle_folder_unavailable))
                 if (wrongFolder) Text(stringResource(R.string.subtitle_wrong_folder))
@@ -125,17 +170,18 @@ internal fun TranslationSheet(translation: OfflineTranslation, notifications: Tr
                     Text(stringResource(R.string.subtitle_retry_folder))
                 }
             }
-            if (!state.selected && !state.running && state.phase != TranslationPhase.DELETE_FAILED &&
-                state.phase != TranslationPhase.DELETING) return@Column
-            if (state.phase == TranslationPhase.DELETE_FAILED) {
+            val activeModel = subtitleModelFor(task, translation)
+            val model = key(activeModel) { activeModel.state.collectAsState().value }
+            val phase = if (current) state.phase else TranslationPhase.IDLE
+            if (phase == TranslationPhase.DELETE_FAILED) {
                 Text(stringResource(R.string.delete_subtitles_error), color = MaterialTheme.colorScheme.error)
             }
-            if (state.phase == TranslationPhase.DELETING) {
+            if (phase == TranslationPhase.DELETING) {
                 Text(stringResource(R.string.deleting_subtitles))
-            } else if (!model.ready && state.phase != TranslationPhase.COMPLETE) {
+            } else if (!model.ready && phase != TranslationPhase.COMPLETE) {
                 SubtitleModelSetup(activeModel, translation::modelFor)
             } else {
-                when (state.phase) {
+                when (phase) {
                     TranslationPhase.PREPARING -> Text(stringResource(R.string.translation_preparing))
                     TranslationPhase.TRANSLATING -> {
                         if (state.total > 0) {
@@ -154,23 +200,24 @@ internal fun TranslationSheet(translation: OfflineTranslation, notifications: Tr
                     TranslationPhase.DELETING, TranslationPhase.DELETE_FAILED -> Unit
                     TranslationPhase.IDLE -> Text(stringResource(R.string.translation_ready))
                 }
-                if (state.phase != TranslationPhase.COMPLETE && !notificationsEnabled) {
+                if (phase != TranslationPhase.COMPLETE && !notificationsEnabled) {
                     TextButton(onClick = {
                         if (notifications.shouldRequestPermission()) requestNotifications()
                         else context.startActivity(notifications.settingsIntent())
                     }) { Text(stringResource(R.string.translation_enable_notification)) }
                 }
                 if (batch.running) Text(stringResource(R.string.batch_other_work, batch.workTitle))
-                if (state.running) {
+                if (current && state.running) {
                     OutlinedButton(onClick = translation::stop) { Text(stringResource(R.string.translation_stop)) }
-                } else if (state.phase != TranslationPhase.COMPLETE) {
-                    Button(enabled = !batch.running, onClick = {
+                } else if (phase != TranslationPhase.COMPLETE) {
+                    Button(enabled = !busy && !batch.running, onClick = {
+                        translation.selectTask(task)
                         translation.generate()
                         if (notifications.shouldRequestPermission()) requestNotifications()
                     }) {
                         Text(stringResource(when {
-                            state.completed > 0 -> R.string.translation_resume
-                            state.task == SubtitleTask.JAPANESE -> R.string.asr_generate
+                            (current && state.completed > 0) || (!current && otherProgress == SavedSubtitleProgress.PARTIAL) -> R.string.translation_resume
+                            task == SubtitleTask.JAPANESE -> R.string.asr_generate
                             else -> R.string.translation_generate
                         }))
                     }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -91,6 +92,8 @@ internal fun WorkDetailScreen(
     playbackManager: PlaybackManager = YogurtApplication.instance.playbackManager,
     metadata: WorkMetadataRepository = YogurtApplication.instance.workMetadata,
     handleDirectoryBack: Boolean = true,
+    revealTrackId: Long? = null,
+    onTrackRevealed: (Long) -> Unit = {},
 ) {
     val details by remember(repository, workId) { repository.observeDetails(workId) }.collectAsState(initial = null)
     val currentDetails = details?.takeIf { it.work.id == workId }
@@ -188,7 +191,25 @@ internal fun WorkDetailScreen(
                 resumeTrackFor(tracks, currentWork.lastTrackId, presence.trackId)
             } else null
         }
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp)) {
+        val listState = rememberLazyListState()
+        LaunchedEffect(revealTrackId, tracks, entries, directory, resumeTrack != null, attachmentFolders != null, indexFailed) {
+            val id = revealTrackId ?: return@LaunchedEffect
+            val target = tracks.firstOrNull { it.id == id } ?: return@LaunchedEffect
+            val folder = target.relativeAudioPath(root).substringBeforeLast('/', "")
+            if (folder != directory) {
+                openFolder(folder)
+                return@LaunchedEffect
+            }
+            if (attachmentFolders == null) return@LaunchedEffect
+            val fileIndex = entries.files.indexOfFirst { it.track.id == id }
+            if (fileIndex >= 0) {
+                // Cover, metadata, directory header and subtitle tools precede the directory entries.
+                val headerCount = 4 + (if (resumeTrack != null) 1 else 0) + (if (indexFailed) 1 else 0)
+                listState.scrollToItem(headerCount + entries.folders.size + entries.attachments.size + fileIndex)
+                onTrackRevealed(id)
+            }
+        }
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp)) {
             // Header: Cover Art + Info
             item {
                 Row(

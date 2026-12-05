@@ -36,6 +36,10 @@ internal class TrackSubtitleGenerator(private val context: Context) {
         }
     }
 
+    suspend fun savedProgress(track: Track, task: SubtitleTask) = withContext(Dispatchers.IO) {
+        synchronized(storage) { storeFor(track, task).inspectProgress() }
+    }
+
     fun restore(cache: GeneratedSubtitleStore) = synchronized(storage) { cache.restore() }
     fun delete(cache: GeneratedSubtitleStore) = synchronized(storage) { cache.delete() }
 

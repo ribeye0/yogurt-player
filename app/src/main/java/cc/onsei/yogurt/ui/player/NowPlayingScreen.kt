@@ -43,8 +43,8 @@ import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.RotateRight
+import androidx.compose.material.icons.filled.RotateLeft
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
@@ -54,7 +54,11 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -124,6 +128,7 @@ import java.util.Locale
 @Composable
 fun NowPlayingScreen(
     onDismiss: () -> Unit,
+    onShowTrackInDirectory: (Track) -> Unit,
     playbackManager: PlaybackManager = YogurtApplication.instance.playbackManager,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -290,11 +295,11 @@ fun NowPlayingScreen(
                         }
 
                         IconButton(onClick = { showTranslation = true }, enabled = track != null) {
-                            Icon(Icons.Default.Translate, stringResource(R.string.translation_title), tint = Color.White)
+                            Icon(Icons.Default.Subtitles, stringResource(R.string.translation_title), tint = Color.White)
                         }
                         IconButton(onClick = { isReadingMode = !isReadingMode }, enabled = !captionsHidden) {
                             Icon(
-                                Icons.Default.Subtitles,
+                                Icons.Default.MenuBook,
                                 contentDescription = stringResource(R.string.player_script),
                                 tint = if (isReadingMode) YogurtPrimaryDark else Color.White.copy(alpha = 0.85f),
                             )
@@ -523,22 +528,6 @@ fun NowPlayingScreen(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Rewind
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            playbackManager.seekBack(seekStepSeconds * 1000L)
-                        },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FastRewind,
-                            contentDescription = stringResource(R.string.player_back_seconds, seekStepSeconds),
-                            tint = Color.White,
-                            modifier = Modifier.size(32.dp),
-                        )
-                    }
-
                     // Previous
                     IconButton(
                         onClick = {
@@ -553,6 +542,11 @@ fun NowPlayingScreen(
                             tint = Color.White,
                             modifier = Modifier.size(34.dp),
                         )
+                    }
+
+                    SeekSecondsButton(seekStepSeconds, forward = false) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        playbackManager.seekBack(seekStepSeconds * 1000L)
                     }
 
                     // Play / Pause - Salt Player Centerpiece
@@ -575,6 +569,11 @@ fun NowPlayingScreen(
                         )
                     }
 
+                    SeekSecondsButton(seekStepSeconds, forward = true) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        playbackManager.seekForward(seekStepSeconds * 1000L)
+                    }
+
                     // Next
                     IconButton(
                         onClick = {
@@ -588,22 +587,6 @@ fun NowPlayingScreen(
                             contentDescription = stringResource(R.string.player_next),
                             tint = Color.White,
                             modifier = Modifier.size(34.dp),
-                        )
-                    }
-
-                    // Forward
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            playbackManager.seekForward(seekStepSeconds * 1000L)
-                        },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FastForward,
-                            contentDescription = stringResource(R.string.player_forward_seconds, seekStepSeconds),
-                            tint = Color.White,
-                            modifier = Modifier.size(32.dp),
                         )
                     }
                 }
@@ -643,6 +626,17 @@ fun NowPlayingScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            }
+                        }
+
+                        if (track != null && work != null) {
+                            TextButton(onClick = {
+                                showTrackListSheet = false
+                                onShowTrackInDirectory(track)
+                            }) {
+                                Icon(Icons.Default.FolderOpen, null, Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.player_show_track_folder))
                             }
                         }
 
@@ -962,6 +956,19 @@ private fun SleepTimerBottomSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun SeekSecondsButton(seconds: Int, forward: Boolean, onClick: () -> Unit) {
+    val label = stringResource(if (forward) R.string.player_forward_seconds else R.string.player_back_seconds, seconds)
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+        Column(Modifier.clearAndSetSemantics { contentDescription = label },
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(if (forward) Icons.Default.RotateRight else Icons.Default.RotateLeft, null,
+                modifier = Modifier.size(24.dp), tint = Color.White)
+            Text(seconds.toString(), style = MaterialTheme.typography.labelMedium, color = Color.White)
         }
     }
 }

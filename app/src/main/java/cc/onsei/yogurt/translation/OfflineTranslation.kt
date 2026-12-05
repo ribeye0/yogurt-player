@@ -82,6 +82,8 @@ class OfflineTranslation(
     private val generator = TrackSubtitleGenerator(context)
     internal suspend fun completedTracks(tracks: List<Track>, task: SubtitleTask) = generator.completedTracks(tracks, task)
 
+    internal suspend fun savedProgress(track: Track, task: SubtitleTask) = generator.savedProgress(track, task)
+
     val batch = WorkSubtitleBatch(database, scope,
         modelReady = { modelFor(it).state.value.ready },
         startService = { SubtitleBatchService.start(context, it) },
@@ -180,7 +182,7 @@ class OfflineTranslation(
     }
 
     fun selectTask(task: SubtitleTask) {
-        if (state.value.phase == TranslationPhase.DELETING) return
+        if (state.value.phase == TranslationPhase.DELETING || (state.value.running && state.value.task != task)) return
         if (state.value.task == task) {
             select(true)
             return
@@ -231,7 +233,11 @@ class OfflineTranslation(
         val cache = generator.storeFor(target, task)
         job?.cancel()
         // Save the source choice before another track can attach and restore it.
-        val source = if (before.selected && target.subtitleUri != null) SubtitleSource.SUPPLIED else before.source
+        val source = when {
+            !before.selected -> before.source
+            target.subtitleUri != null -> SubtitleSource.SUPPLIED
+            else -> SubtitleSource.HIDDEN
+        }
         selections.edit().putString("$key.source", source.name).apply()
         status.value = before.copy(phase = TranslationPhase.DELETING, source = source)
         display(if (source == SubtitleSource.GENERATED) emptyList() else status.value.displayCues)

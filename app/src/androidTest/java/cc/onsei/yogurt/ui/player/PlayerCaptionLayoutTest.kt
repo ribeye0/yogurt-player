@@ -63,7 +63,7 @@ class PlayerCaptionLayoutTest {
             compose.setContent {
                 val density = LocalDensity.current.density
                 CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
-                    Box(Modifier.size(width.dp, height.dp)) { NowPlayingScreen({}, manager) }
+                    Box(Modifier.size(width.dp, height.dp)) { NowPlayingScreen({}, {}, manager) }
                 }
             }
             compose.waitUntil(10000) { compose.runOnUiThread { manager.controller != null && manager.rememberProgress.value != null } }

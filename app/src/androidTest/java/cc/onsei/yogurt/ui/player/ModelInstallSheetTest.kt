@@ -46,7 +46,7 @@ class ModelInstallSheetTest {
             compose.setContent { TranslationSheet(engine, app.subtitleNotifications, track) {} }
             for ((task, mirror) in listOf(SubtitleTask.JAPANESE to "ModelScope", SubtitleTask.CHINESE to "Hugging Face")) {
                 val japanese = task == SubtitleTask.JAPANESE
-                button(if (japanese) R.string.subtitle_japanese else R.string.subtitle_chinese).performScrollTo().performClick()
+                button(if (japanese) R.string.subtitle_setup_ja else R.string.subtitle_setup_zh).performScrollTo().performClick()
                 val model = engine.modelFor(task)
                 assertEquals(task.defaultModel, model.spec)
                 button(R.string.translation_install_from, mirror).performScrollTo().performClick()

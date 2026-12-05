@@ -6,6 +6,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.viewModelScope
 import androidx.test.platform.app.InstrumentationRegistry
 import cc.onsei.yogurt.YogurtApplication
+import cc.onsei.yogurt.ui.YogurtApp
+import cc.onsei.yogurt.R
+import java.io.File
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -26,14 +29,7 @@ class DirectoryPlaybackEntryTest {
         val original = runBlocking { app.preferencesRepository.isRememberProgress.first() }
         val dir = Files.createTempDirectory(app.cacheDir.toPath(), "playback-entry").toFile()
         val wav = dir.resolve("WAV").apply { mkdir() }
-        val dataSize = 16000 * 2 * 18
-        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
-            .put("RIFF".toByteArray()).putInt(36 + dataSize).put("WAVEfmt ".toByteArray())
-            .putInt(16).putShort(1).putShort(1).putInt(16000).putInt(32000).putShort(2)
-            .putShort(16).put("data".toByteArray()).putInt(dataSize)
-        for (name in listOf("Check2", "Check10")) {
-            wav.resolve("$name.wav").outputStream().use { it.write(header.array()); it.write(ByteArray(dataSize)) }
-        }
+        for (name in listOf("Check2", "Check10")) writeWave(wav.resolve("$name.wav"))
         val art = android.graphics.Bitmap.createBitmap(32, 32, android.graphics.Bitmap.Config.ARGB_8888)
         wav.resolve("Art.png").outputStream().use { art.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         art.recycle()
@@ -88,4 +84,84 @@ class DirectoryPlaybackEntryTest {
             dir.deleteRecursively()
         }
     }
+    @Test fun queueRevealsCurrentFileWithoutChangingPlayback() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as YogurtApplication
+        val repo = app.libraryRepository
+        val player = compose.runOnUiThread { app.playbackManager.also { it.connect() } }
+        val prefs = app.preferencesRepository
+        val previousStep = runBlocking { prefs.seekStepSeconds.first() }
+        val root = Files.createTempDirectory(app.cacheDir.toPath(), "queue-location").toFile()
+        val folder = root.resolve("Disc 2/WAV").apply { mkdirs() }
+        writeWave(folder.resolve("Scene 20.wav"))
+        writeWave(root.resolve("Opening.wav"))
+        for (i in 1..19) folder.resolve("Scene $i.wav").createNewFile()
+        val work = runBlocking { repo.importFromDirectory(app, root).getOrThrow() }
+        val tracks = runBlocking {
+            repo.ensureAllAudioIndexed(app, work.id)
+            repo.getTracksForWork(work.id).first()
+        }
+        val nested = tracks.single { it.title == "Scene 20" }
+        val opening = tracks.single { it.title == "Opening" }
+        fun reveal(title: String) {
+            compose.onNodeWithText(title).performClick()
+            compose.onNodeWithContentDescription(app.getString(R.string.player_queue)).performClick()
+            compose.onNodeWithText(app.getString(R.string.player_show_track_folder)).performClick()
+            compose.waitUntil(5000) { compose.onAllNodesWithText("$title.wav").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("$title.wav").assertIsDisplayed()
+        }
+        try {
+            runBlocking { prefs.setSeekStepSeconds(5) }
+            compose.setContent { YogurtApp(false) {} }
+            compose.waitUntil(10000) { compose.runOnUiThread { player.controller != null && player.rememberProgress.value != null } }
+            compose.runOnUiThread {
+                player.playWork(work, listOf(nested, opening), 0, 7000)
+                player.controller!!.pause()
+            }
+            compose.waitUntil(5000) { player.playerState.value.positionMs == 7000L }
+            compose.onNodeWithContentDescription(app.getString(R.string.nav_settings), useUnmergedTree = true).performClick()
+            compose.onNodeWithText(nested.title).performClick()
+            fun control(label: Int, vararg args: Any) =
+                compose.onAllNodesWithContentDescription(app.getString(label, *args)).onLast()
+            val controls = listOf(control(R.string.player_previous), control(R.string.player_back_seconds, 5),
+                control(R.string.player_play), control(R.string.player_forward_seconds, 5), control(R.string.player_next))
+            val centers = controls.map { it.fetchSemanticsNode().boundsInRoot.center.x }
+            assertEquals(centers.sorted(), centers)
+            controls[1].performClick()
+            compose.waitUntil(5000) { player.playerState.value.positionMs == 2000L }
+            controls[3].performClick()
+            compose.waitUntil(5000) { player.playerState.value.positionMs == 7000L }
+            control(R.string.player_queue).performClick()
+            compose.onNodeWithText(app.getString(R.string.player_show_track_folder)).performClick()
+            compose.waitUntil(5000) { compose.onAllNodesWithText("Scene 20.wav").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Scene 20.wav").assertIsDisplayed()
+            assertEquals(nested.id, player.playerState.value.currentTrack?.id)
+            assertEquals(false, player.playerState.value.isPlaying)
+            assertEquals(7000L, player.playerState.value.positionMs)
+            val list = compose.onNode(hasScrollToIndexAction())
+            list.performScrollToNode(hasText("Disc 2/WAV"))
+            compose.onNodeWithContentDescription(app.getString(R.string.work_parent_folder)).performClick()
+            reveal(nested.title)
+            compose.runOnUiThread {
+                player.playWork(work, listOf(nested, opening), 1, 2000)
+                player.controller!!.pause()
+            }
+            compose.waitUntil(5000) { player.playerState.value.currentTrack?.id == opening.id }
+            reveal(opening.title)
+            compose.onNodeWithContentDescription(app.getString(R.string.work_parent_folder)).assertDoesNotExist()
+        } finally {
+            compose.runOnUiThread { player.controller?.stop() }
+            runBlocking { prefs.setSeekStepSeconds(previousStep); repo.deleteWork(work) }
+            root.deleteRecursively()
+        }
+    }
+
+    private fun writeWave(file: File) {
+        val dataSize = 16000 * 2 * 18
+        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+            .put("RIFF".toByteArray()).putInt(36 + dataSize).put("WAVEfmt ".toByteArray())
+            .putInt(16).putShort(1).putShort(1).putInt(16000).putInt(32000).putShort(2)
+            .putShort(16).put("data".toByteArray()).putInt(dataSize)
+        file.outputStream().use { it.write(header.array()); it.write(ByteArray(dataSize)) }
+    }
+
 }

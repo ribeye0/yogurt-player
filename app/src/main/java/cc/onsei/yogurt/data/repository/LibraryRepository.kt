@@ -96,6 +96,8 @@ class LibraryRepository(
 
     internal fun getAttachments(workId: String) = database.attachmentDao().observe(workId)
 
+    suspend fun availableTrack(id: Long): Track? = trackDao.getTrackById(id)?.takeIf { it.available }
+
     fun getTracksForWork(workId: String): Flow<List<Track>> = trackDao.getTracksForWork(workId)
 
     internal val favorites = database.favoriteDao()

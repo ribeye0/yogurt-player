@@ -53,6 +53,8 @@
     <string name="player_repeat_track">單曲循環</string>
     <string name="player_repeat_work">作品循環</string>
     <string name="player_play_once">單次播放</string>
+    <string name="player_show_track_folder">在作品目錄中顯示</string>
+    <string name="player_track_not_in_library">這首音軌已不在作品庫中。</string>
     <string name="player_queue">播放清單</string>
     <string name="sleep_timer">睡眠計時器</string>
     <string name="sleep_until_track">智慧定時中</string>

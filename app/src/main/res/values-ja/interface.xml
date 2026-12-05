@@ -53,6 +53,8 @@
     <string name="player_repeat_track">1 曲リピート</string>
     <string name="player_repeat_work">作品をリピート</string>
     <string name="player_play_once">リピートなし</string>
+    <string name="player_show_track_folder">作品フォルダに表示</string>
+    <string name="player_track_not_in_library">このトラックは作品ライブラリにありません。</string>
     <string name="player_queue">再生キュー</string>
     <string name="sleep_timer">スリープタイマー</string>
     <string name="sleep_until_track">トラック終了時に停止</string>

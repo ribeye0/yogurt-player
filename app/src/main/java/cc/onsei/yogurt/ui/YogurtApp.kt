@@ -59,6 +59,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -151,6 +154,7 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
         dynamicColor = dynamicColor,
     ) {
         val navController = rememberNavController()
+        val scope = rememberCoroutineScope()
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentDestination = navBackStackEntry?.destination
         val playbackManager = YogurtApplication.instance.playbackManager
@@ -161,6 +165,7 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
 
         var isNowPlayingExpanded by rememberSaveable { mutableStateOf(false) }
         var selectedWorkId by rememberSaveable { mutableStateOf<String?>(null) }
+        var revealTrackId by rememberSaveable { mutableStateOf<Long?>(null) }
         var lastBackPressTime by remember { mutableLongStateOf(0L) }
         var showDLsiteOptions by remember { mutableStateOf(false) }
 
@@ -199,6 +204,7 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                 }
                 selectedWorkId != null -> {
                     selectedWorkId = null
+                    revealTrackId = null
                 }
                 currentDestination?.route != TopDestination.Library.route -> {
                     navController.navigate(TopDestination.Library.route) {
@@ -222,6 +228,7 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
         val navigateToDestination = { destination: TopDestination ->
             isNowPlayingExpanded = false
             selectedWorkId = null
+            revealTrackId = null
             navController.navigate(destination.route) {
                 popUpTo(navController.graph.startDestinationId) {
                     saveState = true
@@ -337,11 +344,17 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                             if (workId != null) {
                                 WorkDetailScreen(
                                     workId = workId,
+                                    revealTrackId = revealTrackId.takeIf { workId == selectedWorkId },
+                                    onTrackRevealed = { id -> if (revealTrackId == id) revealTrackId = null },
                                     handleDirectoryBack = !isNowPlayingExpanded,
-                                    onBack = { selectedWorkId = null },
+                                    onBack = {
+                                        selectedWorkId = null
+                                        revealTrackId = null
+                                    },
                                     onTranslatorClick = { name ->
                                         libraryViewModel.showWorksByTranslator(name)
                                         selectedWorkId = null
+                                        revealTrackId = null
                                     },
                                 )
                             } else {
@@ -379,6 +392,21 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
             ) {
                 NowPlayingScreen(
                     onDismiss = { isNowPlayingExpanded = false },
+                    onShowTrackInDirectory = { track ->
+                        scope.launch(Dispatchers.Main.immediate) {
+                            val indexed = YogurtApplication.instance.libraryRepository.availableTrack(track.id)
+                            if (indexed == null) {
+                                Toast.makeText(context, R.string.player_track_not_in_library, Toast.LENGTH_SHORT).show()
+                            } else {
+                                if (currentDestination?.route != TopDestination.Library.route) {
+                                    navigateToDestination(TopDestination.Library)
+                                }
+                                selectedWorkId = indexed.workId
+                                revealTrackId = indexed.id
+                                isNowPlayingExpanded = false
+                            }
+                        }
+                    },
                     playbackManager = playbackManager,
                 )
             }

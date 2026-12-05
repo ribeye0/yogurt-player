@@ -1,5 +1,10 @@
 <resources>
-    <string name="translation_title">離線字幕</string>
+    <string name="translation_title">字幕</string>
+    <string name="subtitle_source">字幕來源</string>
+    <string name="subtitle_generation">產生字幕</string>
+    <string name="subtitle_setup_ja">日文轉錄設定</string>
+    <string name="subtitle_setup_zh">中文翻譯設定</string>
+    <string name="subtitle_use_saved">顯示這份字幕</string>
     <string name="translation_supplied">作品字幕</string>
     <string name="translation_machine">自動產生的字幕</string>
     <string name="translation_model_help">日文語音翻成中文 · Q4_0（848 MiB）</string>

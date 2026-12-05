@@ -2,6 +2,8 @@ package cc.onsei.yogurt.translation
 
 import java.io.IOException
 
+internal enum class SavedSubtitleProgress { NONE, PARTIAL, COMPLETE }
+
 enum class SubtitleStorageIssue { FOLDER, CONFLICT }
 
 private val Checkpoint.hasProgress get() = complete || windows.isNotEmpty() || plan != null
@@ -30,14 +32,16 @@ internal class GeneratedSubtitleStore(
         }
     }
 
+    fun isComplete() = inspectProgress() == SavedSubtitleProgress.COMPLETE
+
     /** Checking a row in the picker must not export, migrate or delete the user's files. */
-    fun isComplete(): Boolean {
+    fun inspectProgress(): SavedSubtitleProgress {
         var saved = try {
             cache.read()
         } catch (_: IOException) {
             Checkpoint()
         }
-        if (saved.complete) return true
+        if (saved.complete) return SavedSubtitleProgress.COMPLETE
         for (file in listOfNotNull(directory, legacyDirectory)) {
             val portable = try {
                 file.inspect()?.let { GeneratedVtt.decode(task, it) }
@@ -47,9 +51,9 @@ internal class GeneratedSubtitleStore(
                 null
             } ?: continue
             saved = reconcile(saved, portable)
-            if (saved.complete) return true
+            if (saved.complete) return SavedSubtitleProgress.COMPLETE
         }
-        return false
+        return if (saved.hasProgress) SavedSubtitleProgress.PARTIAL else SavedSubtitleProgress.NONE
     }
 
     fun restore(): Checkpoint {
