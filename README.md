@@ -12,11 +12,24 @@ Sign in to DLsite Play to listen to samples, or download, unpack, and import a p
 
 **[Download for Android](https://github.com/ribeye0/yogurt-player/releases)** · Android 10 or later with 64-bit app support
 
+<p align="center">
+  <img src="docs/screenshots/01_en.webp" alt="Yogurt library" width="340">
+</p>
+
 ## Getting started
 
 Download the APK under **Assets** on the release page and install it on your phone. In **Library → Add scan folder**, choose the folder containing your works. Yogurt imports each immediate subfolder as a separate work. You can also select an RJ work folder directly. Downloads from DLsite Play keep running in the background and appear in your library when they're ready.
 
 If a work comes with both `WAV/` and `MP3/` folders, open the one you want. Playback continues through the tracks in that folder. Expand the transcript to replay a line, or turn on **Remember track positions** and tap **Resume** next time. You can browse bonus artwork while listening and open bonus videos in another app.
+
+## Using DLsite Play in Yogurt
+
+You can listen to works online through DLsite Play right in Yogurt. Open a work you’ve bought and tap the download button at the top to download, unpack, and import it into your library in one go.
+
+<p align="center">
+  <img src="docs/screenshots/02_en.webp" alt="Listening online with DLsite Play" width="42%">
+  <img src="docs/screenshots/03_en.webp" alt="Download button above a purchased work in DLsite Play" width="42%">
+</p>
 
 ## Search and collections
 
@@ -39,6 +52,12 @@ Open **Offline subtitles** in the player to download a model from Hugging Face o
 Start in the middle of a long track and Yogurt works on the lines near your playback position first. For several tracks, open their folder, tap **Folder subtitles**, and select the ones you want. Yogurt skips tracks with complete subtitles in the selected language. You can pause a batch and resume it later.
 
 Generated subtitles go in a `sub/` folder beside the audio, for example `sub/01.wav.ja.vtt` and `sub/01.wav.zh.vtt`. Copy the audio and its `sub/` folder to another phone, import the work, and you can switch between Japanese and Chinese there too.
+
+<p align="center">
+  <img src="docs/screenshots/04_original.webp" alt="Chinese subtitles" width="42%">
+  <img src="docs/screenshots/04_transcribe.webp" alt="Japanese subtitles transcribed with Whisper 760M Q4_0" width="42%"><br>
+  <em>Chinese subtitles on the left, Japanese subtitles transcribed with Whisper 760M (Q4_0) on the right.</em>
+</p>
 
 <details open>
 <summary>Model sizes, sources, and manual downloads</summary>

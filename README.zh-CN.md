@@ -12,11 +12,24 @@ Yogurt 是专为同人音声开发的 Android 播放器，让你可以有个独�
 
 **[下载 Android 版](https://github.com/ribeye0/yogurt-player/releases)** · 支持 64 位 App 的 Android 10 以上系统
 
+<p align="center">
+  <img src="docs/screenshots/01_chs.webp" alt="Yogurt 作品库" width="340">
+</p>
+
 ## 安装与播放
 
 从 Releases 的 **Assets** 下载 APK，在手机上安装。在「作品库 → 添加扫描目录」选择存放多部作品的文件夹，每个直属子文件夹会各自导入为一部作品。也可以直接选单部作品的 RJ 文件夹。若从 DLsite Play 下载，切到后台也会继续，下载完成后就能在作品库里找到。
 
 作品同时附有 `WAV/` 和 `MP3/` 时，选一个文件夹播放即可，Yogurt 只会接着播同一层的音轨。想重听某句台词，可以展开台本，点那句字幕跳回原音。打开「记住每首音轨的播放进度」后，下次点「继续播放」就能从上次停下的地方继续。特典图片可以边听边看，视频则可用其他 App 打开。
+
+## 在 Yogurt 内使用 DLsite Play
+
+你可以直接在 Yogurt 里通过 DLsite Play 在线听音声。打开已购买的作品，点页面上方的下载按钮，就能一键下载、解压并导入作品库。
+
+<p align="center">
+  <img src="docs/screenshots/02_chs.webp" alt="在 DLsite Play 在线听音声" width="42%">
+  <img src="docs/screenshots/03_chs.webp" alt="DLsite Play 已购作品页面上方的下载按钮" width="42%">
+</p>
 
 ## 搜索与收藏
 
@@ -39,6 +52,12 @@ $va:みもりあいの$ $tag:男性受$ $-tag:ASMR$
 从长音轨中间开始听，Yogurt 会先处理播放位置附近的台词。想一次做好几首，可以在文件夹里点「本目录批量字幕」勾选音轨。已完成该语言字幕的音轨会自动略过，暂停后也能接续。
 
 字幕存在音频文件旁的 `sub/`，例如 `sub/01.wav.ja.vtt` 和 `sub/01.wav.zh.vtt`。换手机时，把音频文件和 `sub/` 一起复制过去再导入，就能直接切换日文和中文。
+
+<p align="center">
+  <img src="docs/screenshots/04_original.webp" alt="中文字幕" width="42%">
+  <img src="docs/screenshots/04_transcribe.webp" alt="Whisper 760M Q4_0 转录的日文字幕" width="42%"><br>
+  <em>左图为中文字幕，右图为 Whisper 760M（Q4_0）转录的日文字幕。</em>
+</p>
 
 <details open>
 <summary>模型大小、来源与手动下载</summary>
