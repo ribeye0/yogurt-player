@@ -1,6 +1,8 @@
 package cc.onsei.yogurt.playback
 
 import android.app.KeyguardManager
+import android.view.accessibility.AccessibilityNodeInfo
+import cc.onsei.yogurt.R
 import android.content.Intent
 import android.os.ParcelFileDescriptor
 import android.graphics.Point
@@ -41,6 +43,7 @@ class DesktopSubtitlesTest {
         val work = app.libraryRepository.importFromDirectory(app, root).getOrThrow()
         val tracks = app.libraryRepository.getTracksForWork(work.id).first()
         val initial = app.preferencesRepository.desktopSubtitles.first()
+        val shortcut = app.preferencesRepository.subtitleNotificationShortcut.first()
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         val manager = app.playbackManager
         suspend fun caption(expected: String?) = withContext(Dispatchers.Main) {
@@ -56,6 +59,19 @@ class DesktopSubtitlesTest {
         fun shell(command: String) {
             ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use {
                 it.readBytes()
+            }
+        }
+        suspend fun tapMediaAction(label: Int) {
+            val name = app.getString(label)
+            withTimeout(8000) {
+                while (true) {
+                    val rootNode = instrumentation.uiAutomation.rootInActiveWindow
+                    val action = rootNode?.findAccessibilityNodeInfosByText(name)?.firstOrNull {
+                        it.packageName == "com.android.systemui" && it.isVisibleToUser
+                    }
+                    if (action?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) break
+                    delay(120)
+                }
             }
         }
         suspend fun assertCentered() = withContext(Dispatchers.Main) {
@@ -92,6 +108,20 @@ class DesktopSubtitlesTest {
                 caption("A ending")
             }
             assertCentered()
+            if (InstrumentationRegistry.getArguments().getString("testSystemMediaControls") == "true") {
+                app.preferencesRepository.setSubtitleNotificationShortcut(true)
+                shell("cmd statusbar expand-settings")
+                try {
+                    tapMediaAction(R.string.desktop_subtitles_hide)
+                    caption(null)
+                    tapMediaAction(R.string.desktop_subtitles_show)
+                } finally {
+                    shell("cmd statusbar collapse")
+                }
+                caption("A ending")
+                app.preferencesRepository.setSubtitleNotificationShortcut(false)
+                assertTrue(manager.playerState.value.isPlaying)
+            }
             withContext(Dispatchers.Main) { manager.controller!!.pause() }
             caption(null)
             withContext(Dispatchers.Main) { manager.controller!!.play() }
@@ -110,6 +140,7 @@ class DesktopSubtitlesTest {
             caption(null)
             assertTrue(manager.playerState.value.isPlaying)
         } finally {
+            app.preferencesRepository.setSubtitleNotificationShortcut(shortcut)
             app.preferencesRepository.setDesktopSubtitles(initial)
             withContext(Dispatchers.Main) { manager.controller?.stop() }
             scenario.close()

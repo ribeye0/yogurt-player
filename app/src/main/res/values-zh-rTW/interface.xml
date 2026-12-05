@@ -128,4 +128,13 @@
     <string name="search_exclude_condition">排除 %1$s</string>
     <string name="search_remove_condition">移除 %1$s</string>
     <string name="script_current_line">回到目前台詞</string>
+    <string name="library_all_tags">作品卡一律顯示全部標籤</string>
+    <string name="library_all_tags_hint">關閉時最多顯示四列分類標籤，可點 +N 展開。</string>
+    <string name="library_more_tags">再顯示 %1$d 個分類標籤</string>
+    <string name="library_fewer_tags">收合</string>
+    <string name="work_jump_directory">跳到作品目錄</string>
+    <string name="subtitle_notification_shortcut">在播放通知顯示桌面字幕開關</string>
+    <string name="subtitle_notification_hint">播放時可從媒體通知開啟或隱藏桌面字幕。</string>
+    <string name="desktop_subtitles_show">顯示桌面字幕</string>
+    <string name="desktop_subtitles_hide">隱藏桌面字幕</string>
 </resources>

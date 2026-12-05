@@ -37,10 +37,14 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun rememberDesktopSubtitleToggle(): (Boolean) -> Unit {
-    val context = LocalContext.current
     val prefs = YogurtApplication.instance.preferencesRepository
     val scope = rememberCoroutineScope()
-    fun save(enabled: Boolean) { scope.launch { prefs.setDesktopSubtitles(enabled) } }
+    return rememberOverlayPermissionToggle { enabled -> scope.launch { prefs.setDesktopSubtitles(enabled) } }
+}
+
+@Composable
+internal fun rememberOverlayPermissionToggle(save: (Boolean) -> Unit): (Boolean) -> Unit {
+    val context = LocalContext.current
     fun permissionHint() {
         Toast.makeText(context, R.string.desktop_subtitles_permission, Toast.LENGTH_LONG).show()
     }

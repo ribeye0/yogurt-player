@@ -80,6 +80,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cc.onsei.yogurt.YogurtApplication
+import androidx.compose.material.icons.outlined.Label
+import androidx.compose.material.icons.outlined.Subtitles
+import cc.onsei.yogurt.ui.player.rememberOverlayPermissionToggle
 import cc.onsei.yogurt.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -113,6 +116,11 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
     val isKeepScreenOn by preferencesRepo.isKeepScreenOn.collectAsState(initial = false)
     val isHapticFeedback by preferencesRepo.isHapticFeedback.collectAsState(initial = true)
 
+    val showAllTags by preferencesRepo.showAllCardTags.collectAsState(initial = false)
+    val subtitleShortcut by preferencesRepo.subtitleNotificationShortcut.collectAsState(initial = false)
+    val changeShortcut = rememberOverlayPermissionToggle { enabled ->
+        scope.launch { preferencesRepo.setSubtitleNotificationShortcut(enabled) }
+    }
     val isPrivacyMode by preferencesRepo.isPrivacyMode.collectAsState(initial = false)
     val seekStepSeconds by preferencesRepo.seekStepSeconds.collectAsState(initial = 10)
     val isPauseOnUnplug by preferencesRepo.isPauseOnUnplug.collectAsState(initial = true)
@@ -191,6 +199,11 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
                             )
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
 
+                            SaltSwitchSettingItem(Icons.Outlined.Label, stringResource(R.string.library_all_tags),
+                                stringResource(R.string.library_all_tags_hint), showAllTags,
+                                { enabled -> scope.launch { preferencesRepo.setShowAllCardTags(enabled) } })
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
                             SaltSwitchSettingItem(
                                 icon = Icons.Outlined.BlurOn,
                                 title = stringResource(R.string.player_glow),
@@ -228,6 +241,10 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
                         }
 
                         R.string.audio_playback -> SaltSettingsGroup {
+                            SaltSwitchSettingItem(Icons.Outlined.Subtitles, stringResource(R.string.subtitle_notification_shortcut),
+                                stringResource(R.string.subtitle_notification_hint), subtitleShortcut, changeShortcut)
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
                             SaltSwitchSettingItem(
                                 icon = Icons.Outlined.Security,
                                 title = stringResource(R.string.settings_privacy_mode),

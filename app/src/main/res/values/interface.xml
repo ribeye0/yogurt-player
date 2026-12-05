@@ -130,4 +130,13 @@
     <string name="search_exclude_condition">Exclude %1$s</string>
     <string name="search_remove_condition">Remove %1$s</string>
     <string name="script_current_line">Return to current line</string>
+    <string name="library_all_tags">Always show all work tags</string>
+    <string name="library_all_tags_hint">When off, cards show up to four rows of tags. Tap +N to see the rest.</string>
+    <string name="library_more_tags">Show %1$d more tags</string>
+    <string name="library_fewer_tags">Show less</string>
+    <string name="work_jump_directory">Jump to work folder</string>
+    <string name="subtitle_notification_shortcut">Desktop subtitles in playback notification</string>
+    <string name="subtitle_notification_hint">Add a shortcut to show or hide desktop subtitles during playback.</string>
+    <string name="desktop_subtitles_show">Show desktop subtitles</string>
+    <string name="desktop_subtitles_hide">Hide desktop subtitles</string>
 </resources>

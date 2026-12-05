@@ -192,6 +192,8 @@ internal fun WorkDetailScreen(
             } else null
         }
         val listState = rememberLazyListState()
+        // Cover, optional resume action and work metadata precede the directory.
+        val directoryHeaderIndex = if (resumeTrack == null) 2 else 3
         LaunchedEffect(revealTrackId, tracks, entries, directory, resumeTrack != null, attachmentFolders != null, indexFailed) {
             val id = revealTrackId ?: return@LaunchedEffect
             val target = tracks.firstOrNull { it.id == id } ?: return@LaunchedEffect
@@ -204,7 +206,7 @@ internal fun WorkDetailScreen(
             val fileIndex = entries.files.indexOfFirst { it.track.id == id }
             if (fileIndex >= 0) {
                 // Cover, metadata, directory header and subtitle tools precede the directory entries.
-                val headerCount = 4 + (if (resumeTrack != null) 1 else 0) + (if (indexFailed) 1 else 0)
+                val headerCount = directoryHeaderIndex + 2 + (if (indexFailed) 1 else 0)
                 listState.scrollToItem(headerCount + entries.folders.size + entries.attachments.size + fileIndex)
                 onTrackRevealed(id)
             }
@@ -282,9 +284,12 @@ internal fun WorkDetailScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.track_count, tracks.size),
-                                modifier = Modifier.alignByBaseline().padding(end = 8.dp),
+                                modifier = Modifier.alignByBaseline().clickable(onClickLabel = stringResource(R.string.work_jump_directory)) {
+                                    scope.launch { listState.animateScrollToItem(directoryHeaderIndex) }
+                                }.padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
+                                textDecoration = TextDecoration.Underline,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                             if (productId != null) {
                                 val uriHandler = LocalUriHandler.current

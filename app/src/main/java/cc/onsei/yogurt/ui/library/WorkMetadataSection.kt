@@ -12,6 +12,9 @@ import cc.onsei.yogurt.dlsite.WorkIdParser
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
@@ -97,20 +100,48 @@ internal fun GenreChips(
     locale: String,
     labelStyle: TextStyle = MaterialTheme.typography.labelMedium,
     horizontalPadding: Dp = 8.dp,
+    compact: Boolean = false,
     onClick: ((LibraryTag) -> Unit)? = null,
 ) {
     val labels = remember(tags, locale) { tags.groupBy { it.label(locale) } }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        tags.forEach { tag ->
-            val label = tag.label(locale)
-            val name = if (tag.id != null && labels.getValue(label).size > 1) "$label (#${tag.id})" else label
-            Surface(modifier = if (onClick != null) Modifier.clickable { onClick(tag) } else Modifier,
-                shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceContainer,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                Text(name, Modifier.padding(horizontal = horizontalPadding, vertical = 3.dp), style = labelStyle)
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val tagChip: @Composable (LibraryTag) -> Unit = { tag ->
+        val label = tag.label(locale)
+        val name = if (tag.id != null && labels.getValue(label).size > 1) "$label (#${tag.id})" else label
+        Surface(modifier = if (onClick != null) Modifier.clickable { onClick(tag) } else Modifier,
+            shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+            Text(name, Modifier.padding(horizontal = horizontalPadding, vertical = 3.dp), style = labelStyle,
+                maxLines = if (compact && !expanded) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    val horizontal = Arrangement.spacedBy(6.dp)
+    val vertical = Arrangement.spacedBy(4.dp)
+    if (compact && !expanded) {
+        ContextualFlowRow(itemCount = tags.size, maxLines = 4, horizontalArrangement = horizontal,
+            verticalArrangement = vertical, overflow = ContextualFlowRowOverflow.expandIndicator {
+                val remaining = totalItemCount - shownItemCount
+                TagDisclosure("+$remaining", stringResource(R.string.library_more_tags, remaining), labelStyle,
+                    if (onClick == null) null else ({ expanded = true }))
+            }) { index -> tagChip(tags[index]) }
+    } else {
+        FlowRow(horizontalArrangement = horizontal, verticalArrangement = vertical) {
+            tags.forEach { tagChip(it) }
+            if (compact) {
+                val label = stringResource(R.string.library_fewer_tags)
+                TagDisclosure(label, label, labelStyle, if (onClick == null) null else ({ expanded = false }))
             }
         }
+    }
+}
+
+@Composable
+private fun TagDisclosure(text: String, description: String, style: TextStyle, onClick: (() -> Unit)?) {
+    val action = if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)
+    Surface(modifier = action.semantics { contentDescription = description }, shape = RoundedCornerShape(6.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer) {
+        Text(text, Modifier.padding(horizontal = 6.dp, vertical = 3.dp), style = style)
     }
 }
 

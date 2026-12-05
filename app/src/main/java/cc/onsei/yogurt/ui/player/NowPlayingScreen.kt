@@ -1037,8 +1037,8 @@ private fun CoverAndSnippetView(
                 text = trackTitle,
                 modifier = Modifier.padding(top = 6.dp),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White.copy(alpha = 0.9f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -1065,8 +1065,8 @@ private fun CoverAndSnippetView(
                         Text(
                             text = audioFormatText,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.75f),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }

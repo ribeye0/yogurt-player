@@ -128,4 +128,13 @@
     <string name="search_exclude_condition">%1$s を除外</string>
     <string name="search_remove_condition">%1$s を削除</string>
     <string name="script_current_line">現在の台詞に戻る</string>
+    <string name="library_all_tags">作品カードのタグをすべて表示</string>
+    <string name="library_all_tags_hint">オフのときは4行まで表示します。+N をタップするとすべてのタグを確認できます。</string>
+    <string name="library_more_tags">残り%1$d件のタグを表示</string>
+    <string name="library_fewer_tags">折りたたむ</string>
+    <string name="work_jump_directory">作品フォルダに移動</string>
+    <string name="subtitle_notification_shortcut">再生通知にデスクトップ字幕ボタンを表示</string>
+    <string name="subtitle_notification_hint">再生中に通知からデスクトップ字幕の表示を切り替えられます。</string>
+    <string name="desktop_subtitles_show">デスクトップ字幕を表示</string>
+    <string name="desktop_subtitles_hide">デスクトップ字幕を隠す</string>
 </resources>

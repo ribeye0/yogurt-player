@@ -115,6 +115,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cc.onsei.yogurt.ui.theme.AlbumPlaceholder
 import cc.onsei.yogurt.ui.settings.DirectorySettingsModel
 import cc.onsei.yogurt.ui.settings.rememberAddScanDirectory
+import cc.onsei.yogurt.YogurtApplication
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.data.model.Track
 import cc.onsei.yogurt.data.model.Work
@@ -649,6 +650,7 @@ private fun WorksGridView(
         return
     }
 
+    val showAllTags by YogurtApplication.instance.preferencesRepository.showAllCardTags.collectAsState(initial = false)
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Adaptive(minSize = 145.dp),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 20.dp),
@@ -660,6 +662,7 @@ private fun WorksGridView(
             LaunchedEffect(work.id, work.rjId, locale) { requestMetadata(work) }
             WorkCard(
                 metadata = metadata[work.id],
+                showAllTags = showAllTags,
                 locale = locale,
                 onFilter = onFilter,
                 work = work,
@@ -1002,6 +1005,7 @@ private fun FoldersListView(
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun WorkCard(
+    showAllTags: Boolean,
     work: Work,
     metadata: WorkCardMetadata?,
     locale: String,
@@ -1125,6 +1129,7 @@ private fun WorkCard(
                             metadata.tags, locale,
                             labelStyle = MaterialTheme.typography.labelSmall,
                             horizontalPadding = 5.dp,
+                            compact = !showAllTags,
                             onClick = if (selected != null) null else { tag ->
                                 if (tag.id != null) onFilter(SearchField.Genre, tag.id.toString())
                                 else onFilter(SearchField.Tag, tag.name)

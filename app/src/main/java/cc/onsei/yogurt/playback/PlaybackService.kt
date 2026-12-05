@@ -60,7 +60,10 @@ class PlaybackService : MediaSessionService() {
                 player.setHandleAudioBecomingNoisy(it)
             }
         }
-        mediaSession = MediaSession.Builder(this, player).build()
+        val shortcut = SubtitleNotificationAction(app, serviceScope)
+        val session = MediaSession.Builder(this, player).setCallback(shortcut).build()
+        mediaSession = session
+        serviceScope.launch { shortcut.observe(session) }
         serviceScope.launch { observeDesktopSubtitles(app) }
     }
 

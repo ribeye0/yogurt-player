@@ -21,6 +21,7 @@ class WorkDetailBackTest {
         val dir = Files.createTempDirectory(app.cacheDir.toPath(), "nav-work").toFile()
         dir.resolve("Disc/Bonus").mkdirs()
         dir.resolve("Disc/Bonus/voice.wav").createNewFile()
+        repeat(20) { i -> dir.resolve("Disc/Bonus/track-$i.wav").createNewFile() }
         val work = runBlocking { app.libraryRepository.importFromDirectory(app, dir).getOrThrow() }
         fun openWork() {
             compose.waitUntil(5000) { compose.onAllNodesWithText(work.title).fetchSemanticsNodes().size == 1 }
@@ -36,7 +37,9 @@ class WorkDetailBackTest {
             openWork()
             openFolder("Disc")
             openFolder("Bonus")
-            expectHeader("Disc/Bonus")
+            compose.revealListItem(hasText(app.getString(R.string.track_count, 21))).performClick()
+            compose.onNodeWithText("Disc/Bonus").assertIsDisplayed()
+            compose.onNodeWithText(app.getString(R.string.track_count, 21)).assertIsNotDisplayed()
             compose.onNodeWithContentDescription(app.getString(R.string.work_parent_folder)).performClick()
             expectHeader("Disc")
             openFolder("Bonus")
