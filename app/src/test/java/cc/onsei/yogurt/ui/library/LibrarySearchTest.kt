@@ -59,4 +59,20 @@ class LibrarySearchTest {
         assertEquals(clicked, LibrarySearch.include(clicked, SearchField.Va, name))
         assertEquals("night ${tag.token()}", LibrarySearch.remove(clicked, filter))
     }
+    @Test fun togglingAConditionKeepsItsIdentityAndTheRestOfTheQuery() {
+        val tag = WorkFilter(SearchField.Tag, "A \$ B\\C")
+        val negative = tag.copy(excluded = true)
+        val other = WorkFilter(SearchField.Va, "Alice").token()
+        val query = "rain ${tag.token()} ${tag.token()} $other"
+        val toggled = LibrarySearch.toggle(query, tag)
+        assertEquals(listOf(negative, WorkFilter(SearchField.Va, "Alice")), LibrarySearch.parse(toggled).filters)
+        assertEquals(1, Regex(Regex.escape(negative.token())).findAll(toggled).count())
+        assertTrue(toggled.startsWith("rain "))
+        assertEquals(listOf(tag, WorkFilter(SearchField.Va, "Alice")), LibrarySearch.parse(LibrarySearch.toggle(toggled, negative)).filters)
+        val genre = WorkFilter(SearchField.Genre, "166")
+        val conflict = "rain \$GENRE:0166\$ $other \$-genre:166\$"
+        assertEquals(listOf(WorkFilter(SearchField.Va, "Alice"), genre.copy(excluded = true)),
+            LibrarySearch.parse(LibrarySearch.toggle(conflict, genre)).filters)
+    }
+
 }

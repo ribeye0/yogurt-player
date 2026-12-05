@@ -126,4 +126,8 @@
     <string name="navigate_back">Back</string>
     <string name="back_to_library">Back to library</string>
     <string name="recent_works_empty">Works you play will appear here.</string>
+    <string name="search_include_condition">Include %1$s</string>
+    <string name="search_exclude_condition">Exclude %1$s</string>
+    <string name="search_remove_condition">Remove %1$s</string>
+    <string name="script_current_line">Return to current line</string>
 </resources>

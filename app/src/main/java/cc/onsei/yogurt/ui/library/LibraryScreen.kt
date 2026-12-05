@@ -57,7 +57,6 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -284,30 +283,6 @@ internal fun LibraryScreen(
                             }
                         },
                         actions = {
-                            // Shuffle All Button
-                            IconButton(onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                viewModel.shuffleAll()
-                            }) {
-                                Icon(
-                                    Icons.Default.Shuffle,
-                                    contentDescription = stringResource(R.string.shuffle),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            // Sort Menu Button
-                            IconButton(onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                showSortSheet = true
-                            }) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.Sort,
-                                    contentDescription = stringResource(R.string.sort_by),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
                             // Search Button
                             IconButton(onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -383,12 +358,12 @@ internal fun LibraryScreen(
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             uiState.filters.forEach { filter ->
-                                InputChip(selected = true, onClick = { viewModel.remove(filter) },
-                                    label = { Text(remember(filter, uiState.metadata, locale) {
-                                        filter.displayToken(uiState.metadata.values, locale)
-                                    }) },
-                                    trailingIcon = { Icon(Icons.Default.Close, stringResource(R.string.library_remove_filter),
-                                        modifier = Modifier.size(16.dp)) })
+                                val label = remember(filter, uiState.metadata, locale) {
+                                    filter.displayToken(uiState.metadata.values, locale)
+                                }
+                                SearchConditionChip(label, filter.excluded,
+                                    onToggle = { viewModel.toggleFilter(filter) },
+                                    onRemove = { viewModel.remove(filter) })
                             }
                         }
                     }
@@ -555,6 +530,23 @@ internal fun LibraryScreen(
                     SortOrderBottomSheet(LibrarySortOrder.entries, uiState.sortOrder, { stringResource(it.label) },
                         { viewModel.setSortOrder(it); finish() }, dismiss)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchConditionChip(label: String, excluded: Boolean, onToggle: () -> Unit, onRemove: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val action = stringResource(if (excluded) R.string.search_include_condition else R.string.search_exclude_condition, label)
+    Surface(shape = CircleShape, color = if (excluded) colors.errorContainer else colors.secondaryContainer) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.clickable(role = Role.Button, onClickLabel = action, onClick = onToggle)
+                .heightIn(min = 48.dp).padding(start = 14.dp, end = 6.dp), contentAlignment = Alignment.Center) {
+                Text(label, style = MaterialTheme.typography.labelLarge)
+            }
+            IconButton(onClick = onRemove) {
+                Icon(Icons.Default.Close, stringResource(R.string.search_remove_condition, label), Modifier.size(18.dp))
             }
         }
     }

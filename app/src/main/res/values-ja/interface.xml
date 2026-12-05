@@ -124,4 +124,8 @@
     <string name="navigate_back">戻る</string>
     <string name="back_to_library">ライブラリに戻る</string>
     <string name="recent_works_empty">再生した作品がここに表示されます。</string>
+    <string name="search_include_condition">%1$s を含める</string>
+    <string name="search_exclude_condition">%1$s を除外</string>
+    <string name="search_remove_condition">%1$s を削除</string>
+    <string name="script_current_line">現在の台詞に戻る</string>
 </resources>

@@ -11,8 +11,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +36,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -92,6 +96,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -177,148 +182,140 @@ fun NowPlayingScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().swipeDownToCollapse(onDismiss)) {
         PlayerBackdrop(work?.coverUri, isAmbientGlow)
 
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
-                TopAppBar(
-                    title = {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .padding(bottom = 6.dp)
-                                    .size(width = 36.dp, height = 4.dp)
-                                    .background(
-                                        color = Color.White.copy(alpha = 0.35f),
-                                        shape = RoundedCornerShape(2.dp)
-                                    )
-                            )
-                            Text(
-                                text = work?.title ?: "Yogurt",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (work?.circleName != null) {
+                Column(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top))) {
+                    Box(Modifier.fillMaxWidth().height(8.dp), contentAlignment = Alignment.Center) {
+                        Spacer(Modifier.size(width = 36.dp, height = 4.dp).testTag("player-drag-handle")
+                            .background(Color.White.copy(alpha = 0.35f), CircleShape))
+                    }
+                    TopAppBar(
+                        title = {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 Text(
-                                    text = work.circleName,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.70f),
+                                    text = work?.title ?: "Yogurt",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                if (work?.circleName != null) {
+                                    Text(
+                                        text = work.circleName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White.copy(alpha = 0.70f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onDismiss) {
-                            Icon(
-                                Icons.Default.KeyboardArrowDown,
-                                contentDescription = stringResource(R.string.player_close),
-                                tint = Color.White
-                            )
-                        }
-                    },
-                    actions = {
-                        // Sleep Timer button with live remaining time or stop-after-track badge
-                        IconButton(onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            showSleepTimerSheet = true
-                        }) {
-                            if (state.sleepTimerRemainingSeconds != null) {
-                                val remaining = state.sleepTimerRemainingSeconds!!
-                                val mins = remaining / 60
-                                val secs = remaining % 60
-                                Surface(
-                                    color = Color.White.copy(alpha = 0.18f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(Dp.Hairline, Color.White.copy(alpha = 0.35f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Bedtime,
-                                            contentDescription = stringResource(R.string.sleep_timer),
-                                            modifier = Modifier.size(14.dp),
-                                            tint = YogurtPrimaryDark
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = String.format(Locale.getDefault(), "%02d:%02d", mins, secs),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    }
-                                }
-                            } else if (state.stopAfterCurrentTrack) {
-                                Surface(
-                                    color = Color.White.copy(alpha = 0.18f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(Dp.Hairline, Color.White.copy(alpha = 0.35f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Bedtime,
-                                            contentDescription = stringResource(R.string.sleep_timer),
-                                            modifier = Modifier.size(14.dp),
-                                            tint = YogurtPrimaryDark
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = stringResource(R.string.player_single_track),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    }
-                                }
-                            } else {
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = onDismiss) {
                                 Icon(
-                                    Icons.Default.Bedtime,
-                                    contentDescription = stringResource(R.string.sleep_timer),
-                                    tint = Color.White.copy(alpha = 0.85f)
+                                    Icons.Default.KeyboardArrowDown,
+                                    contentDescription = stringResource(R.string.player_close),
+                                    tint = Color.White
                                 )
                             }
-                        }
-
-                        IconButton(onClick = { showTranslation = true }, enabled = track != null) {
-                            Icon(Icons.Default.Subtitles, stringResource(R.string.translation_title), tint = Color.White)
-                        }
-                        IconButton(onClick = { isReadingMode = !isReadingMode }, enabled = !captionsHidden) {
-                            Icon(
-                                Icons.Default.MenuBook,
-                                contentDescription = stringResource(R.string.player_script),
-                                tint = if (isReadingMode) YogurtPrimaryDark else Color.White.copy(alpha = 0.85f),
-                            )
-                        }
-                    },
-                    modifier = Modifier.pointerInput(Unit) {
-                        detectVerticalDragGestures { _, dragAmount ->
-                            if (dragAmount > 20f) {
-                                onDismiss()
+                        },
+                        actions = {
+                            // Sleep Timer button with live remaining time or stop-after-track badge
+                            IconButton(onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                showSleepTimerSheet = true
+                            }) {
+                                if (state.sleepTimerRemainingSeconds != null) {
+                                    val remaining = state.sleepTimerRemainingSeconds!!
+                                    val mins = remaining / 60
+                                    val secs = remaining % 60
+                                    Surface(
+                                        color = Color.White.copy(alpha = 0.18f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(Dp.Hairline, Color.White.copy(alpha = 0.35f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Bedtime,
+                                                contentDescription = stringResource(R.string.sleep_timer),
+                                                modifier = Modifier.size(14.dp),
+                                                tint = YogurtPrimaryDark
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = String.format(Locale.getDefault(), "%02d:%02d", mins, secs),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
+                                            )
+                                        }
+                                    }
+                                } else if (state.stopAfterCurrentTrack) {
+                                    Surface(
+                                        color = Color.White.copy(alpha = 0.18f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(Dp.Hairline, Color.White.copy(alpha = 0.35f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Bedtime,
+                                                contentDescription = stringResource(R.string.sleep_timer),
+                                                modifier = Modifier.size(14.dp),
+                                                tint = YogurtPrimaryDark
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = stringResource(R.string.player_single_track),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Icon(
+                                        Icons.Default.Bedtime,
+                                        contentDescription = stringResource(R.string.sleep_timer),
+                                        tint = Color.White.copy(alpha = 0.85f)
+                                    )
+                                }
                             }
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        navigationIconContentColor = Color.White,
-                        titleContentColor = Color.White,
-                        actionIconContentColor = Color.White,
+
+                            IconButton(onClick = { showTranslation = true }, enabled = track != null) {
+                                Icon(Icons.Default.Subtitles, stringResource(R.string.translation_title), tint = Color.White)
+                            }
+                            IconButton(onClick = { isReadingMode = !isReadingMode }, enabled = !captionsHidden) {
+                                Icon(
+                                    Icons.Default.MenuBook,
+                                    contentDescription = stringResource(R.string.player_script),
+                                    tint = if (isReadingMode) YogurtPrimaryDark else Color.White.copy(alpha = 0.85f),
+                                )
+                            }
+                        },
+                        expandedHeight = 56.dp,
+                        windowInsets = TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal),
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            navigationIconContentColor = Color.White,
+                            titleContentColor = Color.White,
+                            actionIconContentColor = Color.White,
+                        )
                     )
-                )
+                }
             }
         ) { innerPadding ->
             PlayerBody(
@@ -961,14 +958,14 @@ private fun SleepTimerBottomSheet(
 }
 
 @Composable
-private fun SeekSecondsButton(seconds: Int, forward: Boolean, onClick: () -> Unit) {
+internal fun SeekSecondsButton(seconds: Int, forward: Boolean, tint: Color = Color.White, onClick: () -> Unit) {
     val label = stringResource(if (forward) R.string.player_forward_seconds else R.string.player_back_seconds, seconds)
     IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
         Column(Modifier.clearAndSetSemantics { contentDescription = label },
             horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(if (forward) Icons.Default.RotateRight else Icons.Default.RotateLeft, null,
-                modifier = Modifier.size(24.dp), tint = Color.White)
-            Text(seconds.toString(), style = MaterialTheme.typography.labelMedium, color = Color.White)
+                modifier = Modifier.size(24.dp), tint = tint)
+            Text(seconds.toString(), style = MaterialTheme.typography.labelMedium, color = tint)
         }
     }
 }
@@ -1125,31 +1122,43 @@ internal fun ScriptReaderView(
     onFollowChange: (Boolean) -> Unit,
     onCueClick: (Cue) -> Unit,
 ) {
+    var jumpRequest by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
-        Surface(
-            checked = followPlayback,
-            onCheckedChange = onFollowChange,
-            modifier = Modifier.align(Alignment.End).semantics { role = Role.Button },
-            shape = CircleShape,
-            color = if (followPlayback) YogurtPrimaryDark else Color.Transparent,
-            contentColor = if (followPlayback) Color.Black else Color.White,
-            border = if (followPlayback) null else BorderStroke(1.dp, Color.White.copy(alpha = 0.65f)),
-        ) {
-            Row(
-                Modifier.heightIn(min = 36.dp).padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically) {
+            if (!followPlayback && cues.isNotEmpty()) {
+                TextButton(onClick = { jumpRequest++ }, enabled = activeCueIndex in cues.indices,
+                    modifier = Modifier.weight(1f, fill = false),
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = Color.White, disabledContentColor = Color.White.copy(alpha = 0.5f))) {
+                    Text(stringResource(R.string.script_current_line), textAlign = TextAlign.Center)
+                }
+            }
+            Surface(
+                checked = followPlayback,
+                onCheckedChange = onFollowChange,
+                modifier = Modifier.semantics { role = Role.Button },
+                shape = CircleShape,
+                color = if (followPlayback) YogurtPrimaryDark else Color.Transparent,
+                contentColor = if (followPlayback) Color.Black else Color.White,
+                border = if (followPlayback) null else BorderStroke(1.dp, Color.White.copy(alpha = 0.65f)),
             ) {
-                if (followPlayback) Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.script_follow_playback), style = MaterialTheme.typography.labelLarge)
+                Row(
+                    Modifier.heightIn(min = 36.dp).padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (followPlayback) Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.script_follow_playback), style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
-        ScriptLines(cues, activeCueIndex, followPlayback, onCueClick)
+        ScriptLines(cues, activeCueIndex, followPlayback, jumpRequest, onCueClick)
     }
 }
 
 @Composable
-private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Boolean, onCueClick: (Cue) -> Unit) {
+private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Boolean, jumpRequest: Int, onCueClick: (Cue) -> Unit) {
     if (cues.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
@@ -1180,13 +1189,12 @@ private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Bo
         }
     }
     val activeKey = rowKeys.getOrNull(activeCueIndex)
-    LaunchedEffect(followPlayback, activeKey) {
-        if (!followPlayback || activeKey == null) return@LaunchedEffect
-        val layout = listState.layoutInfo
-        val row = layout.visibleItemsInfo.firstOrNull { it.key == activeKey }
-        if (row == null || row.offset < layout.viewportStartOffset || row.offset + row.size > layout.viewportEndOffset) {
-            listState.scrollToItem(activeCueIndex)
-        }
+    LaunchedEffect(activeKey.takeIf { followPlayback }) {
+        if (followPlayback && activeKey != null) listState.centerCue(activeCueIndex, activeKey)
+    }
+    // Opening in free reading mode or tapping the shortcut locates once, without enabling follow.
+    LaunchedEffect(jumpRequest) {
+        if (!followPlayback && activeKey != null) listState.centerCue(activeCueIndex, activeKey)
     }
 
     LazyColumn(
@@ -1214,8 +1222,8 @@ private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Bo
                     Text(
                         text = formatTime((cue.startSeconds * 1000).toLong()),
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isActive) YogurtPrimaryDark else Color.White.copy(alpha = 0.78f),
+                        fontWeight = FontWeight.Normal,
+                        color = Color.White.copy(alpha = if (isActive) 0.76f else 0.65f),
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -1228,6 +1236,15 @@ private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Bo
             }
         }
     }
+}
+
+private suspend fun LazyListState.centerCue(index: Int, key: String) {
+    if (layoutInfo.visibleItemsInfo.none { it.key == key }) scrollToItem(index)
+    val layout = layoutInfo
+    val row = layout.visibleItemsInfo.firstOrNull { it.key == key } ?: return
+    val viewport = layout.viewportEndOffset - layout.viewportStartOffset
+    val offset = layout.viewportStartOffset + ((viewport - row.size) / 2).coerceAtLeast(0)
+    scrollBy((row.offset - offset).toFloat())
 }
 
 internal fun formatTime(ms: Long): String {

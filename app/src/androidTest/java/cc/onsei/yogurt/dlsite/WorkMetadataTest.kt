@@ -249,6 +249,11 @@ class WorkMetadataTest {
             compose.waitUntil(5000) { vm.uiState.value.filteredWorks.map { it.id } == listOf(rj) }
             compose.onNodeWithText("Second work").assertDoesNotExist()
             compose.onNodeWithText("-tag:ASMR").performScrollTo().performClick()
+            compose.waitUntil(5000) { vm.uiState.value.filteredWorks.map { it.id } == listOf("local_second") }
+            compose.onNodeWithText("tag:ASMR").performScrollTo().performClick()
+            compose.waitUntil(5000) { vm.uiState.value.filteredWorks.map { it.id } == listOf(rj) }
+            compose.onNodeWithContentDescription(app.getString(R.string.search_remove_condition, "-tag:ASMR"))
+                .performScrollTo().performClick()
             compose.waitUntil(5000) { vm.uiState.value.filteredWorks.size == 2 }
             input.assertTextContains(combined)
 

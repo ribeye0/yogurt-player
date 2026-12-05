@@ -20,6 +20,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import cc.onsei.yogurt.R
 import cc.onsei.yogurt.subtitle.Cue
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -83,8 +85,16 @@ class ScriptReaderViewTest {
             assertEquals("Line 165", active.text)
             active = cues[120]
         }
-        toggle.assertIsOff().performClick()
+        val label = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.script_current_line)
+        compose.onNodeWithText(label).performClick()
+        val listCenter = compose.onNode(hasScrollToIndexAction()).fetchSemanticsNode().boundsInRoot.center.y
+        val rowCenter = compose.onNodeWithText("Line 120").assertIsDisplayed().fetchSemanticsNode().boundsInRoot.center.y
+        assertEquals(listCenter, rowCenter, 2f)
+        toggle.assertIsOff()
+        compose.runOnIdle { active = cues[160] }
         compose.onNodeWithText("Line 120").assertIsDisplayed()
+        toggle.performClick()
+        compose.onNodeWithText("Line 160").assertIsDisplayed()
         compose.runOnIdle { active = cues[150] }
         compose.onNodeWithText("Line 150").assertIsDisplayed()
     }

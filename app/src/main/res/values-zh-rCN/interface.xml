@@ -124,4 +124,8 @@
     <string name="navigate_back">返回</string>
     <string name="back_to_library">返回作品库</string>
     <string name="recent_works_empty">播放过的作品会显示在这里。</string>
+    <string name="search_include_condition">包含 %1$s</string>
+    <string name="search_exclude_condition">排除 %1$s</string>
+    <string name="search_remove_condition">移除 %1$s</string>
+    <string name="script_current_line">回到当前台词</string>
 </resources>

@@ -262,6 +262,7 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                                 (playerState.positionMs.toFloat() / playerState.durationMs.toFloat()).coerceIn(0f, 1f)
                             } else 0f
 
+                            val seekStepSeconds by preferencesRepo.seekStepSeconds.collectAsState(initial = 10)
                             MiniPlayer(
                                 onExpand = { isNowPlayingExpanded = true },
                                 title = playerState.currentTrack?.title ?: "",
@@ -272,7 +273,8 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                                 isPlaying = playerState.isPlaying,
                                 progress = progress,
                                 onPlayPause = { if (playerState.issue != null) isNowPlayingExpanded = true else playbackManager.togglePlayPause() },
-                                onNext = { playbackManager.skipToNext() },
+                                seekStepSeconds = seekStepSeconds,
+                                onSeekBack = { playbackManager.seekBack(seekStepSeconds * 1000L) },
                             )
                         }
 

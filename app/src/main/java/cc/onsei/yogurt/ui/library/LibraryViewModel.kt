@@ -391,6 +391,10 @@ class LibraryViewModel(
         _searchQuery.update { LibrarySearch.include(it, field, value, clickedGenre) }
     }
 
+    internal fun toggleFilter(filter: WorkFilter) {
+        _searchQuery.update { LibrarySearch.toggle(it, filter) }
+    }
+
     internal fun remove(filter: WorkFilter) {
         _searchQuery.update { LibrarySearch.remove(it, filter) }
     }
@@ -416,20 +420,6 @@ class LibraryViewModel(
             val tracks = repository.getTracksForWork(work.id).first()
             if (tracks.isNotEmpty()) {
                 playbackManager.playWork(work, tracks, startIndex = 0)
-            }
-        }
-    }
-
-    fun shuffleAll() {
-        viewModelScope.launch {
-            val works = repository.getAllWorks().first()
-            if (works.isNotEmpty()) {
-                val randomWork = works.random()
-                val tracks = repository.getTracksForWork(randomWork.id).first()
-                if (tracks.isNotEmpty()) {
-                    val randomTrackIdx = tracks.indices.random()
-                    playbackManager.playWork(randomWork, tracks, startIndex = randomTrackIdx)
-                }
             }
         }
     }

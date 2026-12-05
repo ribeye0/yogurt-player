@@ -1,5 +1,6 @@
 package cc.onsei.yogurt.ui.library
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -119,6 +120,9 @@ class DirectoryPlaybackEntryTest {
             }
             compose.waitUntil(5000) { player.playerState.value.positionMs == 7000L }
             compose.onNodeWithContentDescription(app.getString(R.string.nav_settings), useUnmergedTree = true).performClick()
+            compose.onNodeWithContentDescription(app.getString(R.string.player_back_seconds, 5)).performClick()
+            compose.waitUntil(5000) { player.playerState.value.positionMs == 2000L }
+            assertEquals(nested.id, player.playerState.value.currentTrack?.id)
             compose.onNodeWithText(nested.title).performClick()
             fun control(label: Int, vararg args: Any) =
                 compose.onAllNodesWithContentDescription(app.getString(label, *args)).onLast()
@@ -126,10 +130,23 @@ class DirectoryPlaybackEntryTest {
                 control(R.string.player_play), control(R.string.player_forward_seconds, 5), control(R.string.player_next))
             val centers = controls.map { it.fetchSemanticsNode().boundsInRoot.center.x }
             assertEquals(centers.sorted(), centers)
+            controls[3].performClick()
+            compose.waitUntil(5000) { player.playerState.value.positionMs == 7000L }
             controls[1].performClick()
             compose.waitUntil(5000) { player.playerState.value.positionMs == 2000L }
             controls[3].performClick()
             compose.waitUntil(5000) { player.playerState.value.positionMs == 7000L }
+            val root = compose.onRoot()
+            val handle = compose.onNodeWithTag("player-drag-handle", useUnmergedTree = true)
+            assertEquals(root.fetchSemanticsNode().boundsInRoot.center.x, handle.fetchSemanticsNode().boundsInRoot.center.x, 1f)
+            root.performTouchInput {
+                swipe(Offset(centerX, height * 0.32f), Offset(centerX, height * 0.62f), durationMillis = 650)
+            }
+            handle.assertDoesNotExist()
+            assertEquals(nested.id, player.playerState.value.currentTrack?.id)
+            assertEquals(7000L, player.playerState.value.positionMs)
+            assertEquals(false, player.playerState.value.isPlaying)
+            compose.onNodeWithText(nested.title).performClick()
             control(R.string.player_queue).performClick()
             compose.onNodeWithText(app.getString(R.string.player_show_track_folder)).performClick()
             compose.waitUntil(5000) { compose.onAllNodesWithText("Scene 20.wav").fetchSemanticsNodes().isNotEmpty() }

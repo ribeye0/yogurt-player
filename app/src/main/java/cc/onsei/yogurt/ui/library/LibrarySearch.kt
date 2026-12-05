@@ -89,6 +89,25 @@ internal class LibrarySearch private constructor(
             if (other != null && other.excluded == filter.excluded && other.sameCategory(filter)) " " else match.value
         }.trim()
 
+        fun toggle(input: String, filter: WorkFilter): String {
+            val opposite = filter.copy(excluded = !filter.excluded)
+            if (parse(input).filters.any { it.sameCategory(opposite) && it.excluded == opposite.excluded }) {
+                return remove(input, filter)
+            }
+            var replaced = false
+            return pattern.replace(input) { match ->
+                val other = match.filter()
+                when {
+                    other == null || !other.sameCategory(filter) || other.excluded != filter.excluded -> match.value
+                    replaced -> ""
+                    else -> {
+                        replaced = true
+                        opposite.token()
+                    }
+                }
+            }.trim()
+        }
+
         fun include(input: String, field: SearchField, name: String, clickedGenre: LibraryTag? = null): String {
             val filter = WorkFilter(field, name)
             var remaining = remove(input, filter.copy(excluded = true))

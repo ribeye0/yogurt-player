@@ -23,10 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -58,7 +56,8 @@ fun MiniPlayer(
     isPlaying: Boolean = false,
     progress: Float = 0f,
     onPlayPause: () -> Unit = {},
-    onNext: () -> Unit = {},
+    seekStepSeconds: Int,
+    onSeekBack: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -171,17 +170,8 @@ fun MiniPlayer(
                             )
                         }
 
-                        IconButton(
-                            onClick = onNext,
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.SkipNext,
-                                contentDescription = stringResource(R.string.player_next),
-                                modifier = Modifier.size(24.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        SeekSecondsButton(seekStepSeconds, forward = false,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant, onClick = onSeekBack)
                     }
                 }
 
