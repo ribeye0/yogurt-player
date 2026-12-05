@@ -2,6 +2,7 @@ package cc.onsei.yogurt.dlsite
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -19,6 +20,7 @@ internal data class ProductMetadata(
     val voices: List<String>?,
     val genres: List<ProductGenre>?,
     val translation: TranslationEdition? = null,
+    val coverUrl: String? = null,
 )
 
 // A known translation can lack a usable reference to its original.
@@ -92,5 +94,10 @@ internal fun parseProduct(id: String, text: String): ProductMetadata {
             }.distinct()
         },
         translation = translation,
+        coverUrl = item.optJSONObject("image_main")?.nameField("url")?.let { raw ->
+            (if (raw.startsWith("//")) "https:$raw" else raw).toHttpUrlOrNull()
+                ?.takeIf { it.isHttps && it.host in setOf("img.dlsite.jp", "img.dlsite.com") &&
+                    it.port == 443 && it.username.isEmpty() && it.password.isEmpty() }?.toString()
+        },
     )
 }

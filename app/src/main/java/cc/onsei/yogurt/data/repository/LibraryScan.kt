@@ -19,7 +19,8 @@ private val videoTypes = mapOf("mp4" to "video/mp4", "m4v" to "video/mp4", "mkv"
     "webm" to "video/webm", "mov" to "video/quicktime", "avi" to "video/x-msvideo", "wmv" to "video/x-ms-wmv",
     "mpg" to "video/mpeg", "mpeg" to "video/mpeg", "3gp" to "video/3gpp")
 internal fun attachmentMime(extension: String): String? = imageTypes[extension] ?: videoTypes[extension]
-private val coverNames = listOf("cover", "folder", "main", "thumb")
+private val coverNames = listOf("cover", "title", "folder", "main", "thumb")
+private val coverWord = Regex("(?<![a-z])(?:cover|title|folder|main|thumb)(?![a-z])", RegexOption.IGNORE_CASE)
 
 /** Separate the two halves of a path such as Disc1/wav/bonus to pair it with Disc1/mp3/bonus. */
 private data class AudioGroup(val parent: String, val insideFormat: String?, val stem: String, val format: String?)
@@ -60,6 +61,15 @@ internal fun scanLibrary(files: List<LibraryFile>, isGenerated: (LibraryFile) ->
         versions.map { ScannedTrack(it, matches[it] ?: sharedSubtitle) }
     }.sortedBy { it.audio.path }
     val images = sorted.filter { it.extension in imageTypes }
-    val cover = images.firstOrNull { file -> coverNames.any { file.name.contains(it, ignoreCase = true) } }
-    return LibraryScan(cover ?: images.firstOrNull(), tracks)
+    val cover = images.minWithOrNull(compareBy<LibraryFile>(
+        { file -> when {
+            file.stem.lowercase() in coverNames -> 0
+            coverWord.containsMatchIn(file.stem) -> 1
+            else -> 2
+        } },
+        { file -> file.path.count { it == '/' } },
+        { file -> coverNames.indexOf(file.stem.lowercase()).let { if (it < 0) coverNames.size else it } },
+        { it.path },
+    ))
+    return LibraryScan(cover, tracks)
 }

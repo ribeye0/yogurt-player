@@ -2,9 +2,10 @@
     <string name="work_directories">作品目錄</string>
     <string name="add_work_directory">新增掃描目錄</string>
     <string name="work_directory_hint">選擇存放多部作品的資料夾，每個子資料夾視為一部作品。也可直接選擇 RJ 作品目錄。</string>
-    <string name="remove_work_directory">停止掃描 %1$s</string>
+    <string name="remove_work_directory">從作品庫移除 %1$s 和其中的作品</string>
     <string name="work_scanning">正在掃描作品目錄…</string>
-    <string name="scan_roots_hint">搜尋新增的作品並更新音軌。移除掃描目錄後，已匯入的作品仍會保留。</string>
+    <string name="scan_roots_hint">搜尋新增的作品並更新音軌。</string>
+    <string name="remove_scan_root_hint">移除掃描目錄時，其中的作品也會從作品庫移除。裝置上的檔案會保留。</string>
     <string name="dl_folder">DLsite 下載位置</string>
     <string name="dl_default_folder">恢復預設位置（%1$s）</string>
     <string name="folder_access_failed">無法存取資料夾，請重新選擇。</string>
@@ -17,4 +18,15 @@
     <string name="no_work_directories">尚未選擇掃描目錄</string>
     <string name="remove_scan_root">移除</string>
     <string name="directory_remove_failed">無法儲存變更，請重試。</string>
+    <string name="scan_reconciling">正在核對作品庫紀錄…</string>
+    <string name="scan_current_root">目錄 %1$d／%2$d · %3$s</string>
+    <string name="scan_folder_count">本目錄已檢查 %1$d／%2$d 項</string>
+    <string name="scan_removed_count">已移除 %1$d 部作品。</string>
+    <string name="scan_hide">收起</string>
+    <string name="scan_review">檢視不在已選目錄內的作品（%1$d）</string>
+    <string name="scan_review_hint">請勾選來自先前已移除目錄的作品。裝置上的檔案會保留。</string>
+    <string name="scan_remove_selected">移除選取作品（%1$d）</string>
+    <string name="excluded_folders">新增黑名單目錄</string>
+    <string name="excluded_folders_hint">隱藏此目錄和子目錄下的音軌。從黑名單移除後，音軌會重新顯示。</string>
+    <string name="remove_exclusion">從黑名單移除 %1$s</string>
 </resources>

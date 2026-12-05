@@ -14,7 +14,7 @@ Sign in to DLsite Play to listen to samples, or download, unpack, and import a p
 
 ## Getting started
 
-Download the APK under **Assets** on the release page and install it on your phone. In **Library → Import**, choose the folder for one work. Downloads from DLsite Play keep running in the background and appear in your library when they're ready.
+Download the APK under **Assets** on the release page and install it on your phone. In **Library → Add scan folder**, choose the folder containing your works. Yogurt imports each immediate subfolder as a separate work. You can also select an RJ work folder directly. Downloads from DLsite Play keep running in the background and appear in your library when they're ready.
 
 If a work comes with both `WAV/` and `MP3/` folders, open the one you want. Playback continues through the tracks in that folder. Expand the transcript to replay a line, or turn on **Remember track positions** and tap **Resume** next time. You can browse bonus artwork while listening and open bonus videos in another app.
 

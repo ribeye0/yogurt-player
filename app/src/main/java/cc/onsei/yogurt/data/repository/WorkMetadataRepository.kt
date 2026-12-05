@@ -19,13 +19,16 @@ import java.io.IOException
 internal val Work.rjId: String?
     get() = WorkIdParser.parse(dlsiteWorkId ?: id)?.takeIf { it.startsWith("RJ") }
 
-private const val METADATA_VERSION = 4
+private const val METADATA_VERSION = 5
 internal fun Work.hasCurrentMetadata(locale: String) = metadataVersion == METADATA_VERSION && metadataLocale == locale
 
 internal enum class LookupResult { Ready, OriginalUnavailable, NotFound, Unavailable }
 
 internal class WorkMetadataRepository(
     private val database: YogurtDatabase,
+    private val cacheCover: suspend (String) -> String = { url ->
+        DlsiteCovers.cache(cc.onsei.yogurt.YogurtApplication.instance.filesDir, url)
+    },
     private val fetch: suspend (String, String) -> ProductMetadata = DlsiteMetadata()::fetch,
 ) {
     private val dao = database.workMetadataDao()
@@ -67,14 +70,20 @@ internal class WorkMetadataRepository(
                     null
                 }
             }
+            val coverUri = metadata.coverUrl?.let { url ->
+                try { cacheCover(url) } catch (_: IOException) { null }
+            }
+            val retryCover = metadata.coverUrl != null && coverUri == null
             val originalUnavailable = metadata.translation != null && circle == null
             database.withTransaction {
                 val current = database.workDao().getWorkById(id) ?: return@withTransaction LookupResult.NotFound
                 if (current.rjId != work.rjId) return@withTransaction LookupResult.NotFound
                 val staleEditionCredit = metadata.translation != null && current.metadataVersion == 0 &&
                     (current.dlsiteTitle != null || current.circleName == metadata.circle)
-                dao.updateProduct(id, rj, metadata.title, circle, locale.takeUnless { originalUnavailable },
-                    METADATA_VERSION, replaceCircle = relink || staleEditionCredit)
+                dao.updateProduct(id, rj, metadata.title, circle, locale.takeUnless { originalUnavailable || retryCover },
+                    METADATA_VERSION,
+                    replaceCircle = relink || staleEditionCredit,
+                    coverUri = coverUri ?: current.dlsiteCoverUri.takeUnless { relink })
                 dao.clearCredits(id, DLSITE_TRANSLATOR)
                 metadata.translation?.translator?.let { name ->
                     dao.addCredits(listOf(WorkCredit(id, name, DLSITE_TRANSLATOR)))

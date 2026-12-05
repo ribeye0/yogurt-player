@@ -24,7 +24,7 @@ data class Work(
     val circleName: String? = null,
 
     @ColumnInfo(name = "cover_uri")
-    val coverUri: String? = null,
+    val localCoverUri: String? = null,
 
     @ColumnInfo(name = "work_type")
     val workType: String? = null,  // e.g. "SOU" for voice/audio
@@ -74,7 +74,13 @@ data class Work(
 
     @ColumnInfo(name = "folder_name")
     val folderName: String? = null,
-)
+
+    @ColumnInfo(name = "dlsite_cover_uri")
+    val dlsiteCoverUri: String? = null,
+) {
+    @get:androidx.room.Ignore
+    val coverUri: String? get() = dlsiteCoverUri ?: localCoverUri
+}
 
 /**
  * An audio track within a work.
@@ -128,6 +134,9 @@ data class Track(
     // Keep the original private subtitle and preference keys when a provider changes its URI.
     @ColumnInfo(name = "subtitle_identity_uri")
     val subtitleIdentityUri: String? = null,
+
+    @ColumnInfo(defaultValue = "0")
+    val excluded: Boolean = false,
 )
 
 /**

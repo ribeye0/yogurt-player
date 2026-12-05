@@ -96,6 +96,7 @@ import cc.onsei.yogurt.ui.library.LibraryScreen
 import cc.onsei.yogurt.ui.library.WorkDetailScreen
 import cc.onsei.yogurt.ui.player.MiniPlayer
 import cc.onsei.yogurt.ui.player.NowPlayingScreen
+import cc.onsei.yogurt.ui.settings.DirectorySettingsModel
 import cc.onsei.yogurt.ui.settings.SettingsScreen
 import cc.onsei.yogurt.ui.theme.YogurtTheme
 
@@ -134,6 +135,7 @@ enum class TopDestination(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
+    val directories: DirectorySettingsModel = viewModel()
     val preferencesRepo = YogurtApplication.instance.preferencesRepository
     val themeMode by preferencesRepo.themeMode.collectAsState(initial = "system")
     val dynamicColor by preferencesRepo.isDynamicColor.collectAsState(initial = true)
@@ -344,7 +346,7 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                                 )
                             } else {
                                 libraryState.SaveableStateProvider("library") {
-                                    LibraryScreen(onWorkClick = { id -> selectedWorkId = id }, viewModel = libraryViewModel)
+                                    LibraryScreen(onWorkClick = { id -> selectedWorkId = id }, viewModel = libraryViewModel, directories = directories)
                                 }
                             }
                         }
@@ -356,7 +358,7 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                         DownloadsScreen()
                     }
                     composable(TopDestination.Settings.route) {
-                        SettingsScreen()
+                        SettingsScreen(directories)
                     }
                 }
             }

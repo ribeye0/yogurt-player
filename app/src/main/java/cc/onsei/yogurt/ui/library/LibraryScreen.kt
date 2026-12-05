@@ -1,13 +1,10 @@
 package cc.onsei.yogurt.ui.library
 
-import cc.onsei.yogurt.translation.persistLibraryAccess
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.InputChip
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -77,8 +74,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -119,6 +114,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cc.onsei.yogurt.ui.theme.AlbumPlaceholder
+import cc.onsei.yogurt.ui.settings.DirectorySettingsModel
+import cc.onsei.yogurt.ui.settings.rememberAddScanDirectory
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.data.model.Track
 import cc.onsei.yogurt.data.model.Work
@@ -137,14 +134,14 @@ import coil.compose.AsyncImage
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(
+internal fun LibraryScreen(
     onWorkClick: (String) -> Unit = {},
     viewModel: LibraryViewModel = viewModel(),
+    directories: DirectorySettingsModel = viewModel(),
 ) {
     val haptic = LocalHapticFeedback.current
     val uiState by viewModel.uiState.collectAsState(context = Dispatchers.Main.immediate)
     val context = LocalContext.current
-    val snackbarHostState = remember { SnackbarHostState() }
     val searchInput by viewModel.searchInput.collectAsState(context = Dispatchers.Main.immediate)
     var editingSearch by rememberSaveable { mutableStateOf(false) }
     val showingHistory by viewModel.showingHistory.collectAsState(context = Dispatchers.Main.immediate)
@@ -205,31 +202,7 @@ fun LibraryScreen(
     }
     var showSortSheet by remember { mutableStateOf(false) }
 
-    // SAF folder picker launcher
-    val folderPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        if (uri != null) {
-            try {
-                persistLibraryAccess(context, uri)
-            } catch (_: Exception) {}
-            viewModel.importFolder(context, uri)
-        }
-    }
-
-    val conflict by viewModel.sourceConflict.collectAsState()
-    conflict?.let { sources ->
-        SourceChangeDialog(sources.workId, sources.existing, sources.incoming,
-            onKeep = viewModel::dismissSourceConflict,
-            onReplace = { viewModel.importFolder(context, android.net.Uri.parse(sources.incoming), sources.existing) })
-    }
-
-    LaunchedEffect(uiState.importMessage) {
-        uiState.importMessage?.let { msg ->
-            snackbarHostState.showSnackbar(msg)
-            viewModel.clearImportMessage()
-        }
-    }
+    val addScanDirectory = rememberAddScanDirectory(directories)
 
     LibraryCollectionDrawer(uiState.collections, collection?.collection?.id,
         allWorksSelected = !showingHistory && uiState.currentTab == LibraryCategoryTab.Works && uiState.selectedFilter == LibraryFilter.All &&
@@ -347,14 +320,15 @@ fun LibraryScreen(
                                 )
                             }
 
-                            // Import Work Button
+                            // Add scan folder
                             IconButton(
+                                enabled = !directories.scanning,
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    folderPickerLauncher.launch(null)
+                                    addScanDirectory()
                                 }
                             ) {
-                                if (uiState.isImporting) {
+                                if (directories.scanning) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(20.dp),
                                         strokeWidth = 2.dp,
@@ -363,7 +337,7 @@ fun LibraryScreen(
                                 } else {
                                     Icon(
                                         Icons.Default.CreateNewFolder,
-                                        contentDescription = stringResource(R.string.import_work),
+                                        contentDescription = stringResource(R.string.add_work_directory),
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
@@ -375,7 +349,6 @@ fun LibraryScreen(
                     )
                 }
             },
-            snackbarHost = { SnackbarHost(snackbarHostState) },
         ) { innerPadding ->
             Column(
                 modifier = Modifier
@@ -506,7 +479,8 @@ fun LibraryScreen(
                 // Body Content based on active tab
                 if (uiState.works.isEmpty()) {
                     EmptyLibrary(
-                        onImportClick = { folderPickerLauncher.launch(null) },
+                        onAddScanDirectory = addScanDirectory,
+                        enabled = !directories.scanning,
                         modifier = Modifier.weight(1f)
                     )
                 } else {
@@ -1269,7 +1243,8 @@ private fun <T> SortOrderBottomSheet(
 
 @Composable
 private fun EmptyLibrary(
-    onImportClick: () -> Unit,
+    onAddScanDirectory: () -> Unit,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -1312,19 +1287,20 @@ private fun EmptyLibrary(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = stringResource(R.string.library_import_hint),
+                    text = stringResource(R.string.work_directory_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(20.dp))
                 Button(
-                    onClick = onImportClick,
+                    onClick = onAddScanDirectory,
+                    enabled = enabled,
                     shape = RoundedCornerShape(20.dp)
                 ) {
                     Icon(Icons.Default.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.import_work))
+                    Text(stringResource(R.string.add_work_directory))
                 }
             }
         }

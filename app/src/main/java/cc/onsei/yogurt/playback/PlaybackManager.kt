@@ -380,6 +380,25 @@ class PlaybackManager(
         mc.play()
     }
 
+    internal fun removeExcludedTracks(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        val mc = controller ?: return
+        val before = _playerState.value
+        val kept = before.tracks.filterNot { it.id in ids }
+        if (kept.size == before.tracks.size) return
+        if (kept.isEmpty()) {
+            mc.clearMediaItems()
+            _playerState.value = _playerState.value.copy(currentWork = null, currentTrack = null,
+                currentTrackIndex = -1, tracks = emptyList())
+            loadSubtitles(null)
+        } else {
+            _playerState.value = before.copy(tracks = kept, currentTrackIndex = kept.indexOfFirst { it.id == before.currentTrack?.id })
+            for (index in mc.mediaItemCount - 1 downTo 0) {
+                if (mc.getMediaItemAt(index).mediaId.toLongOrNull() in ids) mc.removeMediaItem(index)
+            }
+        }
+    }
+
     fun togglePlayPause() {
         val mc = controller ?: return
         if (mc.isPlaying) {

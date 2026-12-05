@@ -32,6 +32,126 @@ class LibraryImportTest {
         try { block(this) } finally { close() }
     }
 
+    @Test fun excludedFoldersHideAudioAcrossImportsAndRestoreItsIdentity() = runBlocking {
+        val root = Files.createTempDirectory(context.getExternalFilesDir(null)!!.toPath(), "exclusions").toFile()
+        val name = "blacklist-${UUID.randomUUID()}.db"
+        var db = YogurtDatabase.open(context, name)
+        val storage = android.os.Environment.getExternalStorageDirectory()
+        fun tree(dir: File) = Docs.buildTreeDocumentUri("com.android.externalstorage.documents",
+            "primary:" + dir.relativeTo(storage).invariantSeparatorsPath)
+        try {
+            val album = root.resolve("Work")
+            val blocked = album.resolve("Disc")
+            val disc = blocked.resolve("nested/01.wav")
+            val keep = album.resolve("Disc 2/02.wav")
+            for (file in listOf(disc, keep)) {
+                file.parentFile!!.mkdirs()
+                file.createNewFile()
+            }
+            var repo = LibraryRepository(db)
+            val work = repo.importFromDirectory(context, album).getOrThrow()
+            val first = repo.getTracksForWork(work.id).first().single { it.title == "01" }
+            repo.savePlaybackProgress(first.id, 3500)
+            repo.recordPlayedTrack(first.id, 5)
+            repo.setFolderExcluded(context, tree(blocked), true)
+            assertEquals(listOf("02"), repo.getTracksForWork(work.id).first().map { it.title })
+            assertNull(db.trackDao().getTrackById(first.id))
+            repo.setFolderExcluded(context, tree(root), true)
+            assertTrue(repo.getAllWorks().first().isEmpty())
+            assertTrue(repo.recentlyPlayed().first().isEmpty())
+            assertTrue(repo.getAllTracks().first().isEmpty())
+            assertTrue(repo.trackCounts().first().isEmpty())
+            blocked.resolve("nested/03.wav").createNewFile()
+            repo.importFromDirectory(context, album).getOrThrow()
+            db.close()
+            db = YogurtDatabase.open(context, name)
+            repo = LibraryRepository(db)
+            assertTrue(repo.getAllWorks().first().isEmpty())
+            repo.setFolderExcluded(context, tree(root), false)
+            assertEquals(listOf("02"), repo.getAllTracks().first().map { it.title })
+            repo.setFolderExcluded(context, tree(blocked), false)
+            assertEquals(setOf("01", "02", "03"), repo.getAllTracks().first().map { it.title }.toSet())
+            assertEquals(3500L, db.trackDao().getTrackById(first.id)?.lastPositionMs)
+            assertEquals(work.id, repo.recentlyPlayed().first().single().id)
+            assertTrue(disc.isFile)
+            val trackViaParent = Docs.buildDocumentUriUsingTree(tree(album), documentId(tree(blocked)) + "/nested/01.wav").toString()
+            assertTrue(locationUnderRoot(context, tree(blocked), trackViaParent))
+            assertFalse(locationUnderRoot(context, tree(keep.parentFile!!), trackViaParent))
+        } finally { db.close(); context.deleteDatabase(name); root.deleteRecursively() }
+        Unit
+    }
+
+    @Test fun fullRescanReconcilesRetiredOverlappingAndLegacySources() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, YogurtDatabase::class.java).build()
+        fun tree(path: String) = Docs.buildTreeDocumentUri("com.android.externalstorage.documents", "primary:$path")
+        fun child(root: Uri, name: String) = Docs.buildDocumentUriUsingTree(root, documentId(root) + "/" + name)
+        val retired = tree("Music/Old")
+        val keep = tree("Music/Old/Kept")
+        val unknown = tree("Music/OldBackup")
+        val direct = tree("Music/Single")
+        try {
+            val repo = LibraryRepository(db)
+            val sources = mapOf("retired" to child(retired, "A"), "kept" to child(keep, "B"),
+                "local_scanned" to child(unknown, "C"), "single" to direct,
+                "downloaded" to child(defaultDownloadTree, "D"))
+            for ((id, uri) in sources) db.workDao().insertWork(cc.onsei.yogurt.data.model.Work(id, id, localPath = uri.toString()))
+            fun ids(items: List<ScanReviewItem>) = items.map { it.id }
+            val first = repo.reconcileScanSources(context, listOf(keep), listOf(retired), defaultDownloadTree, emptySet())
+            assertEquals(2, first.removed)
+            assertEquals(listOf("single"), ids(first.review))
+            assertEquals(setOf("kept", "single", "downloaded"), repo.getAllWorks().first().map { it.id }.toSet())
+            // The selection may change while a user is reviewing old entries.
+            val protected = repo.reconcileScanSources(context, listOf(keep, direct), listOf(retired), defaultDownloadTree, first.review.toSet())
+            assertEquals(0, protected.removed)
+            val noneSelected = repo.reconcileScanSources(context, emptyList(), listOf(retired), defaultDownloadTree, first.review.toSet())
+            assertEquals(2, noneSelected.removed)
+            assertEquals("downloaded", repo.getAllWorks().first().single().id)
+        } finally { db.close() }
+        Unit
+    }
+
+    @Test fun removingScanFolderPrunesOnlyItsWorksAndKeepsSourceFiles() = runBlocking {
+        val root = Files.createTempDirectory(context.getExternalFilesDir(null)!!.toPath(), "remove-root").toFile()
+        val storage = android.os.Environment.getExternalStorageDirectory()
+        fun tree(dir: File): Uri = Docs.buildTreeDocumentUri("com.android.externalstorage.documents",
+            "primary:" + dir.relativeTo(storage).invariantSeparatorsPath)
+        val db = Room.inMemoryDatabaseBuilder(context, YogurtDatabase::class.java).build()
+        try {
+            val repo = LibraryRepository(db)
+            val scan = root.resolve("Music")
+            val keep = scan.resolve("independent/RJ123456")
+            val raw = scan.resolve("First")
+            val sibling = root.resolve("Music 2/Separate")
+            for (dir in listOf(keep, raw, sibling)) {
+                dir.mkdirs()
+                dir.resolve("01.wav").createNewFile()
+            }
+            val removed = repo.importFromDirectory(context, raw).getOrThrow()
+            val kept = repo.importFromDirectory(context, keep).getOrThrow()
+            val separate = repo.importFromDirectory(context, sibling).getOrThrow()
+            val child = scan.resolve("Second")
+            val viaTree = Docs.buildDocumentUriUsingTree(tree(scan), documentId(tree(child)))
+            val retainedViaParent = Docs.buildDocumentUriUsingTree(tree(scan), documentId(tree(keep)))
+            fun entry(id: String, uri: Uri) = cc.onsei.yogurt.data.model.Work(id, id, localPath = uri.toString())
+            db.workDao().insertWork(entry("tree-child", viaTree))
+            db.workDao().insertWork(entry("other-grant", tree(child)))
+            db.workDao().insertWork(entry("retained", retainedViaParent))
+            val collection = db.favoriteDao().create("Saved")
+            db.favoriteDao().setMembership(collection, listOf(removed.id), true)
+
+            repo.removeWorksUnderRoot(context, tree(scan), listOf(tree(keep)))
+            assertEquals(setOf(kept.id, separate.id, "retained"), repo.getAllWorks().first().map { it.id }.toSet())
+            assertTrue(repo.getTracksForWork(removed.id).first().isEmpty())
+            assertFalse(db.favoriteDao().observe().first().any { removed.id in it.workIds })
+            assertTrue(raw.resolve("01.wav").isFile)
+
+            repo.removeWorksUnderRoot(context, tree(keep), emptyList())
+            assertEquals(separate.id, repo.getAllWorks().first().single().id)
+            assertTrue(keep.resolve("01.wav").isFile)
+        } finally { db.close(); root.deleteRecursively() }
+        Unit
+    }
+
     @Test fun replacingSourceRequiresCurrentConfirmationAndKeepsResumeTrack() = runBlocking {
         val root = Files.createTempDirectory(context.cacheDir.toPath(), "replace-source").toFile()
         val db = Room.inMemoryDatabaseBuilder(context, YogurtDatabase::class.java).build()

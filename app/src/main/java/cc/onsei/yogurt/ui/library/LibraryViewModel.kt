@@ -1,13 +1,10 @@
 package cc.onsei.yogurt.ui.library
 
-import cc.onsei.yogurt.data.repository.NoSupportedAudio
 import cc.onsei.yogurt.data.db.FavoriteGroup
 import androidx.annotation.StringRes
 import cc.onsei.yogurt.data.repository.libraryFolder
 import cc.onsei.yogurt.R
-import cc.onsei.yogurt.data.repository.LibrarySourceConflict
 import android.content.Context
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cc.onsei.yogurt.YogurtApplication
@@ -114,8 +111,6 @@ internal data class LibraryUiState(
     val folderGroups: List<FolderGroup> = emptyList(),
     val totalWorkCount: Int = 0,
     val totalTrackCount: Int = 0,
-    val isImporting: Boolean = false,
-    val importMessage: String? = null,
 )
 
 private data class FilterParams(
@@ -162,8 +157,6 @@ class LibraryViewModel(
     private val _selectedFolderFilter = MutableStateFlow<String?>(null)
     private val _searchQuery = MutableStateFlow("")
     internal val searchInput = _searchQuery.asStateFlow()
-    private val _isImporting = MutableStateFlow(false)
-    private val _importMessage = MutableStateFlow<String?>(null)
 
     private val _categoryAndFilterFlow = combine(
         _currentTab,
@@ -240,9 +233,7 @@ class LibraryViewModel(
         combine(repository.getAllWorks(), cardMetadata) { works, names -> works to names },
         libraryTracks,
         combine(_filterParamsFlow, collectionFilter) { params, collections -> params to collections },
-        _isImporting,
-        _importMessage
-    ) { (allWorks, metadata), trackData, filter, isImporting, importMsg ->
+    ) { (allWorks, metadata), trackData, filter ->
         val (params, collections) = filter
         val (groups, activeCollection) = collections
         val counts = trackData.counts
@@ -335,7 +326,7 @@ class LibraryViewModel(
             selectedFolderFilter = params.folderFilter,
             filters = query.filters,
             metadata = metadata,
-            collections = groups,
+            collections = groups.map { group -> group.copy(workIds = group.workIds.intersect(worksById.keys)) },
             activeCollection = activeCollection,
             defaultFavorites = groups.firstOrNull { it.collection.isDefault }?.workIds.orEmpty(),
             works = allWorks,
@@ -345,8 +336,6 @@ class LibraryViewModel(
             folderGroups = folderGroups,
             totalWorkCount = allWorks.size,
             totalTrackCount = counts.values.sum(),
-            isImporting = isImporting,
-            importMessage = importMsg,
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
@@ -410,10 +399,6 @@ class LibraryViewModel(
         _searchQuery.value = newQuery
     }
 
-    fun clearImportMessage() {
-        _importMessage.value = null
-    }
-
     fun toggleFavorite(work: Work) {
         viewModelScope.launch {
             favorites.toggleDefault(work.id)
@@ -445,35 +430,6 @@ class LibraryViewModel(
                     val randomTrackIdx = tracks.indices.random()
                     playbackManager.playWork(randomWork, tracks, startIndex = randomTrackIdx)
                 }
-            }
-        }
-    }
-
-    private val _sourceConflict = MutableStateFlow<LibrarySourceConflict?>(null)
-    internal val sourceConflict = _sourceConflict.asStateFlow()
-
-    fun dismissSourceConflict() { _sourceConflict.value = null }
-
-    fun importFolder(context: Context, treeUri: Uri, replaceSource: String? = null) {
-        dismissSourceConflict()
-        viewModelScope.launch {
-            _isImporting.value = true
-            _importMessage.value = context.getString(R.string.import_scanning)
-            val result = repository.importFromFolder(context, treeUri, replaceSource)
-            _isImporting.value = false
-            val conflict = result.exceptionOrNull() as? LibrarySourceConflict
-            if (conflict != null) {
-                _importMessage.value = null
-                _sourceConflict.value = conflict
-            } else if (result.isSuccess) {
-                val work = result.getOrNull()
-                _importMessage.value = context.getString(R.string.import_success, work?.title.orEmpty())
-            } else {
-                _importMessage.value = context.getString(when (result.exceptionOrNull()) {
-                    is NoSupportedAudio -> R.string.import_no_audio
-                    is SecurityException -> R.string.import_access_denied
-                    else -> R.string.import_failed
-                })
             }
         }
     }

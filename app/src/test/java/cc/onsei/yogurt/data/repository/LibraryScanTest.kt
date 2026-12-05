@@ -4,6 +4,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LibraryScanTest {
+    @Test fun localCoverPrefersNamedArtworkOverBonusImages() {
+        fun cover(vararg paths: String) = scanLibrary(paths.map { LibraryFile(it, it) }) { false }.cover?.path
+        for (title in listOf("Title.jpg", "title.PNG", "TITLE.webp")) {
+            assertEquals(title, cover("00-bonus.jpg", "bonus/cover.jpg", "01_discovered.png", title))
+        }
+        assertEquals("Cover.jpg", cover("title.png", "Cover.jpg"))
+        assertEquals("art/RJ123456_title.png", cover("01_discovered.jpg", "art/RJ123456_title.png"))
+        assertEquals("poster.jpg", cover("bonus/001.png", "poster.jpg"))
+    }
+
     @Test fun discScopedSubtitlesAndFormatVariants() {
         val paths = listOf("wav/Disc1/01.wav", "mp3/Disc1/01.mp3", "wav/Disc1/01.wav.vtt",
             "wav/Disc2/01.wav", "wav/Disc2/sub/01.srt", "wav/Disc2/sub/01.wav.zh.vtt")

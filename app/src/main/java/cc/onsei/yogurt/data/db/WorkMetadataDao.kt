@@ -55,9 +55,9 @@ internal interface WorkMetadataDao {
 
     @Query("""UPDATE works SET title = CASE WHEN title = id OR title = dlsite_work_id OR title = :rj OR title = dlsite_title
         THEN :title ELSE title END, dlsite_title = :title, circle_name = CASE WHEN :replaceCircle THEN :circle ELSE COALESCE(:circle, circle_name) END,
-        dlsite_work_id = :rj,
+        dlsite_work_id = :rj, dlsite_cover_uri = :coverUri,
         metadata_locale = :locale, metadata_version = :version WHERE id = :id""")
-    suspend fun updateProduct(id: String, rj: String, title: String, circle: String?, locale: String?, version: Int, replaceCircle: Boolean)
+    suspend fun updateProduct(id: String, rj: String, title: String, circle: String?, locale: String?, version: Int, replaceCircle: Boolean, coverUri: String?)
 
     @Query("DELETE FROM work_credits WHERE work_id = :id AND role = :role")
     suspend fun clearCredits(id: String, role: String)

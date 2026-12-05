@@ -7,6 +7,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -30,7 +36,7 @@ class ScriptReaderViewTest {
         })
         compose.setContent {
             Box(Modifier.size(320.dp, 240.dp)) {
-                ScriptReaderView(cues, cues.indexOf(playing)) {}
+                ScriptReaderView(cues, cues.indexOf(playing), true, {}) {}
             }
         }
         val currentRow = compose.onNodeWithText(playing.text)
@@ -52,6 +58,37 @@ class ScriptReaderViewTest {
         }
     }
 
+    @Test fun freeReadingStaysPutUntilFollowIsEnabledAgain() {
+        var cues by mutableStateOf((100..200).map { Cue(it.toDouble(), it + 1.0, "Line $it") })
+        var active by mutableStateOf(cues[10])
+        var follow by mutableStateOf(true)
+        compose.setContent {
+            Box(Modifier.size(320.dp, 240.dp)) {
+                ScriptReaderView(cues, cues.indexOf(active), follow, { follow = it }) { active = it }
+            }
+        }
+        val toggle = compose.onNode(isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        toggle.assertIsOn().performClick()
+        toggle.assertIsOff()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(65)
+        val reading = compose.onNodeWithText("Line 165")
+        val y = reading.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+        compose.runOnIdle {
+            active = cues.last()
+            cues = (0 until 100).map { Cue(it.toDouble(), it + 1.0, "Line $it") } + cues
+        }
+        assertEquals(y, reading.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top, 1f)
+        reading.performClick()
+        compose.runOnIdle {
+            assertEquals("Line 165", active.text)
+            active = cues[120]
+        }
+        toggle.assertIsOff().performClick()
+        compose.onNodeWithText("Line 120").assertIsDisplayed()
+        compose.runOnIdle { active = cues[150] }
+        compose.onNodeWithText("Line 150").assertIsDisplayed()
+    }
+
     @Test fun backfillPreservesReadingPositionAndPlaybackStillFollowsAndSeeks() {
         fun cue(i: Int) = Cue(i.toDouble(), i + 1.0, "Line $i")
         val current = cue(500)
@@ -59,7 +96,7 @@ class ScriptReaderViewTest {
         var active by mutableIntStateOf(cues.indexOf(current))
         compose.setContent {
             Box(Modifier.size(320.dp, 220.dp)) {
-                ScriptReaderView(cues, active) { active = cues.indexOf(it) }
+                ScriptReaderView(cues, active, true, {}) { active = cues.indexOf(it) }
             }
         }
         fun top(text: String) = compose.onNodeWithText(text).assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top

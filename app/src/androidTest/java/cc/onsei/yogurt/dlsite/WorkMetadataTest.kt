@@ -258,6 +258,42 @@ class WorkMetadataTest {
         }
     }
 
+    @Test fun productCoverFallsBackAndSurvivesRescan() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(app, YogurtDatabase::class.java).build()
+        val root = java.nio.file.Files.createTempDirectory(app.cacheDir.toPath(), "covers").toFile()
+        try {
+            val album = root.resolve(rj).apply { mkdir() }
+            album.resolve("01.wav").createNewFile()
+            val title = album.resolve("Title.jpg").apply { createNewFile() }
+            album.resolve("001-bonus.jpg").createNewFile()
+            val localUri = android.net.Uri.fromFile(title).toString()
+            val library = LibraryRepository(db)
+            assertEquals(localUri, library.importFromDirectory(app, album).getOrThrow().coverUri)
+
+            val url = "//img.dlsite.jp/mock_main.jpg"
+            fun product(image: String) = parseProduct(rj, """[{"workno":"$rj","work_name":"Test","image_main":{"url":"$image"}}]""")
+            assertNull(product("//unrelated.example/sample.jpg").coverUrl)
+            var online = false
+            val cached = "file:///product-cover"
+            val metadata = WorkMetadataRepository(db, cacheCover = { requested ->
+                assertEquals("https:$url", requested)
+                if (!online) throw IOException()
+                cached
+            }) { _, _ -> product(url) }
+            metadata.refresh(rj, "ja_JP")
+            assertEquals(localUri, db.workDao().getWorkById(rj)!!.coverUri)
+            online = true
+            metadata.refresh(rj, "ja_JP")
+            val rescanned = library.importFromDirectory(app, album).getOrThrow()
+            assertEquals(cached, rescanned.coverUri)
+            assertEquals(localUri, rescanned.localCoverUri)
+            online = false
+            metadata.refresh(rj, "ja_JP", force = true)
+            assertEquals(cached, db.workDao().getWorkById(rj)!!.coverUri)
+        } finally { db.close(); root.deleteRecursively() }
+        Unit
+    }
+
     @Test fun publicProductOnDevice() = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("liveMetadata") == "true")
         val db = Room.inMemoryDatabaseBuilder(app, YogurtDatabase::class.java).build()
@@ -274,6 +310,10 @@ class WorkMetadataTest {
             assertEquals(LookupResult.Ready, withTimeout(20000) { imported.await() })
             val details = db.workMetadataDao().observe(rj).first()!!
             assertEquals("末期偶想", details.work.circleName)
+            val cover = android.net.Uri.parse(requireNotNull(details.work.dlsiteCoverUri))
+            app.contentResolver.openInputStream(cover).use {
+                assertNotNull(android.graphics.BitmapFactory.decodeStream(it))
+            }
             assertEquals(rj, details.work.dlsiteWorkId)
             assertNotEquals(rj, details.work.title)
             assertTrue(WorkCredit(rj, "book387", DLSITE_TRANSLATOR) in details.credits)

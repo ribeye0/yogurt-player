@@ -88,7 +88,7 @@ import kotlinx.coroutines.withContext
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen() {
+internal fun SettingsScreen(directories: DirectorySettingsModel) {
     val preferencesRepo = YogurtApplication.instance.preferencesRepository
     val pages = listOf(R.string.settings_appearance, R.string.work_directories, R.string.audio_playback,
         R.string.sleep_timer, R.string.downloads_network, R.string.settings_about)
@@ -305,7 +305,7 @@ fun SettingsScreen() {
                         }
 
                         R.string.work_directories -> {
-                            SaltSettingsGroup { WorkDirectorySettings() }
+                            SaltSettingsGroup { WorkDirectorySettings(directories) }
                             SaltSettingsGroup {
                                 val filterLabel = if (filterShortAudioSeconds <= 0) stringResource(R.string.filter_off) else stringResource(R.string.time_seconds, filterShortAudioSeconds)
                                 SaltSelectSettingItem(

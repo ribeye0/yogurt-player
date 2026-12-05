@@ -59,20 +59,46 @@ internal fun folderLabel(context: Context, uri: Uri): String {
 
 internal class WorkDirectories(private val context: Context) {
     private val rootsKey = stringSetPreferencesKey("work_scan_roots")
+    private val removedRootsKey = stringSetPreferencesKey("removed_work_scan_roots")
     private val downloadKey = stringPreferencesKey("dlsite_download_directory")
+    private val rootsLock = Mutex()
     val roots = context.dataStore.data.map { it[rootsKey].orEmpty() }
     val downloadFolder = context.dataStore.data.map { it[downloadKey]?.let(Uri::parse) ?: defaultDownloadTree }
 
     suspend fun addRoot(uri: Uri) = withContext(Dispatchers.IO) {
         persistLibraryAccess(context, uri)
         folderChildren(context.contentResolver, uri)
-        context.dataStore.edit { it[rootsKey] = it[rootsKey].orEmpty() + uri.toString() }
+        rootsLock.withLock {
+            context.dataStore.edit {
+                it[rootsKey] = it[rootsKey].orEmpty() + uri.toString()
+                it[removedRootsKey] = it[removedRootsKey].orEmpty() - uri.toString()
+            }
+        }
         Unit
     }
 
-    suspend fun removeRoot(uri: String) {
-        context.dataStore.edit { it[rootsKey] = it[rootsKey].orEmpty() - uri }
-        // Indexed tracks, sidecars or an active download may still use this grant.
+    // Recheck under the same lock as removal so an in-flight scan cannot add a work back.
+    suspend fun <T : Any> whileSelected(root: String, action: suspend () -> T): T? = rootsLock.withLock {
+        if (root in roots.first()) action() else null
+    }
+
+    suspend fun removeRoot(uri: String, library: LibraryRepository) = rootsLock.withLock {
+        val selected = roots.first()
+        if (uri in selected) {
+            val remaining = selected - uri
+            // Persist the removal before touching the index so a later rescan can finish it.
+            context.dataStore.edit {
+                it[rootsKey] = remaining
+                it[removedRootsKey] = it[removedRootsKey].orEmpty() + uri
+            }
+            library.removeWorksUnderRoot(context, Uri.parse(uri), remaining.map(Uri::parse))
+        }
+    }
+
+    suspend fun reconcile(library: LibraryRepository, approved: Set<ScanReviewItem> = emptySet()): ScanCleanup = rootsLock.withLock {
+        val prefs = context.dataStore.data.first()
+        library.reconcileScanSources(context, prefs[rootsKey].orEmpty().map(Uri::parse),
+            prefs[removedRootsKey].orEmpty().map(Uri::parse), prefs[downloadKey]?.let(Uri::parse) ?: defaultDownloadTree, approved)
     }
 
     suspend fun resetDownloadFolder() {

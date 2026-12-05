@@ -2,9 +2,10 @@
     <string name="work_directories">作品フォルダ</string>
     <string name="add_work_directory">スキャンするフォルダを追加</string>
     <string name="work_directory_hint">各サブフォルダを一つの作品として読み込みます。RJ 作品のフォルダも直接選べます。</string>
-    <string name="remove_work_directory">%1$s をスキャン対象から外す</string>
+    <string name="remove_work_directory">%1$s とその作品をライブラリから外す</string>
     <string name="work_scanning">作品をスキャン中…</string>
-    <string name="scan_roots_hint">新しい作品を探してトラックを更新します。フォルダを外しても取り込み済みの作品は残ります。</string>
+    <string name="scan_roots_hint">新しい作品を探してトラックを更新します。</string>
+    <string name="remove_scan_root_hint">スキャン対象からフォルダを外すと、その中の作品もライブラリから外れます。端末のファイルは残ります。</string>
     <string name="dl_folder">DLsite のダウンロード先</string>
     <string name="dl_default_folder">既定の保存先（%1$s）に戻す</string>
     <string name="folder_access_failed">フォルダにアクセスできません。選び直してください。</string>
@@ -17,4 +18,15 @@
     <string name="no_work_directories">スキャン対象のフォルダがありません</string>
     <string name="remove_scan_root">外す</string>
     <string name="directory_remove_failed">変更を保存できませんでした。もう一度お試しください。</string>
+    <string name="scan_reconciling">ライブラリの登録内容を確認中…</string>
+    <string name="scan_current_root">フォルダ %1$d／%2$d · %3$s</string>
+    <string name="scan_folder_count">このフォルダの %1$d／%2$d 件を確認済み</string>
+    <string name="scan_removed_count">作品を %1$d 件削除しました。</string>
+    <string name="scan_hide">閉じる</string>
+    <string name="scan_review">対象フォルダ外の作品を確認（%1$d 件）</string>
+    <string name="scan_review_hint">以前スキャン対象から外したフォルダの作品を選択してください。端末のファイルは残ります。</string>
+    <string name="scan_remove_selected">選択した %1$d 件を外す</string>
+    <string name="excluded_folders">除外フォルダを追加</string>
+    <string name="excluded_folders_hint">このフォルダとサブフォルダの音声をライブラリに表示しません。除外を解除すると再び表示されます。</string>
+    <string name="remove_exclusion">%1$s の除外を解除</string>
 </resources>

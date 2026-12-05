@@ -28,6 +28,7 @@
     <string name="settings_wifi_only_desc">僅在連接 Wi-Fi 時下載作品和應用程式更新。</string>
     <string name="settings_about">關於</string>
     <string name="settings_onsei_desc">由 onsei.cc 開發的開源音聲工具。</string>
+    <string name="script_follow_playback">跟隨播放</string>
     <string name="player_open_script">開啟同步台本</string>
     <string name="settings_privacy_mode">隱私模式</string>
     <string name="settings_privacy_mode_desc">在鎖定畫面、系統通知與藍牙裝置上隱藏作品名稱、社團與封面。</string>

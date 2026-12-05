@@ -2,9 +2,10 @@
     <string name="work_directories">Work folders</string>
     <string name="add_work_directory">Add scan folder</string>
     <string name="work_directory_hint">Each subfolder is imported as one work. You can also select an RJ work folder directly.</string>
-    <string name="remove_work_directory">Stop scanning %1$s</string>
+    <string name="remove_work_directory">Remove %1$s and its works from the library</string>
     <string name="work_scanning">Scanning work folders…</string>
-    <string name="scan_roots_hint">Find new works and update tracks. Removing a folder keeps works already in your library.</string>
+    <string name="scan_roots_hint">Find new works and update tracks.</string>
+    <string name="remove_scan_root_hint">Removing a scan folder also removes its works from the library. Files stay on your device.</string>
     <string name="dl_folder">DLsite download folder</string>
     <string name="dl_default_folder">Restore default (%1$s)</string>
     <string name="folder_access_failed">Cannot access this folder. Select it again.</string>
@@ -17,4 +18,15 @@
     <string name="no_work_directories">No scan folders selected</string>
     <string name="remove_scan_root">Remove</string>
     <string name="directory_remove_failed">Could not save the change. Try again.</string>
+    <string name="scan_reconciling">Checking library entries…</string>
+    <string name="scan_current_root">Folder %1$d of %2$d · %3$s</string>
+    <string name="scan_folder_count">Checked %1$d of %2$d entries in this folder</string>
+    <string name="scan_removed_count">Removed %1$d works.</string>
+    <string name="scan_hide">Hide</string>
+    <string name="scan_review">Review works outside selected folders (%1$d)</string>
+    <string name="scan_review_hint">Select any works from folders you previously removed. Their files will stay on your device.</string>
+    <string name="scan_remove_selected">Remove selected (%1$d)</string>
+    <string name="excluded_folders">Add excluded folder</string>
+    <string name="excluded_folders_hint">Hide audio in this folder and all its subfolders from the library. Removing an exclusion makes the tracks visible again.</string>
+    <string name="remove_exclusion">Remove %1$s from excluded folders</string>
 </resources>

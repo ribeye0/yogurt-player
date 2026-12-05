@@ -28,6 +28,7 @@
     <string name="settings_wifi_only_desc">作品とアプリの更新は Wi-Fi 接続時のみダウンロードします。</string>
     <string name="settings_about">アプリについて</string>
     <string name="settings_onsei_desc">onsei.ccによるオープンソース音声作品ツール。</string>
+    <string name="script_follow_playback">再生位置に追従</string>
     <string name="player_open_script">台本を開く</string>
     <string name="settings_privacy_mode">プライバシーモード</string>
     <string name="settings_privacy_mode_desc">ロック画面、通知、Bluetooth 機器で作品名、サークル名、カバー画像を非表示にします。</string>

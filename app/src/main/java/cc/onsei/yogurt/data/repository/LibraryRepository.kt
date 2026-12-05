@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract as Docs
 import androidx.room.withTransaction
+import cc.onsei.yogurt.data.db.ExcludedFolder
 import cc.onsei.yogurt.data.db.WorkAttachment
 import cc.onsei.yogurt.data.db.voiceRoles
 import cc.onsei.yogurt.data.db.YogurtDatabase
@@ -25,7 +26,12 @@ internal class NoSupportedAudio : IllegalArgumentException("No supported audio f
 
 class LibrarySourceConflict(val workId: String, val existing: String, val incoming: String) : Exception()
 
-data class RescanResult(val scanned: Int, val failed: Int, val skippedSources: Int = 0)
+data class RescanResult(val scanned: Int, val failed: Int, val skippedSources: Int = 0, val removed: Int = 0)
+
+internal data class ScanReviewItem(val id: String, val title: String, val source: String)
+internal data class ScanCleanup(val removed: Int = 0, val review: List<ScanReviewItem> = emptyList())
+internal data class ScanProgress(val rootName: String, val rootIndex: Int, val rootCount: Int,
+    val completed: Int = 0, val total: Int = 0, val workName: String? = null)
 
 /**
  * Repository managing voice works and audio tracks in the local library.
@@ -55,7 +61,29 @@ class LibraryRepository(
         }
     }
 
-    fun getAllWorks(): Flow<List<Work>> = workDao.getAllWorks()
+    fun getAllWorks(): Flow<List<Work>> = workDao.visibleWorks()
+
+    private val exclusions = database.exclusionDao()
+    internal val excludedFolders = exclusions.folders()
+
+    internal suspend fun setFolderExcluded(context: Context, folder: Uri, exclude: Boolean): Set<Long> = withContext(Dispatchers.IO) {
+        importLock.withLock {
+            val current = excludedFolders.first()
+            val updated = if (exclude) current.toSet() + folder.toString() else current.toSet() - folder.toString()
+            if (current.toSet() == updated) return@withLock emptySet()
+            val roots = updated.map(Uri::parse)
+            val changes = exclusions.audio().filter { track ->
+                roots.any { locationUnderRoot(context, it, track.fileUri) } != track.excluded
+            }
+            database.withTransaction {
+                if (exclude) exclusions.add(ExcludedFolder(folder.toString())) else exclusions.remove(folder.toString())
+                changes.groupBy { !it.excluded }.forEach { (hidden, rows) ->
+                    rows.chunked(800).forEach { batch -> exclusions.setExcluded(batch.map { it.id }, hidden) }
+                }
+            }
+            changes.filterNot { it.excluded }.mapTo(HashSet()) { it.id }
+        }
+    }
 
     fun trackCounts() = trackDao.countsByWork()
 
@@ -90,9 +118,47 @@ class LibraryRepository(
         workDao.deleteWork(work)
     }
 
+    internal suspend fun removeWorksUnderRoot(context: Context, root: Uri, remaining: List<Uri>) = withContext(Dispatchers.IO) {
+        importLock.withLock {
+            val removed = workDao.getAllWorks().first().filter { work ->
+                work.isUnderRoot(context, root) && remaining.none { work.isUnderRoot(context, it, keepIfUnknown = true) }
+            }
+            workDao.deleteWorks(removed)
+        }
+    }
+
+    internal suspend fun reconcileScanSources(context: Context, selected: List<Uri>, retired: List<Uri>,
+        downloadFolder: Uri, approved: Set<ScanReviewItem>): ScanCleanup = withContext(Dispatchers.IO) {
+        importLock.withLock {
+            val downloads = database.downloadDao().all().associateBy { it.workId }
+            val removed = mutableListOf<Work>()
+            val review = mutableListOf<ScanReviewItem>()
+            for (work in workDao.getAllWorks().first()) {
+                val location = work.localPath ?: continue
+                if (selected.any { work.isUnderRoot(context, it, keepIfUnknown = true) }) continue
+                if (retired.any { work.isUnderRoot(context, it) }) {
+                    removed += work
+                    continue
+                }
+                val source = Uri.parse(location)
+                if (source.scheme != "content" || !Docs.isTreeUri(source)) continue
+                val destination = downloads[work.dlsiteWorkId ?: work.id]?.destination?.let(Uri::parse)
+                if (work.isUnderRoot(context, downloadFolder) || work.isUnderRoot(context, defaultDownloadTree) ||
+                    (destination != null && work.isUnderRoot(context, destination))) continue
+                val item = ScanReviewItem(work.id, work.title, location)
+                // A non-product child under a parent grant could only have come from the multi-work scanner.
+                val scannedChild = work.id.startsWith("local_") && work.dlsiteWorkId == null &&
+                    documentId(source) != Docs.getTreeDocumentId(source)
+                if (scannedChild || item in approved) removed += work else review += item
+            }
+            workDao.deleteWorks(removed)
+            ScanCleanup(removed.size, review.sortedBy { it.title })
+        }
+    }
+
     /** Include SAF selections as well as downloaded works discovered in app storage. */
     suspend fun rescan(context: Context): RescanResult = withContext(Dispatchers.IO) {
-        val sources = getAllWorks().first().mapNotNull { it.localPath }.toMutableSet()
+        val sources = workDao.getAllWorks().first().mapNotNull { it.localPath }.toMutableSet()
         val library = context.getExternalFilesDir(null)?.resolve("library")
         var failures = 0
         if (library != null && library.isDirectory) {
@@ -115,23 +181,26 @@ class LibraryRepository(
     }
 
     /** Each immediate child is one work. A selected RJ folder is itself a work. */
-    internal suspend fun scanRoots(context: Context, roots: Set<String>, isSelected: suspend (String) -> Boolean): RescanResult = withContext(Dispatchers.IO) {
-        val known = getAllWorks().first().mapNotNull { it.localPath }.filter { it.startsWith("content://") }
+    internal suspend fun scanRoots(context: Context, roots: Set<String>, directories: WorkDirectories,
+        onProgress: (ScanProgress) -> Unit = {}): RescanResult = withContext(Dispatchers.IO) {
+        val known = workDao.getAllWorks().first().mapNotNull { it.localPath }.filter { it.startsWith("content://") }
             .map(Uri::parse).filter(Docs::isTreeUri).associateBy { it.authority to documentId(it) }
         val visited = mutableSetOf<Pair<String?, String>>()
         var scanned = 0
         var failed = 0
         var skipped = 0
-        for (root in roots.sorted()) {
+        rootLoop@ for ((rootIndex, root) in roots.sorted().withIndex()) {
             try {
-                if (!isSelected(root)) continue
+                if (root !in directories.roots.first()) continue
                 val uri = Uri.parse(root)
+                val rootProgress = ScanProgress(folderLabel(context, uri), rootIndex + 1, roots.size)
+                onProgress(rootProgress)
                 val name = documentName(context.contentResolver, treeDocument(uri)) ?: throw java.io.IOException()
-                val works = if (workFolderId.containsMatchIn(name)) listOf(uri) else
+                val works = if (workFolderId.containsMatchIn(name)) listOf(FolderChild(uri, name, true)) else
                     folderChildren(context.contentResolver, uri).filter { it.directory && !it.name.startsWith(".yogurt-") }
-                        .map { it.uri }
-                for (child in works) {
-                    if (!isSelected(root)) break
+                for ((index, entry) in works.withIndex()) {
+                    onProgress(rootProgress.copy(completed = index, total = works.size, workName = entry.name))
+                    val child = entry.uri
                     val key = child.authority to documentId(child)
                     if (!visited.add(key)) continue
                     val existing = known[key]
@@ -140,7 +209,9 @@ class LibraryRepository(
                         context.checkUriPermission(treeDocument(it), android.os.Process.myPid(), android.os.Process.myUid(),
                             android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
                     } ?: child
-                    val result = importFromFolder(context, source, replaceSource = existing?.toString())
+                    val result = directories.whileSelected(root) {
+                        importFromFolder(context, source, replaceSource = existing?.toString())
+                    } ?: continue@rootLoop
                     when (result.exceptionOrNull()) {
                         null -> scanned++
                         is NoSupportedAudio -> Unit
@@ -148,6 +219,7 @@ class LibraryRepository(
                         else -> failed++
                     }
                 }
+                onProgress(rootProgress.copy(completed = works.size, total = works.size))
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { failed++ }
         }
@@ -217,10 +289,14 @@ class LibraryRepository(
         val scan = scanLibrary(source.files) { file ->
             GeneratedVtt.isExport(file.name) { context.contentResolver.openInputStream(Uri.parse(file.uri)) }
         }
-        return database.withTransaction { applyScan(source, scan, title, replaceSource) }
+        val roots = excludedFolders.first().map(Uri::parse)
+        val excludedUris = if (roots.isEmpty()) emptySet() else scan.tracks.mapNotNullTo(HashSet()) { track ->
+            track.audio.uri.takeIf { location -> roots.any { locationUnderRoot(context, it, location) } }
+        }
+        return database.withTransaction { applyScan(source, scan, title, replaceSource, excludedUris) }
     }
 
-    private suspend fun applyScan(source: LibrarySource, scan: LibraryScan, title: String?, replaceSource: String?): Work {
+    private suspend fun applyScan(source: LibrarySource, scan: LibraryScan, title: String?, replaceSource: String?, excludedUris: Set<String>): Work {
         val dlsiteId = WorkIdParser.parse(source.name) ?: workFolderId.find(source.name)?.value?.uppercase()
         val previous = workDao.findBySource(source.location) ?: dlsiteId?.let { workDao.findByProduct(it) }
             ?: replaceSource?.takeIf { sameFolderDocument(it, source.location) }?.let { workDao.findBySource(it) }
@@ -232,7 +308,7 @@ class LibraryRepository(
         val work = previous ?: Work(id = dlsiteId ?: "local_${UUID.randomUUID()}", title = title ?: source.name,
             dlsiteWorkId = dlsiteId, workType = "SOU")
         val scannedWork = work.copy(title = if (work.dlsiteTitle == null) title ?: work.title else work.title,
-            dlsiteWorkId = work.dlsiteWorkId ?: dlsiteId, localPath = source.location, coverUri = scan.cover?.uri,
+            dlsiteWorkId = work.dlsiteWorkId ?: dlsiteId, localPath = source.location, localCoverUri = scan.cover?.uri,
             allAudioFilesIndexed = true, attachmentsIndexed = true, folderKey = source.folder.key, folderName = source.folder.name)
         if (previous == null) workDao.insertWork(scannedWork)
 
@@ -251,7 +327,7 @@ class LibraryRepository(
             val existing = recordFor(audio)
             val track = (existing ?: Track(workId = work.id, title = audio.stem, fileUri = audio.uri)).copy(
                 title = audio.stem, fileUri = audio.uri, trackNumber = index + 1,
-                subtitleUri = item.subtitle?.uri, scanPath = scanPath(audio), available = true,
+                subtitleUri = item.subtitle?.uri, scanPath = scanPath(audio), available = true, excluded = audio.uri in excludedUris,
                 subtitleIdentityUri = existing?.subtitleIdentityUri ?: existing?.fileUri?.takeIf { it != audio.uri },
             )
             if (existing != null) {

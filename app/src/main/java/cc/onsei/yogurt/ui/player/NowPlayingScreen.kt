@@ -62,6 +62,7 @@ import cc.onsei.yogurt.R
 import cc.onsei.yogurt.translation.SubtitleSource
 import cc.onsei.yogurt.translation.TranslationPhase
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -90,6 +91,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -123,6 +128,8 @@ fun NowPlayingScreen(
     val haptic = LocalHapticFeedback.current
     val state by playbackManager.playerState.collectAsState()
     val preferencesRepo = YogurtApplication.instance.preferencesRepository
+    val followTranscript by preferencesRepo.followTranscript.collectAsState(initial = null)
+    val scope = rememberCoroutineScope()
     val isAmbientGlow by preferencesRepo.isAmbientGlow.collectAsState(initial = true)
     val isKeepScreenOn by preferencesRepo.isKeepScreenOn.collectAsState(initial = false)
     val seekStepSeconds by preferencesRepo.seekStepSeconds.collectAsState(initial = 10)
@@ -328,8 +335,10 @@ fun NowPlayingScreen(
                     ) {
                         if (isReadingMode && !captionsHidden) {
                             key(track?.id, track?.fileUri, translation.source, translation.task) {
-                                ScriptReaderView(state.cues, state.activeCueIndex) { cue ->
-                                    playbackManager.seekTo((cue.startSeconds * 1000).toLong())
+                                followTranscript?.let { follow ->
+                                    ScriptReaderView(state.cues, state.activeCueIndex, follow,
+                                        onFollowChange = { enabled -> scope.launch { preferencesRepo.setFollowTranscript(enabled) } },
+                                        onCueClick = { cue -> playbackManager.seekTo((cue.startSeconds * 1000).toLong()) })
                                 }
                             }
                         } else {
@@ -1101,8 +1110,35 @@ internal fun PlayerCaption(text: String?, generated: Boolean, onClick: () -> Uni
 internal fun ScriptReaderView(
     cues: List<Cue>,
     activeCueIndex: Int,
+    followPlayback: Boolean,
+    onFollowChange: (Boolean) -> Unit,
     onCueClick: (Cue) -> Unit,
 ) {
+    Column(Modifier.fillMaxSize()) {
+        Surface(
+            checked = followPlayback,
+            onCheckedChange = onFollowChange,
+            modifier = Modifier.align(Alignment.End).semantics { role = Role.Button },
+            shape = CircleShape,
+            color = if (followPlayback) YogurtPrimaryDark else Color.Transparent,
+            contentColor = if (followPlayback) Color.Black else Color.White,
+            border = if (followPlayback) null else BorderStroke(1.dp, Color.White.copy(alpha = 0.65f)),
+        ) {
+            Row(
+                Modifier.heightIn(min = 36.dp).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (followPlayback) Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.script_follow_playback), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        ScriptLines(cues, activeCueIndex, followPlayback, onCueClick)
+    }
+}
+
+@Composable
+private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Boolean, onCueClick: (Cue) -> Unit) {
     if (cues.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
@@ -1133,8 +1169,8 @@ internal fun ScriptReaderView(
         }
     }
     val activeKey = rowKeys.getOrNull(activeCueIndex)
-    LaunchedEffect(activeKey) {
-        if (activeKey == null) return@LaunchedEffect
+    LaunchedEffect(followPlayback, activeKey) {
+        if (!followPlayback || activeKey == null) return@LaunchedEffect
         val layout = listState.layoutInfo
         val row = layout.visibleItemsInfo.firstOrNull { it.key == activeKey }
         if (row == null || row.offset < layout.viewportStartOffset || row.offset + row.size > layout.viewportEndOffset) {
@@ -1146,7 +1182,7 @@ internal fun ScriptReaderView(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 32.dp)
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 32.dp)
     ) {
         itemsIndexed(cues, key = { index, _ -> rowKeys[index] }) { index, cue ->
             val isActive = index == activeCueIndex
