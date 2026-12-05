@@ -23,6 +23,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import cc.onsei.yogurt.YogurtApplication
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -36,36 +37,47 @@ internal suspend fun observeDesktopSubtitles(app: YogurtApplication) {
         val window = DesktopSubtitleWindow(app)
         val foreground = ProcessLifecycleOwner.get().lifecycle.currentStateFlow
             .map { it.isAtLeast(Lifecycle.State.STARTED) }.distinctUntilChanged()
-        val caption = app.playbackManager.playerState.map { state ->
-            if (state.isPlaying) state.cues.getOrNull(state.activeCueIndex)?.text else null
-        }.distinctUntilChanged()
+        val power = app.getSystemService(PowerManager::class.java)
+        val keyguard = app.getSystemService(KeyguardManager::class.java)
         try {
-            combine(caption, foreground, unlockedScreen(app)) { text, visible, unlocked ->
-                text.takeIf { !visible && unlocked }
-            }.distinctUntilChanged().collect { window.show(it) }
+            desktopCaptionUpdates(app.playbackManager.playerState, foreground, screenChanges(app)) {
+                power.isInteractive && !keyguard.isKeyguardLocked
+            }.collect(window::show)
         } finally {
             window.show(null)
         }
     }
 }
 
-private fun unlockedScreen(context: Context) = callbackFlow {
-    val power = context.getSystemService(PowerManager::class.java)
-    val keyguard = context.getSystemService(KeyguardManager::class.java)
-    fun refresh() { trySend(power.isInteractive && !keyguard.isKeyguardLocked) }
+internal fun desktopCaptionUpdates(
+    playback: Flow<PlayerState>,
+    foreground: Flow<Boolean>,
+    screenChanges: Flow<Unit>,
+    isUnlocked: () -> Boolean,
+): Flow<String?> {
+    // USER_PRESENT can arrive before Keyguard finishes dismissing. Recheck even for a long,
+    // unchanged cue using the existing playback clock, without starting another timer.
+    val updates = playback.map { state ->
+        if (state.isPlaying) state.cues.getOrNull(state.activeCueIndex)?.let { it.text to state.positionMs / 1000 }
+        else null
+    }.distinctUntilChanged()
+    return combine(updates, foreground, screenChanges) { update, visible, _ ->
+        update?.first?.takeIf { !visible && isUnlocked() }
+    }
+}
+
+private fun screenChanges(context: Context): Flow<Unit> = callbackFlow {
     val receiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_OFF) trySend(false) else refresh()
-        }
+        override fun onReceive(context: Context, intent: Intent) { trySend(Unit) }
     }
     val filter = IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
         addAction(Intent.ACTION_SCREEN_ON)
         addAction(Intent.ACTION_USER_PRESENT)
     }
     ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-    refresh()
+    trySend(Unit)
     awaitClose { context.unregisterReceiver(receiver) }
-}.distinctUntilChanged()
+}
 
 private class DesktopSubtitleWindow(app: Context) {
     private val display = app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
@@ -90,7 +102,6 @@ private class DesktopSubtitleWindow(app: Context) {
         title = "Yogurt desktop subtitles"
         gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         verticalMargin = 0.09f
-        horizontalMargin = 0.04f
         // A non-touchable overlay must stay within the system opacity limit for taps to pass through.
         alpha = if (Build.VERSION.SDK_INT >= 31) minOf(0.8f,
             context.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch) else 0.8f
@@ -106,8 +117,9 @@ private class DesktopSubtitleWindow(app: Context) {
             }
             return
         }
-        label.maxWidth = minOf(dp(640), (context.resources.displayMetrics.widthPixels * 0.92f).roundToInt())
-        label.text = text
+        val widthLimit = minOf(dp(640), (context.resources.displayMetrics.widthPixels * 0.92f).roundToInt())
+        if (label.maxWidth != widthLimit) label.maxWidth = widthLimit
+        if (label.text != text) label.text = text
         if (!added) {
             try {
                 windows.addView(label, params)

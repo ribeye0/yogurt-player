@@ -1,6 +1,9 @@
 package cc.onsei.yogurt.playback
 
+import android.app.KeyguardManager
 import android.content.Intent
+import android.os.ParcelFileDescriptor
+import android.graphics.Point
 import android.provider.Settings
 import android.view.inspector.WindowInspector
 import android.widget.TextView
@@ -15,6 +18,7 @@ import java.nio.ByteOrder
 import java.nio.file.Files
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -49,6 +53,20 @@ class DesktopSubtitlesTest {
                 }
             }
         }
+        fun shell(command: String) {
+            ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use {
+                it.readBytes()
+            }
+        }
+        suspend fun assertCentered() = withContext(Dispatchers.Main) {
+            val overlay = WindowInspector.getGlobalWindowViews().filterIsInstance<TextView>().single { it.isShown }
+            val position = IntArray(2)
+            overlay.getLocationOnScreen(position)
+            val screen = Point()
+            @Suppress("DEPRECATION")
+            overlay.display.getRealSize(screen)
+            assertEquals(screen.x / 2.0, position[0] + overlay.width / 2.0, 1.0)
+        }
         try {
             app.preferencesRepository.setDesktopSubtitles(true)
             withContext(Dispatchers.Main) { manager.playWork(work, tracks) }
@@ -61,6 +79,19 @@ class DesktopSubtitlesTest {
             caption(null)
             withContext(Dispatchers.Main) { manager.controller!!.seekTo(36_000) }
             caption("A ending")
+            val secure = app.getSystemService(KeyguardManager::class.java).isDeviceSecure
+            // A secure device requires an external unlock. Opt in only when a tester is present.
+            if (!secure || InstrumentationRegistry.getArguments().getString("testSecureUnlock") == "true") {
+                try {
+                    shell("input keyevent KEYCODE_SLEEP")
+                    caption(null)
+                } finally {
+                    shell("input keyevent KEYCODE_WAKEUP")
+                    if (!secure) shell("wm dismiss-keyguard")
+                }
+                caption("A ending")
+            }
+            assertCentered()
             withContext(Dispatchers.Main) { manager.controller!!.pause() }
             caption(null)
             withContext(Dispatchers.Main) { manager.controller!!.play() }
@@ -75,9 +106,7 @@ class DesktopSubtitlesTest {
             caption(null)
             app.preferencesRepository.setDesktopSubtitles(true)
             caption("B opening")
-            instrumentation.uiAutomation.executeShellCommand("am start -n cc.onsei.yogurt/.MainActivity").use {
-                android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes()
-            }
+            shell("am start -n cc.onsei.yogurt/.MainActivity")
             caption(null)
             assertTrue(manager.playerState.value.isPlaying)
         } finally {
