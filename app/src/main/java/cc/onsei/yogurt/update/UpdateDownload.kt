@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import androidx.core.content.FileProvider
 import cc.onsei.yogurt.R
 import java.io.File
@@ -37,20 +38,26 @@ internal class UpdateDownload(
             .setTitle(context.getString(R.string.update_download_version, release.version))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
         if (wifiOnly) request.setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI)
-        // Persist the destination before enqueue. It also identifies the system job after process death.
-        check(prefs.edit().putString("release", release.encode()).commit())
-        manager.enqueue(request)
+        // Save the release first so a process death during enqueue can still be recovered.
+        check(prefs.edit().putString("release", release.encode()).remove("download_id").commit())
+        val id = manager.enqueue(request)
+        if (!prefs.edit().putLong("download_id", id).commit()) {
+            manager.remove(id)
+            throw IOException("Cannot save update download ID")
+        }
     }
 
     fun transfer(release: UpdateRelease): Transfer? {
-        val target = Uri.fromFile(destination(release)).toString()
-        manager.query(DownloadManager.Query()).use { rows ->
+        val id = prefs.getLong("download_id", -1L)
+        val query = DownloadManager.Query()
+        if (id != -1L) query.setFilterById(id)
+        manager.query(query).use { rows ->
             while (rows.moveToNext()) {
-                if (rows.getString(rows.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)) == target) {
-                    fun number(column: String) = rows.getLong(rows.getColumnIndexOrThrow(column))
-                    return Transfer(number(DownloadManager.COLUMN_ID), number(DownloadManager.COLUMN_STATUS).toInt(),
-                        number(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                }
+                // Older releases only saved metadata. The request URL exists even before Android creates the file.
+                if (id == -1L && rows.getString(rows.getColumnIndexOrThrow(DownloadManager.COLUMN_URI)) != downloadUrl(release)) continue
+                fun number(column: String) = rows.getLong(rows.getColumnIndexOrThrow(column))
+                return Transfer(number(DownloadManager.COLUMN_ID), number(DownloadManager.COLUMN_STATUS).toInt(),
+                    number(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
             }
         }
         return null
@@ -61,18 +68,19 @@ internal class UpdateDownload(
         destination(release).delete()
         verified.delete()
         stagingFile.delete()
-        check(prefs.edit().remove("release").commit())
+        check(prefs.edit().remove("release").remove("download_id").commit())
     }
 
-    fun verify(release: UpdateRelease) {
+    fun verify(release: UpdateRelease, downloadId: Long?) {
         val apk = verified
         val staging = stagingFile
         apk.parentFile?.mkdirs()
         try {
-            val source = destination(release)
-            require(source.length() == release.size)
             val digest = MessageDigest.getInstance("SHA-256")
-            source.inputStream().use { input ->
+            val source = if (downloadId != null) ParcelFileDescriptor.AutoCloseInputStream(manager.openDownloadedFile(downloadId))
+                else destination(release).inputStream()
+            source.use { input ->
+                require(input.channel.size() == release.size)
                 java.security.DigestInputStream(input, digest).use { hashed ->
                     staging.outputStream().use { output -> require(hashed.copyTo(output) == release.size) }
                 }
@@ -97,7 +105,7 @@ internal class UpdateDownload(
     }
 
     fun installIntent(release: UpdateRelease): Intent {
-        if (!verified.isFile || verified.length() != release.size) verify(release)
+        if (!verified.isFile || verified.length() != release.size) verify(release, transfer(release)?.id)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", verified)
         return Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").apply {
             clipData = ClipData.newRawUri("APK", uri)

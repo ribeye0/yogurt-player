@@ -80,7 +80,7 @@ internal class AppUpdater(
                     runTask(UpdateState.Error.INVALID_APK) {
                         withContext(Dispatchers.IO) {
                             try {
-                                store.verify(release)
+                                store.verify(release, transfer.id)
                             } catch (e: Exception) {
                                 store.clear(release)
                                 throw e
