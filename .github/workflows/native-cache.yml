@@ -1,0 +1,40 @@
+name: Warm release build caches
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/actions/native-compiler-cache/**'
+      - '.github/workflows/native-cache.yml'
+      - 'app/src/main/cpp/**'
+      - 'app/build.gradle.kts'
+      - 'whisper-i8mm/build.gradle.kts'
+      - 'gradle/libs.versions.toml'
+
+permissions:
+  contents: read
+
+jobs:
+  prime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Release tags can restore caches from the default branch, but not from earlier tags.
+      - id: native
+        uses: ./.github/actions/native-compiler-cache
+      - uses: actions/setup-java@v4
+        if: steps.native.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.native.outputs.cache-hit != 'true'
+      - name: Compile release native libraries
+        if: steps.native.outputs.cache-hit != 'true'
+        run: ./gradlew :app:externalNativeBuildRelease :whisper-i8mm:externalNativeBuildRelease
+      - uses: actions/cache/save@v4
+        if: steps.native.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/yogurt-ccache
+          key: ${{ steps.native.outputs.key }}

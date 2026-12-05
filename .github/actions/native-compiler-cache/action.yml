@@ -1,0 +1,32 @@
+name: Android native compiler cache
+description: Reuse matching C and C++ objects while leaving CMake and the NDK in charge of each ABI.
+outputs:
+  key:
+    description: Exact key for saving the cache after a successful native build
+    value: ${{ steps.objects.outputs.cache-primary-key }}
+  cache-hit:
+    description: Whether the exact native input key was found
+    value: ${{ steps.objects.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - id: objects
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.cache/yogurt-ccache
+        key: yogurt-ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/src/main/cpp/**', 'app/build.gradle.kts', 'whisper-i8mm/build.gradle.kts', 'gradle/libs.versions.toml', '.github/actions/native-compiler-cache/action.yml') }}
+        restore-keys: |
+          yogurt-ccache-v1-${{ runner.os }}-${{ runner.arch }}-
+    - name: Enable ccache for both CMake compilers
+      shell: bash
+      run: |
+        if ! command -v ccache >/dev/null; then
+          sudo apt-get install -y --no-install-recommends ccache
+        fi
+        CCACHE_DIR="$HOME/.cache/yogurt-ccache" ccache --zero-stats
+        {
+          echo "CCACHE_DIR=$HOME/.cache/yogurt-ccache"
+          echo "CCACHE_COMPILERCHECK=content"
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+        } >> "$GITHUB_ENV"

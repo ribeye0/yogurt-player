@@ -22,13 +22,17 @@ jobs:
           java-version: '21'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
+        uses: gradle/actions/setup-gradle@v4
+
+      - uses: ./.github/actions/native-compiler-cache
 
       - name: Install APK signing tools
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"'
 
       - name: Build release APK for the tag
-        run: ./gradlew test :app:assembleRelease "-PyogurtVersion=${GITHUB_REF_NAME#v}"
+        run: |
+          ./gradlew test :app:assembleRelease "-PyogurtVersion=${GITHUB_REF_NAME#v}"
+          ccache --show-stats
 
       - name: Save R8 mapping for crash reports
         uses: actions/upload-artifact@v4
