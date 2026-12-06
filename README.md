@@ -13,7 +13,7 @@ Sign in to DLsite Play to listen to samples, or download, unpack, and import a p
 **[Download for Android](https://github.com/ribeye0/yogurt-player/releases)** · Android 10 or later with 64-bit app support
 
 <p align="center">
-  <img src="docs/screenshots/01_en.webp" alt="Yogurt library" width="42%">
+  <img src="docs/screenshots/01_en.webp" alt="Yogurt library" width="340">
 </p>
 
 <p align="center">

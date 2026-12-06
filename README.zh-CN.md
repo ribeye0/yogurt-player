@@ -13,7 +13,7 @@ Yogurt 是专为同人音声开发的 Android 播放器，让你可以有个独�
 **[下载 Android 版](https://github.com/ribeye0/yogurt-player/releases)** · 支持 64 位 App 的 Android 10 以上系统
 
 <p align="center">
-  <img src="docs/screenshots/01_chs.webp" alt="Yogurt 作品库" width="42%">
+  <img src="docs/screenshots/01_chs.webp" alt="Yogurt 作品库" width="340">
 </p>
 
 <p align="center">
