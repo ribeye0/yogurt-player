@@ -54,19 +54,23 @@ Tap the heart on a work to save it to your default collection. On the work's pag
 
 Open **Offline subtitles** in the player to download a model from Hugging Face or ModelScope, or import a model file you already have. Japanese transcription defaults to **51M Q6_K**. For Chinese subtitles, the translation model is all you need. It's intended for phones with a Snapdragon 8 Elite or faster.
 
-On a OnePlus 13s (Snapdragon 8 Elite), generating subtitles for one minute of audio took about **5 seconds** for Japanese with 51M Q4_0, **30–38 seconds** with 760M Q4_0, and **39–46 seconds** for Chinese translation with large-v2 Q4_0. The default Japanese model, **51M Q6_K**, was timed separately for inference alone.
+On a OnePlus 13s (Snapdragon 8 Elite), the default **51M Q6_K** took **3.7–3.8 seconds** to generate a full minute of Japanese subtitles. On the same clips, **51M Q4_0** took **2.8 seconds**. Earlier tests took about **30–38 seconds** for Japanese with 760M Q4_0 and **39–46 seconds** for Chinese translation with large-v2 Q4_0.
 
 <details>
 <summary>On-device benchmarks</summary>
 
-**Full subtitle generation.** Each run started with no saved subtitles or progress and ended when all subtitles for the clip were ready. Everything ran on the CPU, with 6 threads for whisper.cpp and 2 for FireRedVAD (ncnn). Each time is the median of four runs with alternating model order. The 760M model was tested in both comparisons.
+**Full subtitle generation.** Each run started with no saved subtitles or progress and ended when all subtitles for the clip were ready. Everything ran on the CPU, with 6 threads for whisper.cpp and 2 for FireRedVAD (ncnn). Each time is the median of four runs with alternating model order.
 
 | Comparison | Model | RJ01729385 (5:10–6:10) | RJ01761789 (1:00–2:00) |
 | --- | --- | ---: | ---: |
+| 51M quantization (v0.1.4) | 51M Q6_K (default) | 3.67 s | 3.80 s |
+| 51M quantization (v0.1.4) | 51M Q4_0 | 2.83 s | 2.83 s |
 | Japanese models | 51M Q4_0 | 4.98 s | 4.89 s |
 | Japanese models | 760M Q4_0 | 37.11 s | 37.99 s |
 | Transcription vs. translation | Japanese 760M Q4_0 | 30.3 s | 38.3 s |
 | Transcription vs. translation | Chinese large-v2 Q4_0 | 39.1 s | 45.8 s |
+
+The v0.1.4 comparison reused the same two MP3 excerpts. Both 51M variants processed the same five speech windows per clip. The earlier Japanese model comparison used four windows per clip.
 
 **Inference only.** With the model already loaded, transcribing six 10-second clips took **3.4 s with 51M Q4_0** and **4.7 s with the default 51M Q6_K** in total. These timings exclude model loading and voice activity detection.
 
