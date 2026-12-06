@@ -16,6 +16,11 @@ Yogurt 是专为同人音声开发的 Android 播放器，让你可以有个独�
   <img src="docs/screenshots/01_chs.webp" alt="Yogurt 作品库" width="340">
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/p02_ch.webp" alt="完整播放器" width="42%">
+  <img src="docs/screenshots/p02a_chs.webp" alt="作品详情与音轨目录" width="42%">
+</p>
+
 ## 安装与播放
 
 从 Releases 的 **Assets** 下载 APK，在手机上安装。在「作品库 → 添加扫描目录」选择存放多部作品的文件夹，Yogurt 会向下查找带 RJ、BJ、VJ 编号的文件夹，每部作品里的分碟和不同音频格式都会放在一起。如果某个直属子文件夹里没有作品编号，就把它当成一部本地作品。也可以直接选单部作品的 RJ 文件夹。若从 DLsite Play 下载，切到后台也会继续，下载完成后就能在作品库里找到。
@@ -54,9 +59,9 @@ $va:みもりあいの$ $tag:男性受$ $-tag:ASMR$
 字幕存在音频文件旁的 `sub/`，例如 `sub/01.wav.ja.vtt` 和 `sub/01.wav.zh.vtt`。换手机时，把音频文件和 `sub/` 一起复制过去再导入，就能直接切换日文和中文。
 
 <p align="center">
-  <img src="docs/screenshots/04_original.webp" alt="作品自带的中文字幕" width="42%">
-  <img src="docs/screenshots/04_transcribe.webp" alt="Whisper 760M Q4_0 转录的日文字幕" width="42%"><br>
-  <em>左图为作品自带的中文字幕，右图为 Whisper 760M（Q4_0）转录的日文字幕。</em>
+  <img src="docs/screenshots/p03_chs.webp" alt="作品自带的中文字幕" width="42%">
+  <img src="docs/screenshots/p04_chs.webp" alt="Whisper 转录的日文字幕" width="42%"><br>
+  <em>左图为作品自带的中文字幕，右图为 Whisper 转录的日文字幕。</em>
 </p>
 
 <details open>

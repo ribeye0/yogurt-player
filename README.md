@@ -16,6 +16,11 @@ Sign in to DLsite Play to listen to samples, or download, unpack, and import a p
   <img src="docs/screenshots/01_en.webp" alt="Yogurt library" width="340">
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/p02_en.webp" alt="Full player" width="42%">
+  <img src="docs/screenshots/p02a_en.webp" alt="Work details and audio folders" width="42%">
+</p>
+
 ## Getting started
 
 Download the APK under **Assets** on the release page and install it on your phone. In **Library → Add scan folder**, choose the folder containing your works. Yogurt looks for folders with RJ, BJ, or VJ numbers at any depth. Each one is a separate work, including all the discs and audio formats inside it. If an immediate subfolder contains no numbered work folders, Yogurt treats it as one local work. You can also select an RJ work folder directly. Downloads from DLsite Play keep running in the background and appear in your library when they're ready.
@@ -54,9 +59,9 @@ Start in the middle of a long track and Yogurt works on the lines near your play
 Generated subtitles go in a `sub/` folder beside the audio, for example `sub/01.wav.ja.vtt` and `sub/01.wav.zh.vtt`. Copy the audio and its `sub/` folder to another phone, import the work, and you can switch between Japanese and Chinese there too.
 
 <p align="center">
-  <img src="docs/screenshots/04_original.webp" alt="Chinese subtitles included with the work" width="42%">
-  <img src="docs/screenshots/04_transcribe.webp" alt="Japanese subtitles transcribed with Whisper 760M Q4_0" width="42%"><br>
-  <em>The left screenshot shows the Chinese subtitles included with the work. The right shows Japanese subtitles transcribed with Whisper 760M (Q4_0).</em>
+  <img src="docs/screenshots/p03_en.webp" alt="Chinese subtitles included with the work" width="42%">
+  <img src="docs/screenshots/p04_en.webp" alt="Japanese subtitles transcribed with Whisper" width="42%"><br>
+  <em>The left screenshot shows the Chinese subtitles included with the work. The right shows Japanese subtitles transcribed with Whisper.</em>
 </p>
 
 <details open>
