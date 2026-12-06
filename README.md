@@ -54,6 +54,26 @@ Tap the heart on a work to save it to your default collection. On the work's pag
 
 Open **Offline subtitles** in the player to download a model from Hugging Face or ModelScope, or import a model file you already have. Japanese transcription defaults to **51M Q6_K**. For Chinese subtitles, the translation model is all you need. It's intended for phones with a Snapdragon 8 Elite or faster.
 
+On a OnePlus 13s (Snapdragon 8 Elite), generating subtitles for one minute of audio took about **5 seconds** for Japanese with 51M Q4_0, **30–38 seconds** with 760M Q4_0, and **39–46 seconds** for Chinese translation with large-v2 Q4_0. The default Japanese model, **51M Q6_K**, was timed separately for inference alone.
+
+<details>
+<summary>On-device benchmarks</summary>
+
+**Full subtitle generation.** Each run started with no saved subtitles or progress and ended when all subtitles for the clip were ready. Everything ran on the CPU, with 6 threads for whisper.cpp and 2 for FireRedVAD (ncnn). Each time is the median of four runs with alternating model order. The 760M model was tested in both comparisons.
+
+| Comparison | Model | RJ01729385 (5:10–6:10) | RJ01761789 (1:00–2:00) |
+| --- | --- | ---: | ---: |
+| Japanese models | 51M Q4_0 | 4.98 s | 4.89 s |
+| Japanese models | 760M Q4_0 | 37.11 s | 37.99 s |
+| Transcription vs. translation | Japanese 760M Q4_0 | 30.3 s | 38.3 s |
+| Transcription vs. translation | Chinese large-v2 Q4_0 | 39.1 s | 45.8 s |
+
+**Inference only.** With the model already loaded, transcribing six 10-second clips took **3.4 s with 51M Q4_0** and **4.7 s with the default 51M Q6_K** in total. These timings exclude model loading and voice activity detection.
+
+**Time to the first subtitle.** In a separate test starting playback at 5:10 in RJ01729385, the first line matching the current playback position appeared after **1.27 s** with Japanese 51M Q6_K and **8.85 s** with Chinese large-v2 Q4_0 (one run each).
+
+</details>
+
 Start in the middle of a long track and Yogurt works on the lines near your playback position first. For several tracks, open their folder, tap **Folder subtitles**, and select the ones you want. Yogurt skips tracks with complete subtitles in the selected language. You can pause a batch and resume it later.
 
 Generated subtitles go in a `sub/` folder beside the audio, for example `sub/01.wav.ja.vtt` and `sub/01.wav.zh.vtt`. Copy the audio and its `sub/` folder to another phone, import the work, and you can switch between Japanese and Chinese there too.
