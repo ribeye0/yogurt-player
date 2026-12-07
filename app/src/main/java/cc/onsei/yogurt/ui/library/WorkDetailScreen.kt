@@ -275,7 +275,6 @@ internal fun WorkDetailScreen(
                                 text = stringResource(R.string.work_circle, circle),
                                 modifier = Modifier.clickable { onFilter(WorkFilter(SearchField.Circle, circle)) },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
 

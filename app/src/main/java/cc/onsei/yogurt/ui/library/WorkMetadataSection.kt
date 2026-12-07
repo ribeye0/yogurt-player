@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.SpanStyle
@@ -85,7 +86,9 @@ internal fun WorkMetadataSection(details: WorkDetails, locale: String, result: L
 private fun CreditNames(label: String, names: List<String>, onClick: (String) -> Unit) {
     if (names.isEmpty()) return
     Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    val linkStyle = TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary))
+    val linkStyle = TextLinkStyles(
+        style = SpanStyle(color = LocalContentColor.current, textDecoration = TextDecoration.None),
+    )
     val credits = buildAnnotatedString {
         names.forEachIndexed { index, name ->
             if (index > 0) append(" · ")
