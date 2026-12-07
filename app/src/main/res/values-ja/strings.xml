@@ -122,6 +122,7 @@
     <string name="model_downloads">字幕モデル</string>
     <string name="model_downloads_hint">日本語の文字起こし・中国語翻訳用のモデルをダウンロードします。</string>
     <string name="model_installed">インストール済み</string>
+    <string name="remove_download_record">ダウンロード履歴から削除</string>
     <string name="model_verifying">モデルを検証中</string>
     <string name="model_resume">ダウンロードを再開</string>
     <string name="model_remove">モデルを削除</string>

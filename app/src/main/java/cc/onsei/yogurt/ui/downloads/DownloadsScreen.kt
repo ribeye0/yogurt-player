@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -45,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import cc.onsei.yogurt.YogurtApplication
 import cc.onsei.yogurt.R
 import androidx.compose.ui.platform.LocalContext
+import cc.onsei.yogurt.translation.ModelStatus
+import cc.onsei.yogurt.translation.TranslationModel
 import cc.onsei.yogurt.translation.ModelDownloadPhase
 import cc.onsei.yogurt.translation.SubtitleModelSpec
 import cc.onsei.yogurt.download.DownloadService
@@ -62,9 +65,9 @@ fun DownloadsScreen() {
 
     val subtitles = YogurtApplication.instance.subtitles
     val modelTasks = SubtitleModelSpec.entries.map { subtitles.modelFor(it) }
-        .mapNotNull { model -> model.state.collectAsState().value.download?.let { model to it } }
-        .sortedBy { (_, phase) -> phase == ModelDownloadPhase.Installed }
-        .map { it.first }
+        .map { model -> model to model.state.collectAsState().value }
+        .filter { (_, state) -> state.download != null }
+        .sortedBy { (_, state) -> state.download == ModelDownloadPhase.Installed }
 
     Scaffold(
         topBar = {
@@ -106,7 +109,9 @@ fun DownloadsScreen() {
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(modelTasks, key = { "model-${it.spec.name}" }) { ModelDownloadCard(it, catalog = false) }
+                items(modelTasks, key = { (model, _) -> "model-${model.spec.name}" }) { (model, state) ->
+                    ModelTransferCard(model, state)
+                }
                 items(tasks, key = { it.workId }) { task ->
                     var confirming by remember(task.conflictingSource) { mutableStateOf(false) }
                     val old = task.conflictingSource
@@ -134,6 +139,84 @@ private fun DownloadTaskCard(
     onResume: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    val detail = when (task.status) {
+        DownloadStatus.Downloading -> "${(task.progress * 100).toInt()}% · ${task.speedText}"
+        DownloadStatus.Unpacking -> stringResource(R.string.dl_notification_importing)
+        DownloadStatus.Completed -> stringResource(R.string.dl_done)
+        DownloadStatus.Failed -> if (task.conflictingSource != null) stringResource(R.string.source_change, task.workId)
+            else stringResource(issueLabel(task.issue))
+        DownloadStatus.Paused -> stringResource(if (task.issue == DownloadIssue.Wifi) R.string.dl_wifi else R.string.dl_restart)
+        DownloadStatus.Queued -> stringResource(R.string.dl_waiting)
+    }
+    DownloadEntryCard(task.workId, task.title, task.status, task.progress, detail) {
+        if (task.status == DownloadStatus.Downloading) {
+            DownloadAction(Icons.Default.Pause, R.string.player_pause, onPause)
+        } else if (task.status == DownloadStatus.Paused || task.status == DownloadStatus.Failed) {
+            DownloadAction(Icons.Default.PlayArrow, R.string.dl_retry, onResume)
+        }
+        val closeLabel = if (task.status == DownloadStatus.Completed) R.string.remove_download_record else android.R.string.cancel
+        DownloadAction(Icons.Default.Close, closeLabel, onCancel)
+    }
+}
+
+@Composable
+private fun ModelTransferCard(model: TranslationModel, state: ModelStatus) {
+    val phase = state.download ?: return
+    val status = when (phase) {
+        ModelDownloadPhase.Queued -> DownloadStatus.Queued
+        ModelDownloadPhase.Downloading -> DownloadStatus.Downloading
+        ModelDownloadPhase.Verifying -> DownloadStatus.Unpacking
+        ModelDownloadPhase.Paused -> DownloadStatus.Paused
+        ModelDownloadPhase.Failed -> DownloadStatus.Failed
+        ModelDownloadPhase.Installed -> DownloadStatus.Completed
+    }
+    val percent = if (phase == ModelDownloadPhase.Installed) 100 else state.percent ?: 0
+    val detail = when {
+        phase == ModelDownloadPhase.Installed -> stringResource(R.string.model_installed)
+        state.wifiRequired -> "$percent% · ${stringResource(R.string.dl_wifi)}"
+        phase == ModelDownloadPhase.Failed -> "$percent% · ${stringResource(R.string.translation_model_error)}"
+        else -> "$percent%"
+    }
+    val requestNotifications = rememberDownloadNotificationRequest()
+    DownloadEntryCard(
+        label = stringResource(R.string.model_downloads),
+        title = modelDescription(model.spec),
+        status = status,
+        progress = percent / 100f,
+        detail = detail,
+        badgeLabel = if (phase == ModelDownloadPhase.Verifying) stringResource(R.string.model_verifying) else null,
+    ) {
+        when (phase) {
+            ModelDownloadPhase.Downloading, ModelDownloadPhase.Queued ->
+                DownloadAction(Icons.Default.Pause, R.string.player_pause, model::pause)
+            ModelDownloadPhase.Paused, ModelDownloadPhase.Failed -> {
+                DownloadAction(Icons.Default.PlayArrow, R.string.model_resume) { model.resume(); requestNotifications() }
+                DownloadAction(Icons.Default.Close, R.string.update_cancel, model::discard)
+            }
+            ModelDownloadPhase.Installed ->
+                DownloadAction(Icons.Default.Close, R.string.remove_download_record, model::dismissCompletedDownload)
+            ModelDownloadPhase.Verifying -> Unit
+        }
+    }
+}
+
+@Composable
+private fun DownloadAction(icon: ImageVector, label: Int, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(32.dp)) {
+        Icon(icon, contentDescription = stringResource(label), modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun DownloadEntryCard(
+    label: String,
+    title: String,
+    status: DownloadStatus,
+    progress: Float,
+    detail: String,
+    badgeLabel: String? = null,
+    actions: @Composable () -> Unit,
+) {
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -149,13 +232,13 @@ private fun DownloadTaskCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = task.workId,
+                        text = label,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = task.title,
+                        text = title,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -163,22 +246,18 @@ private fun DownloadTaskCard(
                     )
                 }
 
-                StatusBadge(task.status)
+                StatusBadge(status, badgeLabel)
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
             // Progress bar
             LinearProgressIndicator(
-                progress = { task.progress },
+                progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp),
-                color = when (task.status) {
-                    DownloadStatus.Completed -> MaterialTheme.colorScheme.primary
-                    DownloadStatus.Failed -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.primary
-                },
+                color = if (status == DownloadStatus.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surface,
             )
 
@@ -191,41 +270,20 @@ private fun DownloadTaskCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = when (task.status) {
-                        DownloadStatus.Downloading -> "${(task.progress * 100).toInt()}% · ${task.speedText}"
-                        DownloadStatus.Unpacking -> stringResource(R.string.dl_notification_importing)
-                        DownloadStatus.Completed -> stringResource(R.string.dl_done)
-                        DownloadStatus.Failed -> if (task.conflictingSource != null) stringResource(R.string.source_change, task.workId)
-                            else stringResource(issueLabel(task.issue))
-                        DownloadStatus.Paused -> stringResource(if (task.issue == DownloadIssue.Wifi) R.string.dl_wifi else R.string.dl_restart)
-                        DownloadStatus.Queued -> stringResource(R.string.dl_waiting)
-                    },
+                    text = detail,
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                Row {
-                    if (task.status == DownloadStatus.Downloading) {
-                        IconButton(onClick = onPause, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Default.Pause, contentDescription = stringResource(R.string.player_pause), modifier = Modifier.size(20.dp))
-                        }
-                    } else if (task.status == DownloadStatus.Paused || task.status == DownloadStatus.Failed) {
-                        IconButton(onClick = onResume, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.dl_retry), modifier = Modifier.size(20.dp))
-                        }
-                    }
-
-                    IconButton(onClick = onCancel, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(android.R.string.cancel), modifier = Modifier.size(20.dp))
-                    }
-                }
+                Row { actions() }
             }
         }
     }
 }
 
 @Composable
-private fun StatusBadge(status: DownloadStatus) {
+private fun StatusBadge(status: DownloadStatus, labelOverride: String?) {
     val (label, containerColor, contentColor) = when (status) {
         DownloadStatus.Downloading -> Triple(stringResource(R.string.dl_downloading), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
         DownloadStatus.Unpacking -> Triple(stringResource(R.string.dl_unpacking), MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
@@ -237,7 +295,7 @@ private fun StatusBadge(status: DownloadStatus) {
 
     SuggestionChip(
         onClick = {},
-        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+        label = { Text(labelOverride ?: label, style = MaterialTheme.typography.labelSmall) },
         colors = SuggestionChipDefaults.suggestionChipColors(
             containerColor = containerColor,
             labelColor = contentColor,

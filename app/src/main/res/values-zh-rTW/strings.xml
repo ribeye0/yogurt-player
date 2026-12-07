@@ -122,6 +122,7 @@
     <string name="model_downloads">字幕模型</string>
     <string name="model_downloads_hint">下載日文轉錄與中文翻譯使用的模型。</string>
     <string name="model_installed">已安裝</string>
+    <string name="remove_download_record">移除下載紀錄</string>
     <string name="model_verifying">正在驗證模型</string>
     <string name="model_resume">繼續下載</string>
     <string name="model_remove">刪除模型</string>

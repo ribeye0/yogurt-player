@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.ColorLens
+import androidx.compose.material.icons.outlined.FastRewind
 import androidx.compose.material.icons.outlined.FastForward
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -76,14 +77,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import cc.onsei.yogurt.data.repository.MiniPlayerAction
 import cc.onsei.yogurt.YogurtApplication
 import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.Subtitles
 import cc.onsei.yogurt.ui.player.rememberOverlayPermissionToggle
 import cc.onsei.yogurt.R
+import cc.onsei.yogurt.data.repository.SeekIntervals
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -103,6 +107,8 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
+    var showEqualizer by rememberSaveable { mutableStateOf(false) }
+    if (showEqualizer) cc.onsei.yogurt.ui.player.EqualizerSheet { showEqualizer = false }
     var showModels by rememberSaveable { mutableStateOf(false) }
     if (showModels) {
         ModelDownloadsScreen(onBack = { showModels = false })
@@ -116,13 +122,14 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
     val isKeepScreenOn by preferencesRepo.isKeepScreenOn.collectAsState(initial = false)
     val isHapticFeedback by preferencesRepo.isHapticFeedback.collectAsState(initial = true)
 
-    val showAllTags by preferencesRepo.showAllCardTags.collectAsState(initial = false)
+    val tagRows by preferencesRepo.cardTagRows.collectAsState(initial = 4)
     val subtitleShortcut by preferencesRepo.subtitleNotificationShortcut.collectAsState(initial = false)
     val changeShortcut = rememberOverlayPermissionToggle { enabled ->
         scope.launch { preferencesRepo.setSubtitleNotificationShortcut(enabled) }
     }
     val isPrivacyMode by preferencesRepo.isPrivacyMode.collectAsState(initial = false)
-    val seekStepSeconds by preferencesRepo.seekStepSeconds.collectAsState(initial = 10)
+    val miniAction by preferencesRepo.miniPlayerAction.collectAsState(initial = MiniPlayerAction.REWIND)
+    val intervals by preferencesRepo.seekIntervals.collectAsState(initial = SeekIntervals())
     val isPauseOnUnplug by preferencesRepo.isPauseOnUnplug.collectAsState(initial = true)
     val isRememberProgress by preferencesRepo.isRememberProgress.collectAsState(initial = true)
     val isAudioFade by preferencesRepo.isAudioFade.collectAsState(initial = true)
@@ -135,7 +142,9 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
 
     // --- Selection Bottom Sheet States ---
     var showThemeDialog by remember { mutableStateOf(false) }
-    var showSeekStepDialog by remember { mutableStateOf(false) }
+    var showMiniActionDialog by rememberSaveable { mutableStateOf(false) }
+    var seekDialogTitle by rememberSaveable { mutableStateOf<Int?>(null) }
+    var showTagRows by rememberSaveable { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showFilterAudioDialog by remember { mutableStateOf(false) }
 
@@ -199,9 +208,8 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
                             )
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
 
-                            SaltSwitchSettingItem(Icons.Outlined.Label, stringResource(R.string.library_all_tags),
-                                stringResource(R.string.library_all_tags_hint), showAllTags,
-                                { enabled -> scope.launch { preferencesRepo.setShowAllCardTags(enabled) } })
+                            SaltSelectSettingItem(Icons.Outlined.Label, stringResource(R.string.card_tag_rows),
+                                stringResource(R.string.card_tag_rows_hint), tagRowLabel(tagRows)) { showTagRows = true }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
 
                             SaltSwitchSettingItem(
@@ -241,6 +249,9 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
                         }
 
                         R.string.audio_playback -> SaltSettingsGroup {
+                            SaltActionSettingItem(Icons.Outlined.GraphicEq, stringResource(R.string.equalizer),
+                                stringResource(R.string.eq_scope), onClick = { showEqualizer = true })
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                             SaltSwitchSettingItem(Icons.Outlined.Subtitles, stringResource(R.string.subtitle_notification_shortcut),
                                 stringResource(R.string.subtitle_notification_hint), subtitleShortcut, changeShortcut)
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
@@ -257,14 +268,24 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
                             )
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
 
+                            for ((title, seconds) in listOf(R.string.rewind_interval to intervals.back,
+                                R.string.forward_interval to intervals.forward)) {
+                                val icon = if (title == R.string.rewind_interval) Icons.Outlined.FastRewind else Icons.Outlined.FastForward
+                                SaltSelectSettingItem(icon, stringResource(title), valueText = stringResource(R.string.time_seconds, seconds)) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    seekDialogTitle = title
+                                }
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                            }
+
                             SaltSelectSettingItem(
-                                icon = Icons.Outlined.FastForward,
-                                title = stringResource(R.string.seek_interval),
-                                subtitle = stringResource(R.string.seek_hint),
-                                valueText = stringResource(R.string.time_seconds, seekStepSeconds),
+                                icon = Icons.Outlined.SkipNext,
+                                title = stringResource(R.string.mini_player_action),
+                                subtitle = stringResource(R.string.mini_player_action_hint),
+                                valueText = miniAction.label(intervals),
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    showSeekStepDialog = true
+                                    showMiniActionDialog = true
                                 }
                             )
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
@@ -425,10 +446,30 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
         )
     }
 
-    // 2. Seek Step Dialog
-    if (showSeekStepDialog) {
+    if (showMiniActionDialog) {
         SaltSelectionBottomSheet(
-            title = stringResource(R.string.seek_interval),
+            title = stringResource(R.string.mini_player_action),
+            options = MiniPlayerAction.entries.map { it to it.label(intervals) },
+            selectedKey = miniAction,
+            onSelect = { action ->
+                scope.launch { preferencesRepo.setMiniPlayerAction(action) }
+                showMiniActionDialog = false
+            },
+            onDismiss = { showMiniActionDialog = false },
+        )
+    }
+
+    // 2. Seek Step Dialog
+    if (showTagRows) {
+        SaltSelectionBottomSheet(stringResource(R.string.card_tag_rows),
+            listOf(0, 1, 2, 3, 4, Int.MAX_VALUE).map { it to tagRowLabel(it) }, tagRows,
+            { rows -> scope.launch { preferencesRepo.setCardTagRows(rows) }; showTagRows = false },
+            { showTagRows = false })
+    }
+    seekDialogTitle?.let { title ->
+        val rewind = title == R.string.rewind_interval
+        SaltSelectionBottomSheet(
+            title = stringResource(title),
             options = listOf(
                 5 to stringResource(R.string.time_seconds, 5),
                 10 to stringResource(R.string.recommended_value, stringResource(R.string.time_seconds, 10)),
@@ -436,12 +477,15 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
                 30 to stringResource(R.string.time_seconds, 30),
                 60 to stringResource(R.string.time_seconds, 60),
             ),
-            selectedKey = seekStepSeconds,
+            selectedKey = if (rewind) intervals.back else intervals.forward,
             onSelect = { selected ->
-                scope.launch { preferencesRepo.setSeekStepSeconds(selected) }
-                showSeekStepDialog = false
+                scope.launch {
+                    if (rewind) preferencesRepo.setSeekIntervals(back = selected)
+                    else preferencesRepo.setSeekIntervals(forward = selected)
+                }
+                seekDialogTitle = null
             },
-            onDismiss = { showSeekStepDialog = false }
+            onDismiss = { seekDialogTitle = null }
         )
     }
 
@@ -603,7 +647,7 @@ private fun SaltSwitchSettingItem(
 private fun SaltSelectSettingItem(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     valueText: String,
     onClick: () -> Unit,
 ) {
@@ -623,12 +667,10 @@ private fun SaltSelectSettingItem(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (subtitle != null) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Spacer(modifier = Modifier.width(8.dp))
         Surface(
@@ -718,6 +760,22 @@ private fun SaltIconBadge(icon: ImageVector) {
     }
 }
 
+@Composable
+private fun tagRowLabel(rows: Int) = when (rows) {
+    0 -> stringResource(R.string.tags_hidden)
+    Int.MAX_VALUE -> stringResource(R.string.tags_unlimited)
+    else -> pluralStringResource(R.plurals.tag_row_count, rows, rows)
+}
+
+@Composable
+private fun MiniPlayerAction.label(intervals: SeekIntervals): String = when (this) {
+    MiniPlayerAction.REWIND -> stringResource(R.string.player_back_seconds, intervals.back)
+    MiniPlayerAction.FAST_FORWARD -> stringResource(R.string.player_forward_seconds, intervals.forward)
+    MiniPlayerAction.PREVIOUS -> stringResource(R.string.player_previous)
+    MiniPlayerAction.NEXT -> stringResource(R.string.player_next)
+    MiniPlayerAction.HIDDEN -> stringResource(R.string.mini_player_hide_button)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun <T> SaltSelectionBottomSheet(
@@ -736,6 +794,7 @@ private fun <T> SaltSelectionBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 8.dp)
                 .navigationBarsPadding()
         ) {

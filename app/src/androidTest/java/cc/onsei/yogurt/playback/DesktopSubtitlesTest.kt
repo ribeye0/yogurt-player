@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import cc.onsei.yogurt.MainActivity
+import cc.onsei.yogurt.data.repository.SubtitleTextSize
 import cc.onsei.yogurt.YogurtApplication
 import cc.onsei.yogurt.translation.SubtitleSource
 import java.io.File
@@ -42,6 +43,7 @@ class DesktopSubtitlesTest {
         }
         val work = app.libraryRepository.importFromDirectory(app, root).getOrThrow()
         val tracks = app.libraryRepository.getTracksForWork(work.id).first()
+        val originalStyle = app.preferencesRepository.subtitleAppearance.first()
         val initial = app.preferencesRepository.desktopSubtitles.first()
         val shortcut = app.preferencesRepository.subtitleNotificationShortcut.first()
         val scenario = ActivityScenario.launch(MainActivity::class.java)
@@ -90,6 +92,18 @@ class DesktopSubtitlesTest {
             caption(null)
             scenario.onActivity { it.startActivity(Intent(Settings.ACTION_SETTINGS)) }
             caption("A opening")
+            app.preferencesRepository.setSubtitleTextSize(SubtitleTextSize.LARGE, desktop = true)
+            app.preferencesRepository.setDesktopSubtitleTransparency(50)
+            withContext(Dispatchers.Main) {
+                val expectedPx = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,
+                    18f * SubtitleTextSize.LARGE.scale, app.resources.displayMetrics)
+                withTimeout(3000) {
+                    while (WindowInspector.getGlobalWindowViews().filterIsInstance<TextView>().none {
+                        it.isAttachedToWindow && it.windowVisibility == android.view.View.VISIBLE &&
+                            it.background.alpha == 128 && kotlin.math.abs(it.textSize - expectedPx) < 0.1f
+                    }) delay(25)
+                }
+            }
             caption("A second")
             withContext(Dispatchers.Main) { manager.controller!!.seekTo(26_000) }
             caption(null)
@@ -140,6 +154,8 @@ class DesktopSubtitlesTest {
             caption(null)
             assertTrue(manager.playerState.value.isPlaying)
         } finally {
+            app.preferencesRepository.setSubtitleTextSize(originalStyle.desktop, desktop = true)
+            app.preferencesRepository.setDesktopSubtitleTransparency(originalStyle.backgroundTransparency)
             app.preferencesRepository.setSubtitleNotificationShortcut(shortcut)
             app.preferencesRepository.setDesktopSubtitles(initial)
             withContext(Dispatchers.Main) { manager.controller?.stop() }

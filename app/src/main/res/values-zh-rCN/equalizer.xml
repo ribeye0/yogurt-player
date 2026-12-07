@@ -1,0 +1,18 @@
+<resources>
+    <string name="equalizer">均衡器</string>
+    <string name="eq_scope">应用于本地音轨，包括已下载的作品。</string>
+    <string name="eq_flat">平直</string>
+    <string name="eq_soften">减轻齿音</string>
+    <string name="eq_rumble">减少低频</string>
+    <string name="eq_preset_hint">这个预设是简单的调音起点，可以边听边调，找到自己喜欢的声音。</string>
+    <string name="eq_custom">自定义</string>
+    <string name="eq_reset">将自定义曲线重置为平直</string>
+    <string name="eq_waiting">播放本地音轨后即可调节频段。</string>
+    <string name="eq_unavailable">当前音频输出无法使用均衡器。</string>
+    <string name="eq_playback_adjustments">播放调节</string>
+    <string name="eq_speed">播放速度</string>
+    <string name="eq_curve">频段增益曲线</string>
+    <string name="eq_curve_preview">频段增益预览</string>
+    <string name="eq_zoom_in">放大至 ±6 dB</string>
+    <string name="eq_zoom_out">显示完整增益范围</string>
+</resources>

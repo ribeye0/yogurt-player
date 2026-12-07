@@ -650,7 +650,7 @@ private fun WorksGridView(
         return
     }
 
-    val showAllTags by YogurtApplication.instance.preferencesRepository.showAllCardTags.collectAsState(initial = false)
+    val tagRows by YogurtApplication.instance.preferencesRepository.cardTagRows.collectAsState(initial = 4)
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Adaptive(minSize = 145.dp),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 20.dp),
@@ -662,7 +662,7 @@ private fun WorksGridView(
             LaunchedEffect(work.id, work.rjId, locale) { requestMetadata(work) }
             WorkCard(
                 metadata = metadata[work.id],
-                showAllTags = showAllTags,
+                tagRows = tagRows,
                 locale = locale,
                 onFilter = onFilter,
                 work = work,
@@ -1005,7 +1005,7 @@ private fun FoldersListView(
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun WorkCard(
-    showAllTags: Boolean,
+    tagRows: Int,
     work: Work,
     metadata: WorkCardMetadata?,
     locale: String,
@@ -1123,13 +1123,13 @@ private fun WorkCard(
                             onFilter(SearchField.Va, name)
                         })
                     }
-                    if (metadata.tags.isNotEmpty()) {
+                    if (tagRows > 0 && metadata.tags.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
                         GenreChips(
                             metadata.tags, locale,
                             labelStyle = MaterialTheme.typography.labelSmall,
                             horizontalPadding = 5.dp,
-                            compact = !showAllTags,
+                            rowLimit = tagRows,
                             onClick = if (selected != null) null else { tag ->
                                 if (tag.id != null) onFilter(SearchField.Genre, tag.id.toString())
                                 else onFilter(SearchField.Tag, tag.name)

@@ -91,12 +91,14 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cc.onsei.yogurt.YogurtApplication
 import cc.onsei.yogurt.R
+import cc.onsei.yogurt.data.repository.SeekIntervals
 import cc.onsei.yogurt.ui.dlsiteplay.DLsitePlayScreen
 import cc.onsei.yogurt.ui.dlsiteplay.DLsiteWebManager
 import cc.onsei.yogurt.ui.downloads.DownloadsScreen
 import cc.onsei.yogurt.ui.library.LibraryViewModel
 import cc.onsei.yogurt.ui.library.LibraryScreen
 import cc.onsei.yogurt.ui.library.WorkDetailScreen
+import cc.onsei.yogurt.data.repository.MiniPlayerAction
 import cc.onsei.yogurt.ui.player.MiniPlayer
 import cc.onsei.yogurt.ui.player.NowPlayingScreen
 import cc.onsei.yogurt.ui.settings.DirectorySettingsModel
@@ -262,7 +264,8 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                                 (playerState.positionMs.toFloat() / playerState.durationMs.toFloat()).coerceIn(0f, 1f)
                             } else 0f
 
-                            val seekStepSeconds by preferencesRepo.seekStepSeconds.collectAsState(initial = 10)
+                            val intervals by preferencesRepo.seekIntervals.collectAsState(initial = SeekIntervals())
+                            val miniAction by preferencesRepo.miniPlayerAction.collectAsState(initial = MiniPlayerAction.REWIND)
                             MiniPlayer(
                                 onExpand = { isNowPlayingExpanded = true },
                                 title = playerState.currentTrack?.title ?: "",
@@ -273,8 +276,12 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                                 isPlaying = playerState.isPlaying,
                                 progress = progress,
                                 onPlayPause = { if (playerState.issue != null) isNowPlayingExpanded = true else playbackManager.togglePlayPause() },
-                                seekStepSeconds = seekStepSeconds,
-                                onSeekBack = { playbackManager.seekBack(seekStepSeconds * 1000L) },
+                                intervals = intervals,
+                                action = miniAction,
+                                onSeekBack = { playbackManager.seekBack(intervals.back * 1000L) },
+                                onSeekForward = { playbackManager.seekForward(intervals.forward * 1000L) },
+                                onPrevious = playbackManager::skipToPrevious,
+                                onNext = playbackManager::skipToNext,
                             )
                         }
 

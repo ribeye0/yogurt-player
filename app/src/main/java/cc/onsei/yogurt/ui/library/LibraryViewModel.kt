@@ -151,8 +151,13 @@ class LibraryViewModel(
 
     private val _currentTab = MutableStateFlow(LibraryCategoryTab.Works)
     private val _selectedFilter = MutableStateFlow(LibraryFilter.All)
-    private val trackSortOrder = MutableStateFlow(TrackSortOrder.WorkAndNumber)
-    private val _sortOrder = MutableStateFlow(LibrarySortOrder.DateAddedDesc)
+    private val preferences = YogurtApplication.instance.preferencesRepository
+    private val trackSortOrder = preferences.trackSortOrder.map { saved ->
+        TrackSortOrder.entries.find { it.name == saved } ?: TrackSortOrder.WorkAndNumber
+    }.distinctUntilChanged()
+    private val workSortOrder = preferences.workSortOrder.map { saved ->
+        LibrarySortOrder.entries.find { it.name == saved } ?: LibrarySortOrder.DateAddedDesc
+    }.distinctUntilChanged()
     private val _selectedCircleFilter = MutableStateFlow<String?>(null)
     private val _selectedFolderFilter = MutableStateFlow<String?>(null)
     private val _searchQuery = MutableStateFlow("")
@@ -161,7 +166,7 @@ class LibraryViewModel(
     private val _categoryAndFilterFlow = combine(
         _currentTab,
         _selectedFilter,
-        _sortOrder
+        workSortOrder
     ) { tab, filter, sort ->
         Triple(tab, filter, sort)
     }
@@ -353,10 +358,12 @@ class LibraryViewModel(
         _selectedFilter.value = filter
     }
 
-    internal fun setTrackSortOrder(order: TrackSortOrder) { trackSortOrder.value = order }
+    internal fun setTrackSortOrder(order: TrackSortOrder) {
+        viewModelScope.launch { preferences.setTrackSortOrder(order.name) }
+    }
 
     fun setSortOrder(order: LibrarySortOrder) {
-        _sortOrder.value = order
+        viewModelScope.launch { preferences.setWorkSortOrder(order.name) }
     }
 
     fun setCircleFilter(circle: String?) {

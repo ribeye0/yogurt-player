@@ -1,0 +1,18 @@
+<resources>
+    <string name="equalizer">等化器</string>
+    <string name="eq_scope">套用至本機音軌，包含已下載的作品。</string>
+    <string name="eq_flat">平坦</string>
+    <string name="eq_soften">減輕齒音</string>
+    <string name="eq_rumble">減少低頻</string>
+    <string name="eq_preset_hint">這個預設是簡單的調音起點，可以邊聽邊調，找到自己喜歡的聲音。</string>
+    <string name="eq_custom">自訂</string>
+    <string name="eq_reset">將自訂曲線重設為平坦</string>
+    <string name="eq_waiting">播放本機音軌後即可調整頻段。</string>
+    <string name="eq_unavailable">目前的音訊輸出無法使用等化器。</string>
+    <string name="eq_playback_adjustments">播放調整</string>
+    <string name="eq_speed">播放速度</string>
+    <string name="eq_curve">頻段增益曲線</string>
+    <string name="eq_curve_preview">頻段增益預覽</string>
+    <string name="eq_zoom_in">放大至 ±6 dB</string>
+    <string name="eq_zoom_out">顯示完整增益範圍</string>
+</resources>

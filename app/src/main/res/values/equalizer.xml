@@ -1,0 +1,18 @@
+<resources>
+    <string name="equalizer">Equalizer</string>
+    <string name="eq_scope">Applies to local tracks, including downloaded works.</string>
+    <string name="eq_flat">Flat</string>
+    <string name="eq_soften">Soften sibilance</string>
+    <string name="eq_rumble">Reduce bass</string>
+    <string name="eq_preset_hint">This preset is a starting point. Listen and fine-tune it to your taste.</string>
+    <string name="eq_custom">Custom</string>
+    <string name="eq_reset">Reset custom curve to flat</string>
+    <string name="eq_waiting">Play a local track to adjust the frequency bands.</string>
+    <string name="eq_unavailable">The equalizer is unavailable on this audio output.</string>
+    <string name="eq_playback_adjustments">Playback adjustments</string>
+    <string name="eq_speed">Playback speed</string>
+    <string name="eq_curve">Band gain curve</string>
+    <string name="eq_curve_preview">Band gain preview</string>
+    <string name="eq_zoom_in">Zoom in to ±6 dB</string>
+    <string name="eq_zoom_out">Show full gain range</string>
+</resources>

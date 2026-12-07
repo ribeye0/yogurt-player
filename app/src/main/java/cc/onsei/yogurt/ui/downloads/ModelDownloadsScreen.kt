@@ -29,25 +29,19 @@ internal fun ModelDownloadsScreen(onBack: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize().padding(inset), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(SubtitleTask.JAPANESE.models + SubtitleTask.CHINESE.models, key = { it.name }) {
-                ModelDownloadCard(engine.modelFor(it), catalog = true)
+                ModelCatalogCard(engine, engine.modelFor(it))
             }
         }
     }
 }
 
 @Composable
-internal fun ModelDownloadCard(model: TranslationModel, catalog: Boolean) {
+private fun ModelCatalogCard(engine: OfflineTranslation, model: TranslationModel) {
     val status by model.state.collectAsState()
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (catalog) {
-                val engine = YogurtApplication.instance.subtitles
-                SubtitleModelSetup(model, engine::modelFor)
-                if (status.ready) RemoveModelButton(engine, model.spec, status.error)
-            } else {
-                Text(modelDescription(model.spec), style = MaterialTheme.typography.titleSmall)
-                ModelTransferStatus(model, status)
-            }
+            SubtitleModelSetup(model, engine::modelFor)
+            if (status.ready) RemoveModelButton(engine, model.spec, status.error)
         }
     }
 }

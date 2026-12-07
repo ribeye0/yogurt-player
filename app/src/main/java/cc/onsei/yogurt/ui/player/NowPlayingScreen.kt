@@ -67,12 +67,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import cc.onsei.yogurt.R
+import cc.onsei.yogurt.data.repository.SubtitleAppearance
+import cc.onsei.yogurt.data.repository.SubtitleTextSize
+import cc.onsei.yogurt.data.repository.SeekIntervals
 import cc.onsei.yogurt.translation.SubtitleSource
 import cc.onsei.yogurt.translation.TranslationPhase
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
@@ -143,7 +144,8 @@ fun NowPlayingScreen(
     val scope = rememberCoroutineScope()
     val isAmbientGlow by preferencesRepo.isAmbientGlow.collectAsState(initial = true)
     val isKeepScreenOn by preferencesRepo.isKeepScreenOn.collectAsState(initial = false)
-    val seekStepSeconds by preferencesRepo.seekStepSeconds.collectAsState(initial = 10)
+    val appearance by preferencesRepo.subtitleAppearance.collectAsState(initial = SubtitleAppearance())
+    val intervals by preferencesRepo.seekIntervals.collectAsState(initial = SeekIntervals())
 
     val context = LocalContext.current
     val activity = context as? Activity
@@ -159,7 +161,16 @@ fun NowPlayingScreen(
     var isReadingMode by remember { mutableStateOf(false) }
     var showTrackListSheet by remember { mutableStateOf(false) }
     var showSleepTimerSheet by remember { mutableStateOf(false) }
-    var showSpeedMenu by remember { mutableStateOf(false) }
+    var showAdjustments by rememberSaveable { mutableStateOf(false) }
+    var showEqualizer by rememberSaveable { mutableStateOf(false) }
+    if (showAdjustments) PlaybackAdjustmentSheet(state.playbackSpeed, onSpeed = {
+        playbackManager.setPlaybackSpeed(it)
+        showAdjustments = false
+    }, onEqualizer = {
+        showAdjustments = false
+        showEqualizer = true
+    }, onDismiss = { showAdjustments = false })
+    if (showEqualizer) EqualizerSheet { showEqualizer = false }
 
     val track = state.currentTrack
     val work = state.currentWork
@@ -170,7 +181,8 @@ fun NowPlayingScreen(
     val captionsHidden = translation.source == SubtitleSource.HIDDEN
     LaunchedEffect(captionsHidden) { if (captionsHidden) isReadingMode = false }
     if (showTranslation && track != null) {
-        TranslationSheet(playbackManager.translation, playbackManager.translationNotifications, track, pickSubtitle, toggleDesktopSubtitles) { showTranslation = false }
+        TranslationSheet(playbackManager.translation, playbackManager.translationNotifications, track, pickSubtitle, toggleDesktopSubtitles,
+            previewCue = state.cues.getOrNull(state.activeCueIndex)?.text) { showTranslation = false }
     }
 
     // Intercept back navigation when player is expanded
@@ -343,6 +355,7 @@ fun NowPlayingScreen(
                             key(track?.id, track?.fileUri, translation.source, translation.task) {
                                 followTranscript?.let { follow ->
                                     ScriptReaderView(state.cues, state.activeCueIndex, follow,
+                                        size = appearance.player,
                                         onFollowChange = { enabled -> scope.launch { preferencesRepo.setFollowTranscript(enabled) } },
                                         onCueClick = { cue -> playbackManager.seekTo((cue.startSeconds * 1000).toLong()) })
                                 }
@@ -355,6 +368,7 @@ fun NowPlayingScreen(
                                 totalTracks = state.tracks.size,
                                 audioFormatText = state.audioFormatText,
                                 captionsHidden = captionsHidden,
+                                size = appearance.player,
                                 currentCueText = state.cues.getOrNull(state.activeCueIndex)?.text,
                                 machineSubtitles = translation.selected && (translation.running || translation.cues.isNotEmpty()),
                                 onSnippetClick = { isReadingMode = true },
@@ -467,40 +481,22 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    // Playback Speed Menu
-                    Box {
-                        Surface(
-                            color = Color.White.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(Dp.Hairline, Color.White.copy(alpha = 0.25f)),
-                            modifier = Modifier.clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                showSpeedMenu = true
-                            }
-                        ) {
-                            Text(
-                                text = String.format(Locale.US, "%.1fx", state.playbackSpeed),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
+                    Surface(
+                        color = Color.White.copy(alpha = 0.15f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(Dp.Hairline, Color.White.copy(alpha = 0.25f)),
+                        modifier = Modifier.clickable(onClickLabel = stringResource(R.string.eq_playback_adjustments)) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            showAdjustments = true
                         }
-                        DropdownMenu(
-                            expanded = showSpeedMenu,
-                            onDismissRequest = { showSpeedMenu = false },
-                        ) {
-                            listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { speed ->
-                                DropdownMenuItem(
-                                    text = { Text("${speed}x") },
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        playbackManager.setPlaybackSpeed(speed)
-                                        showSpeedMenu = false
-                                    }
-                                )
-                            }
-                        }
+                    ) {
+                        Text(
+                            text = "${state.playbackSpeed}×",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
                     }
 
                     // Tracklist Button
@@ -541,9 +537,9 @@ fun NowPlayingScreen(
                         )
                     }
 
-                    SeekSecondsButton(seekStepSeconds, forward = false) {
+                    SeekSecondsButton(intervals.back, forward = false) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        playbackManager.seekBack(seekStepSeconds * 1000L)
+                        playbackManager.seekBack(intervals.back * 1000L)
                     }
 
                     // Play / Pause - Salt Player Centerpiece
@@ -566,9 +562,9 @@ fun NowPlayingScreen(
                         )
                     }
 
-                    SeekSecondsButton(seekStepSeconds, forward = true) {
+                    SeekSecondsButton(intervals.forward, forward = true) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        playbackManager.seekForward(seekStepSeconds * 1000L)
+                        playbackManager.seekForward(intervals.forward * 1000L)
                     }
 
                     // Next
@@ -1008,6 +1004,7 @@ private fun CoverAndSnippetView(
     currentCueText: String?,
     machineSubtitles: Boolean,
     captionsHidden: Boolean,
+    size: SubtitleTextSize,
     onSnippetClick: () -> Unit,
 ) {
     Column(
@@ -1076,14 +1073,14 @@ private fun CoverAndSnippetView(
 
         if (!captionsHidden) {
             Spacer(modifier = Modifier.height(16.dp))
-            PlayerCaption(currentCueText, machineSubtitles, onSnippetClick)
+            PlayerCaption(currentCueText, machineSubtitles, size, onSnippetClick)
         }
     }
 }
 
 @Composable
-internal fun PlayerCaption(text: String?, generated: Boolean, onClick: () -> Unit) {
-    val style = MaterialTheme.typography.bodyLarge
+internal fun PlayerCaption(text: String?, generated: Boolean, size: SubtitleTextSize = SubtitleTextSize.STANDARD, onClick: () -> Unit) {
+    val style = MaterialTheme.typography.bodyLarge.withSubtitleSize(size)
     val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
     val source = if (generated) stringResource(R.string.translation_machine) else null
     Surface(
@@ -1120,6 +1117,7 @@ internal fun ScriptReaderView(
     activeCueIndex: Int,
     followPlayback: Boolean,
     onFollowChange: (Boolean) -> Unit,
+    size: SubtitleTextSize = SubtitleTextSize.STANDARD,
     onCueClick: (Cue) -> Unit,
 ) {
     var jumpRequest by remember { mutableIntStateOf(0) }
@@ -1153,12 +1151,12 @@ internal fun ScriptReaderView(
                 }
             }
         }
-        ScriptLines(cues, activeCueIndex, followPlayback, jumpRequest, onCueClick)
+        ScriptLines(cues, activeCueIndex, followPlayback, jumpRequest, size, onCueClick)
     }
 }
 
 @Composable
-private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Boolean, jumpRequest: Int, onCueClick: (Cue) -> Unit) {
+private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Boolean, jumpRequest: Int, size: SubtitleTextSize, onCueClick: (Cue) -> Unit) {
     if (cues.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
@@ -1228,7 +1226,7 @@ private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Bo
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = cue.text,
-                        style = if (isActive) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+                        style = (if (isActive) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge).withSubtitleSize(size),
                         fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
                         color = if (isActive) Color.White else Color.White.copy(alpha = 0.86f),
                     )

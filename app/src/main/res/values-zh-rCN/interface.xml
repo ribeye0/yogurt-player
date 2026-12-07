@@ -79,8 +79,9 @@
     <string name="haptics">触感反馈</string>
     <string name="haptics_hint">点按按钮、长按或拖动滑块时振动。</string>
     <string name="audio_playback">音频与播放</string>
-    <string name="seek_interval">快进 / 快退间隔</string>
-    <string name="seek_hint">设置快进和快退按钮每次跳过的秒数。</string>
+    <string name="mini_player_action">迷你播放器快捷键</string>
+    <string name="mini_player_action_hint">选择播放键右侧的按钮功能。</string>
+    <string name="mini_player_hide_button">隐藏按钮</string>
     <string name="pause_disconnect">耳机拔出自动暂停</string>
     <string name="pause_disconnect_hint">有线耳机拔出或蓝牙耳机断开时立即停止播放，防止外放尴尬</string>
     <string name="remember_position">记住每首音轨的播放进度</string>
@@ -128,12 +129,28 @@
     <string name="search_exclude_condition">排除 %1$s</string>
     <string name="search_remove_condition">移除 %1$s</string>
     <string name="script_current_line">回到当前台词</string>
-    <string name="library_all_tags">作品卡始终显示全部标签</string>
-    <string name="library_all_tags_hint">关闭时最多显示四行分类标签，可点 +N 展开。</string>
     <string name="library_more_tags">再显示 %1$d 个分类标签</string>
     <string name="library_fewer_tags">收起</string>
     <string name="subtitle_notification_shortcut">在播放通知中显示桌面字幕开关</string>
     <string name="subtitle_notification_hint">播放时可从媒体通知打开或隐藏桌面字幕。</string>
     <string name="desktop_subtitles_show">显示桌面字幕</string>
     <string name="desktop_subtitles_hide">隐藏桌面字幕</string>
+    <string name="rewind_interval">后退秒数</string>
+    <string name="forward_interval">快进秒数</string>
+    <string name="card_tag_rows">作品卡标签行数</string>
+    <string name="card_tag_rows_hint">点击作品卡上的 +N 可展开其余标签。</string>
+    <string name="tags_hidden">隐藏标签</string>
+    <string name="tags_unlimited">显示全部</string>
+    <string name="subtitle_reading_style">字幕阅读样式</string>
+    <string name="player_and_transcript">播放器与台本</string>
+    <string name="subtitle_font_size">字号</string>
+    <string name="subtitle_size_small">小</string>
+    <string name="subtitle_size_standard">标准</string>
+    <string name="subtitle_size_large">大</string>
+    <string name="subtitle_background_transparency">背景透明度</string>
+    <string name="subtitle_preview">字幕会像这样显示。</string>
+    <plurals name="tag_row_count">
+        <item quantity="one">%d 行</item>
+        <item quantity="other">%d 行</item>
+    </plurals>
 </resources>

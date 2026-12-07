@@ -12,6 +12,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -35,7 +37,7 @@ import cc.onsei.yogurt.translation.subtitleTree
 @Composable
 internal fun TranslationSheet(translation: OfflineTranslation, notifications: TranslationNotifications, track: Track,
     pickSubtitle: (Track) -> Unit = rememberManualSubtitlePicker(translation),
-    toggleDesktopSubtitles: (Boolean) -> Unit = rememberDesktopSubtitleToggle(), dismiss: () -> Unit) {
+    toggleDesktopSubtitles: (Boolean) -> Unit = rememberDesktopSubtitleToggle(), previewCue: String? = null, dismiss: () -> Unit) {
     val state by translation.state.collectAsState()
     val batch by translation.batch.state.collectAsState()
     var setupTask by rememberSaveable(track.id, track.fileUri) {
@@ -100,7 +102,15 @@ internal fun TranslationSheet(translation: OfflineTranslation, notifications: Tr
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding()
             .padding(start = 24.dp, end = 24.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.translation_title), style = MaterialTheme.typography.titleLarge)
+            var showAppearance by rememberSaveable { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(stringResource(R.string.translation_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                val label = stringResource(R.string.subtitle_reading_style)
+                TextButton(onClick = { showAppearance = true }, modifier = Modifier.semantics { contentDescription = label }) {
+                    Text("Aa")
+                }
+            }
+            if (showAppearance) SubtitleAppearanceDialog(previewCue) { showAppearance = false }
             Text(stringResource(R.string.subtitle_source), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(state.source == SubtitleSource.HIDDEN, { translation.selectSource(SubtitleSource.HIDDEN) },

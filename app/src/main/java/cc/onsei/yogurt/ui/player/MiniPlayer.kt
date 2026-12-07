@@ -1,7 +1,9 @@
 package cc.onsei.yogurt.ui.player
 
 import androidx.compose.ui.res.stringResource
+import cc.onsei.yogurt.data.repository.MiniPlayerAction
 import cc.onsei.yogurt.R
+import cc.onsei.yogurt.data.repository.SeekIntervals
 import cc.onsei.yogurt.ui.theme.AlbumPlaceholder
 
 import androidx.compose.foundation.BorderStroke
@@ -17,11 +19,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -56,8 +60,12 @@ fun MiniPlayer(
     isPlaying: Boolean = false,
     progress: Float = 0f,
     onPlayPause: () -> Unit = {},
-    seekStepSeconds: Int,
+    intervals: SeekIntervals,
+    action: MiniPlayerAction,
     onSeekBack: () -> Unit,
+    onSeekForward: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -109,43 +117,47 @@ fun MiniPlayer(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            if (audioFormatText != null) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = RoundedCornerShape(4.dp),
-                                ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        val format = audioFormatText?.trim()?.substringBefore(' ')
+                        if (!format.isNullOrEmpty() || !artist.isNullOrBlank()) {
+                            Spacer(Modifier.height(2.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (!format.isNullOrEmpty()) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        shape = RoundedCornerShape(4.dp),
+                                    ) {
+                                        Text(
+                                            text = format,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                        )
+                                    }
+                                }
+                                if (!artist.isNullOrBlank()) {
                                     Text(
-                                        text = audioFormatText.substringBefore(" "),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                        text = artist,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
-                        }
-
-                        if (artist != null) {
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = artist,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
                         }
                     }
 
@@ -170,8 +182,22 @@ fun MiniPlayer(
                             )
                         }
 
-                        SeekSecondsButton(seekStepSeconds, forward = false,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant, onClick = onSeekBack)
+                        val tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        when (action) {
+                            MiniPlayerAction.REWIND -> SeekSecondsButton(intervals.back, false, tint, onSeekBack)
+                            MiniPlayerAction.FAST_FORWARD -> SeekSecondsButton(intervals.forward, true, tint, onSeekForward)
+                            MiniPlayerAction.PREVIOUS, MiniPlayerAction.NEXT -> {
+                                val next = action == MiniPlayerAction.NEXT
+                                IconButton(onClick = if (next) onNext else onPrevious) {
+                                    Icon(
+                                        if (next) Icons.Default.SkipNext else Icons.Default.SkipPrevious,
+                                        stringResource(if (next) R.string.player_next else R.string.player_previous),
+                                        tint = tint,
+                                    )
+                                }
+                            }
+                            MiniPlayerAction.HIDDEN -> Unit
+                        }
                     }
                 }
 

@@ -1,5 +1,8 @@
 package cc.onsei.yogurt.playback
 
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import kotlinx.coroutines.*
 import cc.onsei.yogurt.YogurtApplication
 import androidx.annotation.OptIn
@@ -22,6 +25,15 @@ import androidx.media3.session.MediaSessionService
 class PlaybackService : MediaSessionService() {
 
     private val serviceScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+    private var equalizer: SessionEqualizer? = null
+    private val audioDevices = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
+            if (added.any { it.isSink }) equalizer?.outputChanged()
+        }
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
+            if (removed.any { it.isSink }) equalizer?.outputChanged()
+        }
+    }
     private var mediaSession: MediaSession? = null
 
     @OptIn(UnstableApi::class)
@@ -39,8 +51,19 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         val app = application as YogurtApplication
+        val controls = app.equalizer
+        val sessionEffect = SessionEqualizer(controls::report)
+        equalizer = sessionEffect
+        getSystemService(AudioManager::class.java).registerAudioDeviceCallback(audioDevices, null)
+        serviceScope.launch {
+            controls.settings.collect { if (it != null) sessionEffect.update(player.audioSessionId, it) }
+        }
         val library = app.libraryRepository
         player.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                controls.settings.value?.let { equalizer?.update(audioSessionId, it) }
+            }
+
             override fun onEvents(player: Player, events: Player.Events) {
                 if (!player.isPlaying || !events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) return
                 val trackId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
@@ -73,6 +96,10 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         serviceScope.cancel()
+        getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(audioDevices)
+        equalizer?.release()
+        equalizer = null
+        (application as YogurtApplication).equalizer.report(EqOutput.Waiting)
         mediaSession?.run {
             player.release()
             release()

@@ -14,6 +14,18 @@ import kotlinx.coroutines.flow.map
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "yogurt_settings")
 
+data class SeekIntervals(val back: Int = 10, val forward: Int = 10)
+
+enum class SubtitleTextSize(val scale: Float) { SMALL(0.875f), STANDARD(1f), LARGE(1.25f) }
+
+data class SubtitleAppearance(
+    val player: SubtitleTextSize = SubtitleTextSize.STANDARD,
+    val desktop: SubtitleTextSize = SubtitleTextSize.STANDARD,
+    val backgroundTransparency: Int = 0,
+)
+
+enum class MiniPlayerAction { REWIND, FAST_FORWARD, PREVIOUS, NEXT, HIDDEN }
+
 /**
  * Manages user preferences stored via Jetpack DataStore Preferences,
  * referencing Salt Player's customization architecture for doujin voice playback.
@@ -27,7 +39,16 @@ class UserPreferencesRepository(private val context: Context) {
         val AMBIENT_GLOW = booleanPreferencesKey("ambient_glow")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback")
+        val MINI_PLAYER_ACTION = stringPreferencesKey("mini_player_action")
         val SEEK_STEP_SECONDS = intPreferencesKey("seek_step_seconds")
+        val SEEK_BACK = intPreferencesKey("seek_back_seconds")
+        val SEEK_FORWARD = intPreferencesKey("seek_forward_seconds")
+        val TAG_ROWS = intPreferencesKey("card_tag_rows")
+        val WORK_SORT = stringPreferencesKey("work_sort_order")
+        val TRACK_SORT = stringPreferencesKey("track_sort_order")
+        val PLAYER_SUBTITLE_SIZE = stringPreferencesKey("player_subtitle_size")
+        val DESKTOP_SUBTITLE_SIZE = stringPreferencesKey("desktop_subtitle_size")
+        val DESKTOP_TRANSPARENCY = intPreferencesKey("desktop_subtitle_transparency")
         val PAUSE_ON_UNPLUG = booleanPreferencesKey("pause_on_unplug")
         val ALL_CARD_TAGS = booleanPreferencesKey("all_card_tags")
         val NOTIFICATION_SUBTITLES = booleanPreferencesKey("notification_subtitles")
@@ -51,9 +72,26 @@ class UserPreferencesRepository(private val context: Context) {
 
     // --- Audio & Playback ---
     val isPrivacyMode: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.PRIVACY_MODE] ?: false }
-    val seekStepSeconds: Flow<Int> = context.dataStore.data.map { it[PreferencesKeys.SEEK_STEP_SECONDS] ?: 10 }
+    val miniPlayerAction = context.dataStore.data.map { preferences ->
+        val saved = preferences[PreferencesKeys.MINI_PLAYER_ACTION]
+        MiniPlayerAction.entries.find { it.name == saved } ?: MiniPlayerAction.REWIND
+    }
+    val seekIntervals = context.dataStore.data.map {
+        val legacy = it[PreferencesKeys.SEEK_STEP_SECONDS] ?: 10
+        SeekIntervals(it[PreferencesKeys.SEEK_BACK] ?: legacy, it[PreferencesKeys.SEEK_FORWARD] ?: legacy)
+    }
+    val subtitleAppearance = context.dataStore.data.map { prefs ->
+        fun size(key: Preferences.Key<String>) =
+            SubtitleTextSize.entries.find { it.name == prefs[key] } ?: SubtitleTextSize.STANDARD
+        SubtitleAppearance(size(PreferencesKeys.PLAYER_SUBTITLE_SIZE), size(PreferencesKeys.DESKTOP_SUBTITLE_SIZE),
+            prefs[PreferencesKeys.DESKTOP_TRANSPARENCY] ?: 0)
+    }
+    val workSortOrder = context.dataStore.data.map { it[PreferencesKeys.WORK_SORT] }
+    val trackSortOrder = context.dataStore.data.map { it[PreferencesKeys.TRACK_SORT] }
     val isPauseOnUnplug: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.PAUSE_ON_UNPLUG] ?: true }
-    val showAllCardTags = context.dataStore.data.map { it[PreferencesKeys.ALL_CARD_TAGS] ?: false }
+    val cardTagRows = context.dataStore.data.map {
+        it[PreferencesKeys.TAG_ROWS] ?: if (it[PreferencesKeys.ALL_CARD_TAGS] == true) Int.MAX_VALUE else 4
+    }
     val subtitleNotificationShortcut = context.dataStore.data.map { it[PreferencesKeys.NOTIFICATION_SUBTITLES] ?: false }
     val desktopSubtitles: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.DESKTOP_SUBTITLES] ?: false }
     val followTranscript: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.FOLLOW_TRANSCRIPT] ?: true }
@@ -101,16 +139,42 @@ class UserPreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[PreferencesKeys.PRIVACY_MODE] = enabled }
     }
 
-    suspend fun setSeekStepSeconds(seconds: Int) {
-        context.dataStore.edit { it[PreferencesKeys.SEEK_STEP_SECONDS] = seconds }
+    suspend fun setMiniPlayerAction(action: MiniPlayerAction) {
+        context.dataStore.edit { it[PreferencesKeys.MINI_PLAYER_ACTION] = action.name }
+    }
+
+    suspend fun setSeekIntervals(back: Int? = null, forward: Int? = null) {
+        context.dataStore.edit {
+            if (back != null) it[PreferencesKeys.SEEK_BACK] = back
+            if (forward != null) it[PreferencesKeys.SEEK_FORWARD] = forward
+        }
+    }
+
+    suspend fun setSubtitleTextSize(size: SubtitleTextSize, desktop: Boolean) {
+        val key = if (desktop) PreferencesKeys.DESKTOP_SUBTITLE_SIZE else PreferencesKeys.PLAYER_SUBTITLE_SIZE
+        context.dataStore.edit { it[key] = size.name }
+    }
+
+    suspend fun setDesktopSubtitleTransparency(percent: Int) {
+        require(percent in 0..100)
+        context.dataStore.edit { it[PreferencesKeys.DESKTOP_TRANSPARENCY] = percent }
+    }
+
+    suspend fun setWorkSortOrder(name: String) {
+        context.dataStore.edit { it[PreferencesKeys.WORK_SORT] = name }
+    }
+
+    suspend fun setTrackSortOrder(name: String) {
+        context.dataStore.edit { it[PreferencesKeys.TRACK_SORT] = name }
     }
 
     suspend fun setPauseOnUnplug(enabled: Boolean) {
         context.dataStore.edit { it[PreferencesKeys.PAUSE_ON_UNPLUG] = enabled }
     }
 
-    suspend fun setShowAllCardTags(enabled: Boolean) {
-        context.dataStore.edit { it[PreferencesKeys.ALL_CARD_TAGS] = enabled }
+    suspend fun setCardTagRows(rows: Int) {
+        require(rows in 0..4 || rows == Int.MAX_VALUE)
+        context.dataStore.edit { it[PreferencesKeys.TAG_ROWS] = rows }
     }
 
     suspend fun setSubtitleNotificationShortcut(enabled: Boolean) {

@@ -73,6 +73,10 @@ class YogurtApplication : Application() {
         }
     }
 
+    internal val equalizer by lazy {
+        cc.onsei.yogurt.playback.EqualizerControls(this, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
+    }
+
     val playbackManager: PlaybackManager by lazy {
         PlaybackManager(this, preferencesRepository, libraryRepository, subtitles, subtitleNotifications).apply {
             connect()

@@ -100,11 +100,13 @@ internal fun GenreChips(
     locale: String,
     labelStyle: TextStyle = MaterialTheme.typography.labelMedium,
     horizontalPadding: Dp = 8.dp,
-    compact: Boolean = false,
+    rowLimit: Int = Int.MAX_VALUE,
     onClick: ((LibraryTag) -> Unit)? = null,
 ) {
+    if (rowLimit == 0) return
+    val compact = rowLimit != Int.MAX_VALUE
     val labels = remember(tags, locale) { tags.groupBy { it.label(locale) } }
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable(rowLimit) { mutableStateOf(false) }
     val tagChip: @Composable (LibraryTag) -> Unit = { tag ->
         val label = tag.label(locale)
         val name = if (tag.id != null && labels.getValue(label).size > 1) "$label (#${tag.id})" else label
@@ -119,7 +121,7 @@ internal fun GenreChips(
     val horizontal = Arrangement.spacedBy(6.dp)
     val vertical = Arrangement.spacedBy(4.dp)
     if (compact && !expanded) {
-        ContextualFlowRow(itemCount = tags.size, maxLines = 4, horizontalArrangement = horizontal,
+        ContextualFlowRow(itemCount = tags.size, maxLines = rowLimit, horizontalArrangement = horizontal,
             verticalArrangement = vertical, overflow = ContextualFlowRowOverflow.expandIndicator {
                 val remaining = totalItemCount - shownItemCount
                 TagDisclosure("+$remaining", stringResource(R.string.library_more_tags, remaining), labelStyle,

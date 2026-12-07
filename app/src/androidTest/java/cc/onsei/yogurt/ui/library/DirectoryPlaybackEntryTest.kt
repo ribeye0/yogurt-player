@@ -6,6 +6,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.viewModelScope
 import androidx.test.platform.app.InstrumentationRegistry
+import cc.onsei.yogurt.data.repository.MiniPlayerAction
 import cc.onsei.yogurt.YogurtApplication
 import cc.onsei.yogurt.ui.YogurtApp
 import cc.onsei.yogurt.R
@@ -90,7 +91,8 @@ class DirectoryPlaybackEntryTest {
         val repo = app.libraryRepository
         val player = compose.runOnUiThread { app.playbackManager.also { it.connect() } }
         val prefs = app.preferencesRepository
-        val previousStep = runBlocking { prefs.seekStepSeconds.first() }
+        val previousStep = runBlocking { prefs.seekIntervals.first() }
+        val previousAction = runBlocking { prefs.miniPlayerAction.first() }
         val root = Files.createTempDirectory(app.cacheDir.toPath(), "queue-location").toFile()
         val folder = root.resolve("Disc 2/WAV").apply { mkdirs() }
         writeWave(folder.resolve("Scene 20.wav"))
@@ -111,7 +113,7 @@ class DirectoryPlaybackEntryTest {
             compose.onNodeWithText("$title.wav").assertIsDisplayed()
         }
         try {
-            runBlocking { prefs.setSeekStepSeconds(5) }
+            runBlocking { prefs.setSeekIntervals(back = 5, forward = 5); prefs.setMiniPlayerAction(MiniPlayerAction.REWIND) }
             compose.setContent { YogurtApp(false) {} }
             compose.waitUntil(10000) { compose.runOnUiThread { player.controller != null && player.rememberProgress.value != null } }
             compose.runOnUiThread {
@@ -167,8 +169,70 @@ class DirectoryPlaybackEntryTest {
             compose.onNodeWithContentDescription(app.getString(R.string.work_parent_folder)).assertDoesNotExist()
         } finally {
             compose.runOnUiThread { player.controller?.stop() }
-            runBlocking { prefs.setSeekStepSeconds(previousStep); repo.deleteWork(work) }
+            runBlocking { prefs.setSeekIntervals(previousStep.back, previousStep.forward); prefs.setMiniPlayerAction(previousAction); repo.deleteWork(work) }
             root.deleteRecursively()
+        }
+    }
+
+    @Test fun miniPlayerShortcutChangesFromSettings() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as YogurtApplication
+        val prefs = app.preferencesRepository
+        val previousAction = runBlocking { prefs.miniPlayerAction.first() }
+        val step = runBlocking { prefs.seekIntervals.first() }
+        val repo = app.libraryRepository
+        val dir = Files.createTempDirectory(app.cacheDir.toPath(), "mini-shortcut").toFile()
+        for (title in listOf("One", "Two")) writeWave(dir.resolve("$title.wav"))
+        val work = runBlocking { repo.importFromDirectory(app, dir).getOrThrow() }
+        val tracks = runBlocking { repo.getTracksForWork(work.id).first().sortedBy { it.title } }
+        val player = compose.runOnUiThread { app.playbackManager.also { it.connect() } }
+        fun select(action: MiniPlayerAction, label: String) {
+            compose.onNodeWithText(app.getString(R.string.mini_player_action)).performScrollTo().performClick()
+            compose.onAllNodesWithText(label).onLast().performScrollTo().performClick()
+            compose.waitUntil(5000) { runBlocking { prefs.miniPlayerAction.first() } == action }
+        }
+        try {
+            runBlocking { prefs.setSeekIntervals(back = 5, forward = 10); prefs.setMiniPlayerAction(MiniPlayerAction.REWIND) }
+            compose.setContent { YogurtApp(false) {} }
+            compose.waitUntil(10000) { compose.runOnUiThread { player.controller != null && player.rememberProgress.value != null } }
+            compose.runOnUiThread {
+                player.playWork(work, tracks, 0, 7000)
+                player.controller!!.pause()
+            }
+            compose.waitUntil(5000) { player.playerState.value.positionMs == 7000L }
+            compose.onNodeWithContentDescription(app.getString(R.string.nav_settings), useUnmergedTree = true).performClick()
+            compose.onNodeWithText(app.getString(R.string.audio_playback)).performClick()
+            fun press(label: String) = compose.onNodeWithContentDescription(label).performClick()
+            val rewind = app.getString(R.string.player_back_seconds, 5)
+            compose.onNodeWithText(app.getString(R.string.forward_interval)).performScrollTo().performClick()
+            compose.onNodeWithText(app.getString(R.string.time_seconds, 15)).performScrollTo().performClick()
+            val forward = app.getString(R.string.player_forward_seconds, 15)
+            press(rewind)
+            compose.waitUntil(5000) { player.playerState.value.positionMs == 2000L }
+            select(MiniPlayerAction.FAST_FORWARD, forward)
+            press(forward)
+            compose.waitUntil(5000) { player.playerState.value.positionMs == 17000L }
+            val next = app.getString(R.string.player_next)
+            select(MiniPlayerAction.NEXT, next)
+            press(next)
+            compose.waitUntil(5000) { player.playerState.value.currentTrack?.id == tracks.last().id }
+            compose.runOnUiThread { player.seekTo(0) }
+            val previous = app.getString(R.string.player_previous)
+            select(MiniPlayerAction.PREVIOUS, previous)
+            press(previous)
+            compose.waitUntil(5000) { player.playerState.value.currentTrack?.id == tracks.first().id }
+            select(MiniPlayerAction.HIDDEN, app.getString(R.string.mini_player_hide_button))
+            for (label in listOf(rewind, forward, previous, next)) {
+                compose.onNodeWithContentDescription(label).assertDoesNotExist()
+            }
+            compose.onNodeWithContentDescription(app.getString(R.string.player_play)).assertIsDisplayed()
+        } finally {
+            compose.runOnUiThread { player.controller?.stop() }
+            runBlocking {
+                prefs.setSeekIntervals(step.back, step.forward)
+                prefs.setMiniPlayerAction(previousAction)
+                repo.deleteWork(work)
+            }
+            dir.deleteRecursively()
         }
     }
 

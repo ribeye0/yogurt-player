@@ -18,6 +18,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
+import cc.onsei.yogurt.R
+import cc.onsei.yogurt.YogurtApplication
+import cc.onsei.yogurt.data.repository.MiniPlayerAction
+import cc.onsei.yogurt.data.repository.SeekIntervals
+import cc.onsei.yogurt.data.repository.SubtitleTextSize
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -25,6 +36,69 @@ import java.io.File
 
 class PlayerAppearanceTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun miniPlayerFormatSharesTheCreditLineAndLeavesTitleWidthAlone() {
+        val format = mutableStateOf<String?>("FLAC 48 kHz")
+        val title = "A long audio filename that extends beyond the available width"
+        val credit = mutableStateOf<String?>("A circle with a long name")
+        compose.setContent {
+            Box(Modifier.size(320.dp, 110.dp)) {
+                MiniPlayer(title = title, artist = credit.value, audioFormatText = format.value,
+                    intervals = SeekIntervals(), action = MiniPlayerAction.REWIND,
+                    onSeekBack = {}, onSeekForward = {}, onPrevious = {}, onNext = {})
+            }
+        }
+        fun bounds(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val titleBounds = bounds(title)
+        val badge = bounds("FLAC")
+        assertTrue(badge.top >= titleBounds.bottom)
+        val creditBounds = bounds(requireNotNull(credit.value))
+        assertTrue(creditBounds.left >= badge.right)
+        assertTrue(creditBounds.top < badge.bottom)
+        val badgePadding = with(compose.density) { 4.dp.toPx() }
+        assertTrue(badge.left - titleBounds.left in 0f..(badgePadding + 1f))
+        compose.runOnIdle { credit.value = null }
+        assertEquals(badge.left, bounds("FLAC").left, 0.1f)
+        compose.runOnIdle { credit.value = "Circle" }
+        compose.runOnIdle { format.value = null }
+        assertEquals(titleBounds.width, bounds(title).width, 0.1f)
+        assertEquals(titleBounds.left, bounds("Circle").left, 0.1f)
+    }
+
+    @Test fun previewUpdatesAndRemembersSeparateSubtitleStyles() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as YogurtApplication
+        val prefs = app.preferencesRepository
+        val initial = runBlocking { prefs.subtitleAppearance.first() }
+        val cue = "現在播放的台詞"
+        fun select(label: Int) = compose.onNodeWithText(app.getString(label)).performScrollTo().performClick()
+        fun previewSize(): Float {
+            val result = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(cue).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(result) }
+            return result.single().layoutInput.style.fontSize.value
+        }
+        try {
+            runBlocking { prefs.setSubtitleTextSize(SubtitleTextSize.STANDARD, false) }
+            compose.setContent { SubtitleAppearanceDialog(cue) {} }
+            val standard = previewSize()
+            select(R.string.subtitle_size_large)
+            compose.waitUntil(5000) { previewSize() > standard }
+            select(R.string.desktop_subtitles)
+            select(R.string.subtitle_size_small)
+            compose.onNodeWithText("100%").performScrollTo().performClick()
+            compose.waitUntil(5000) { runBlocking { prefs.subtitleAppearance.first() }.backgroundTransparency == 100 }
+            val result = runBlocking { prefs.subtitleAppearance.first() }
+            assertEquals(SubtitleTextSize.LARGE, result.player)
+            assertEquals(SubtitleTextSize.SMALL, result.desktop)
+            select(R.string.player_and_transcript)
+            assertTrue(previewSize() > standard)
+        } finally {
+            runBlocking {
+                prefs.setSubtitleTextSize(initial.player, false)
+                prefs.setSubtitleTextSize(initial.desktop, true)
+                prefs.setDesktopSubtitleTransparency(initial.backgroundTransparency)
+            }
+        }
+    }
 
     @Test fun captionCentersSingleAndMultipleLinesAndOpensTranscript() {
         val caption = mutableStateOf("屋上へ。")

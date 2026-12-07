@@ -126,6 +126,7 @@
     <string name="model_downloads">Subtitle models</string>
     <string name="model_downloads_hint">Download models for Japanese transcription and Chinese translation.</string>
     <string name="model_installed">Installed</string>
+    <string name="remove_download_record">Remove download record</string>
     <string name="model_verifying">Verifying model</string>
     <string name="model_resume">Resume download</string>
     <string name="model_remove">Delete model</string>

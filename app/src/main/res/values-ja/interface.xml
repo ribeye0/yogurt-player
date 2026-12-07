@@ -79,8 +79,9 @@
     <string name="haptics">触覚フィードバック</string>
     <string name="haptics_hint">ボタン操作、長押し、スライダー操作時に振動します。</string>
     <string name="audio_playback">音声と再生</string>
-    <string name="seek_interval">スキップ間隔</string>
-    <string name="seek_hint">早送りと早戻しで移動する秒数を選びます。</string>
+    <string name="mini_player_action">ミニプレーヤーのショートカット</string>
+    <string name="mini_player_action_hint">再生ボタンの右に表示する操作を選びます。</string>
+    <string name="mini_player_hide_button">ボタンを非表示</string>
     <string name="pause_disconnect">イヤホン切断時に一時停止</string>
     <string name="pause_disconnect_hint">有線または Bluetooth イヤホンが外れたら再生を一時停止します。</string>
     <string name="remember_position">トラックごとの再生位置を記憶</string>
@@ -128,12 +129,28 @@
     <string name="search_exclude_condition">%1$s を除外</string>
     <string name="search_remove_condition">%1$s を削除</string>
     <string name="script_current_line">現在の台詞に戻る</string>
-    <string name="library_all_tags">作品カードのタグをすべて表示</string>
-    <string name="library_all_tags_hint">オフのときは4行まで表示します。+N をタップするとすべてのタグを確認できます。</string>
     <string name="library_more_tags">残り%1$d件のタグを表示</string>
     <string name="library_fewer_tags">折りたたむ</string>
     <string name="subtitle_notification_shortcut">再生通知にデスクトップ字幕ボタンを表示</string>
     <string name="subtitle_notification_hint">再生中に通知からデスクトップ字幕の表示を切り替えられます。</string>
     <string name="desktop_subtitles_show">デスクトップ字幕を表示</string>
     <string name="desktop_subtitles_hide">デスクトップ字幕を隠す</string>
+    <string name="rewind_interval">巻き戻す秒数</string>
+    <string name="forward_interval">早送りする秒数</string>
+    <string name="card_tag_rows">作品カードのタグ行数</string>
+    <string name="card_tag_rows_hint">カードの +N をタップすると残りのタグを表示します。</string>
+    <string name="tags_hidden">タグを非表示</string>
+    <string name="tags_unlimited">すべて表示</string>
+    <string name="subtitle_reading_style">字幕の表示設定</string>
+    <string name="player_and_transcript">プレーヤーと台本</string>
+    <string name="subtitle_font_size">文字サイズ</string>
+    <string name="subtitle_size_small">小</string>
+    <string name="subtitle_size_standard">標準</string>
+    <string name="subtitle_size_large">大</string>
+    <string name="subtitle_background_transparency">背景の透明度</string>
+    <string name="subtitle_preview">字幕はこのように表示されます。</string>
+    <plurals name="tag_row_count">
+        <item quantity="one">%d 行</item>
+        <item quantity="other">%d 行</item>
+    </plurals>
 </resources>

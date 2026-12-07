@@ -21,6 +21,7 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import cc.onsei.yogurt.data.repository.SubtitleAppearance
 import cc.onsei.yogurt.YogurtApplication
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -40,9 +41,14 @@ internal suspend fun observeDesktopSubtitles(app: YogurtApplication) {
         val power = app.getSystemService(PowerManager::class.java)
         val keyguard = app.getSystemService(KeyguardManager::class.java)
         try {
-            desktopCaptionUpdates(app.playbackManager.playerState, foreground, screenChanges(app)) {
+            val captions = desktopCaptionUpdates(app.playbackManager.playerState, foreground, screenChanges(app)) {
                 power.isInteractive && !keyguard.isKeyguardLocked
-            }.collect(window::show)
+            }
+            combine(captions, app.preferencesRepository.subtitleAppearance) { text, style -> text to style }
+                .collect { (text, style) ->
+                    window.applyStyle(style)
+                    window.show(text)
+                }
         } finally {
             window.show(null)
         }
@@ -87,7 +93,6 @@ private class DesktopSubtitleWindow(app: Context) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private fun dp(size: Int) = (size * context.resources.displayMetrics.density).roundToInt()
     private val label = TextView(context).apply {
-        textSize = 18f
         gravity = Gravity.CENTER
         setTextColor(Color.WHITE)
         setPadding(dp(14), dp(8), dp(14), dp(8))
@@ -105,6 +110,15 @@ private class DesktopSubtitleWindow(app: Context) {
         // A non-touchable overlay must stay within the system opacity limit for taps to pass through.
         alpha = if (Build.VERSION.SDK_INT >= 31) minOf(0.8f,
             context.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch) else 0.8f
+    }
+
+    private var style: SubtitleAppearance? = null
+
+    fun applyStyle(value: SubtitleAppearance) {
+        if (value == style) return
+        style = value
+        label.textSize = 18f * value.desktop.scale
+        label.background.alpha = ((100 - value.backgroundTransparency) * 255 / 100f).roundToInt()
     }
 
     private var added = false

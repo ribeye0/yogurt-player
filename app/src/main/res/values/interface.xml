@@ -79,8 +79,9 @@
     <string name="haptics">Haptic feedback</string>
     <string name="haptics_hint">Vibrate when using controls, long presses and sliders.</string>
     <string name="audio_playback">Audio and playback</string>
-    <string name="seek_interval">Skip interval</string>
-    <string name="seek_hint">Choose how far the player skips forward or back.</string>
+    <string name="mini_player_action">Mini player shortcut</string>
+    <string name="mini_player_action_hint">Choose the button to the right of play.</string>
+    <string name="mini_player_hide_button">Hide button</string>
     <string name="pause_disconnect">Pause when headphones disconnect</string>
     <string name="pause_disconnect_hint">Pause playback when wired or Bluetooth headphones disconnect.</string>
     <string name="remember_position">Remember track positions</string>
@@ -130,12 +131,28 @@
     <string name="search_exclude_condition">Exclude %1$s</string>
     <string name="search_remove_condition">Remove %1$s</string>
     <string name="script_current_line">Return to current line</string>
-    <string name="library_all_tags">Always show all work tags</string>
-    <string name="library_all_tags_hint">When off, cards show up to four rows of tags. Tap +N to see the rest.</string>
     <string name="library_more_tags">Show %1$d more tags</string>
     <string name="library_fewer_tags">Show less</string>
     <string name="subtitle_notification_shortcut">Desktop subtitles in playback notification</string>
     <string name="subtitle_notification_hint">Add a shortcut to show or hide desktop subtitles during playback.</string>
     <string name="desktop_subtitles_show">Show desktop subtitles</string>
     <string name="desktop_subtitles_hide">Hide desktop subtitles</string>
+    <string name="rewind_interval">Rewind interval</string>
+    <string name="forward_interval">Fast-forward interval</string>
+    <string name="card_tag_rows">Tag rows on work cards</string>
+    <string name="card_tag_rows_hint">Tap +N on a card to see the remaining tags.</string>
+    <string name="tags_hidden">Hide tags</string>
+    <string name="tags_unlimited">Show all</string>
+    <string name="subtitle_reading_style">Subtitle appearance</string>
+    <string name="player_and_transcript">Player and transcript</string>
+    <string name="subtitle_font_size">Text size</string>
+    <string name="subtitle_size_small">Small</string>
+    <string name="subtitle_size_standard">Standard</string>
+    <string name="subtitle_size_large">Large</string>
+    <string name="subtitle_background_transparency">Background transparency</string>
+    <string name="subtitle_preview">Your subtitles will look like this.</string>
+    <plurals name="tag_row_count">
+        <item quantity="one">%d row</item>
+        <item quantity="other">%d rows</item>
+    </plurals>
 </resources>

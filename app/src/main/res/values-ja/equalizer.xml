@@ -1,0 +1,18 @@
+<resources>
+    <string name="equalizer">イコライザー</string>
+    <string name="eq_scope">ダウンロードした作品を含むローカル音声に適用します。</string>
+    <string name="eq_flat">フラット</string>
+    <string name="eq_soften">歯擦音を抑える</string>
+    <string name="eq_rumble">低音を抑える</string>
+    <string name="eq_preset_hint">このプリセットは調整の出発点です。実際に聴きながら、好みに合わせて微調整してください。</string>
+    <string name="eq_custom">カスタム</string>
+    <string name="eq_reset">カスタム設定をフラットに戻す</string>
+    <string name="eq_waiting">ローカル音声を再生すると周波数帯を調整できます。</string>
+    <string name="eq_unavailable">現在の音声出力ではイコライザーを利用できません。</string>
+    <string name="eq_playback_adjustments">再生設定</string>
+    <string name="eq_speed">再生速度</string>
+    <string name="eq_curve">バンドゲイン曲線</string>
+    <string name="eq_curve_preview">バンドゲインのプレビュー</string>
+    <string name="eq_zoom_in">±6 dB に拡大</string>
+    <string name="eq_zoom_out">ゲインの全範囲を表示</string>
+</resources>

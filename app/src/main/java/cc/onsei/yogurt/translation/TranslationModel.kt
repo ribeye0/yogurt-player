@@ -92,6 +92,13 @@ class TranslationModel(private val context: Context, private val scope: Coroutin
 
     internal suspend fun withModelFile(action: suspend (File) -> Unit) = fileUse.withLock { action(file) }
 
+    internal fun dismissCompletedDownload() {
+        val current = status.value
+        if (current.download != ModelDownloadPhase.Installed) return
+        prefs.edit().remove(installedKey).apply()
+        status.value = current.copy(download = null)
+    }
+
     internal fun removeInstalled() {
         val installed = status.value
         if (!installed.ready) return
