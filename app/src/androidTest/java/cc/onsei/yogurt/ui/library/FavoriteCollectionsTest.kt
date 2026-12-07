@@ -44,7 +44,7 @@ class FavoriteCollectionsTest {
                 var detail by remember { mutableStateOf<String?>(null) }
                 val id = detail
                 if (id == null) LibraryScreen({ detail = it }, vm)
-                else WorkDetailScreen(id, onBack = { detail = null }, onTranslatorClick = {}, repository = repo)
+                else WorkDetailScreen(id, onBack = { detail = null }, onFilter = {}, repository = repo)
             }
             compose.waitUntil(5000) { vm.uiState.value.works.size == 2 }
             tap(R.string.library_favorites)

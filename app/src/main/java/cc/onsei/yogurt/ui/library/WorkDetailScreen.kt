@@ -87,7 +87,7 @@ import java.util.Locale
 internal fun WorkDetailScreen(
     workId: String,
     onBack: () -> Unit,
-    onTranslatorClick: (String) -> Unit,
+    onFilter: (WorkFilter) -> Unit,
     repository: LibraryRepository = YogurtApplication.instance.libraryRepository,
     playbackManager: PlaybackManager = YogurtApplication.instance.playbackManager,
     metadata: WorkMetadataRepository = YogurtApplication.instance.workMetadata,
@@ -270,11 +270,12 @@ internal fun WorkDetailScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
 
-                        if (currentWork.circleName != null) {
+                        currentWork.circleName?.takeIf { it.isNotBlank() }?.let { circle ->
                             Text(
-                                text = stringResource(R.string.work_circle, currentWork.circleName),
+                                text = stringResource(R.string.work_circle, circle),
+                                modifier = Modifier.clickable { onFilter(WorkFilter(SearchField.Circle, circle)) },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
 
@@ -331,7 +332,7 @@ internal fun WorkDetailScreen(
 
             item {
                 WorkMetadataSection(requireNotNull(currentDetails), locale, result,
-                    link = { linking = true }, onTranslatorClick = onTranslatorClick)
+                    link = { linking = true }, onFilter = onFilter)
             }
 
             audioDirectoryRows(currentWork, directory, entries, indexFailed, presence.trackId, rememberProgress == true, openFolder, playFile) { file ->

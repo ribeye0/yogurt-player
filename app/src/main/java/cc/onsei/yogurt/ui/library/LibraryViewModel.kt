@@ -380,17 +380,15 @@ class LibraryViewModel(
         }
     }
 
-    internal fun showWorksByTranslator(name: String) {
-        closeHistory()
-        selectWorks(emptySet())
-        _currentTab.value = LibraryCategoryTab.Works
-        _selectedFilter.value = LibraryFilter.All
-        _selectedCircleFilter.value = null
-        _selectedFolderFilter.value = null
-        _searchQuery.value = WorkFilter(SearchField.Translator, name).token()
+    internal fun filterFromDetails(filter: WorkFilter) {
+        // Translator shortcuts search the whole library. History also has no visible search context.
+        if (filter.field == SearchField.Translator || historyOpen.value) browseCollection(null)
+        else setTab(LibraryCategoryTab.Works)
+        include(filter)
     }
 
-    internal fun include(field: SearchField, value: String) {
+    internal fun include(filter: WorkFilter) {
+        val (field, value) = filter
         val clickedGenre = if (field == SearchField.Genre) {
             val id = value.toIntOrNull()
             uiState.value.metadata.values.asSequence().flatMap { it.tags.asSequence() }.firstOrNull { id != null && it.id == id }

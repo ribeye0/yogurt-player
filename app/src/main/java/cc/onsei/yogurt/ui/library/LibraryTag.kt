@@ -11,6 +11,7 @@ internal data class LibraryTag(
     private val observed: Map<String, String> = emptyMap(),
 ) {
     val searchNames = (bundled?.searchNames.orEmpty() + observed.values + name).distinct()
+    fun asFilter() = if (id == null) WorkFilter(SearchField.Tag, name) else WorkFilter(SearchField.Genre, id.toString())
     fun matches(value: String) = searchNames.any { it.equals(value, ignoreCase = true) }
     fun label(locale: String) = observed[locale] ?: bundled?.label(locale) ?: observed["ja_JP"] ?: bundled?.japanese ?: name
 

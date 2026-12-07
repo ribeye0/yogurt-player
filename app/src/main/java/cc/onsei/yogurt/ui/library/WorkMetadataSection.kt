@@ -16,6 +16,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
@@ -31,7 +33,7 @@ import cc.onsei.yogurt.data.repository.LookupResult
 
 @Composable
 internal fun WorkMetadataSection(details: WorkDetails, locale: String, result: LookupResult?, link: () -> Unit,
-    onTranslatorClick: (String) -> Unit) {
+    onFilter: (WorkFilter) -> Unit) {
     val work = details.work
     val voices = details.credits.filter { it.role in voiceRoles }.map { it.name }.distinct()
     val translators = details.credits.filter { it.role == DLSITE_TRANSLATOR }.map { it.name }
@@ -52,12 +54,12 @@ internal fun WorkMetadataSection(details: WorkDetails, locale: String, result: L
         work.dlsiteTitle?.takeIf { it != work.title }?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium)
         }
-        CreditNames(stringResource(R.string.work_voices), voices)
-        CreditNames(stringResource(R.string.work_translator), translators, onTranslatorClick)
+        CreditNames(stringResource(R.string.work_voices), voices) { onFilter(WorkFilter(SearchField.Va, it)) }
+        CreditNames(stringResource(R.string.work_translator), translators) { onFilter(WorkFilter(SearchField.Translator, it)) }
         if (tags.isNotEmpty()) {
             Text(stringResource(R.string.work_genres), style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            GenreChips(tags, locale)
+            GenreChips(tags, locale) { onFilter(it.asFilter()) }
         }
         val message = when (result) {
             LookupResult.OriginalUnavailable -> R.string.work_original_unavailable
@@ -80,14 +82,14 @@ internal fun WorkMetadataSection(details: WorkDetails, locale: String, result: L
 }
 
 @Composable
-private fun CreditNames(label: String, names: List<String>, onClick: ((String) -> Unit)? = null) {
+private fun CreditNames(label: String, names: List<String>, onClick: (String) -> Unit) {
     if (names.isEmpty()) return
     Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val linkStyle = TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary))
     val credits = buildAnnotatedString {
         names.forEachIndexed { index, name ->
             if (index > 0) append(" · ")
-            if (onClick == null) append(name)
-            else withLink(LinkAnnotation.Clickable(name) { onClick(name) }) { append(name) }
+            withLink(LinkAnnotation.Clickable(name, linkStyle) { onClick(name) }) { append(name) }
         }
     }
     Text(credits, style = MaterialTheme.typography.bodyMedium)

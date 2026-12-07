@@ -20,6 +20,8 @@ import cc.onsei.yogurt.data.repository.WorkMetadataRepository
 import androidx.lifecycle.viewModelScope
 import cc.onsei.yogurt.ui.library.LibraryScreen
 import cc.onsei.yogurt.ui.library.LibraryViewModel
+import cc.onsei.yogurt.ui.library.SearchField
+import cc.onsei.yogurt.ui.library.WorkFilter
 import cc.onsei.yogurt.ui.library.WorkDetailScreen
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -177,14 +179,14 @@ class WorkMetadataTest {
         }
         try {
             runBlocking { db.workDao().insertWork(Work(id, "Imported work")) }
-            var selectedTranslator: String? = null
+            var selected: WorkFilter? = null
             var openedUri: String? = null
             val uriHandler = object : UriHandler {
                 override fun openUri(uri: String) { openedUri = uri }
             }
             compose.setContent {
                 CompositionLocalProvider(LocalUriHandler provides uriHandler) {
-                    WorkDetailScreen(id, {}, { selectedTranslator = it }, library, metadata = repo)
+                    WorkDetailScreen(id, {}, { selected = it }, library, metadata = repo)
                 }
             }
             fun show(label: String) = compose.revealListItem(hasText(label))
@@ -194,12 +196,15 @@ class WorkMetadataTest {
             show(app.getString(R.string.work_link_rj)).performClick()
             compose.onNode(hasSetTextAction()).performTextInput(rj.lowercase())
             compose.onNodeWithText(app.getString(android.R.string.ok)).performClick()
-            show("Actor").assertIsDisplayed()
+            show("Actor").performClick()
+            assertEquals(WorkFilter(SearchField.Va, "Actor"), selected)
             show(app.getString(R.string.work_translator)).assertIsDisplayed()
             show("Translator name").performClick()
-            assertEquals("Translator name", selectedTranslator)
-            show("Tag").assertIsDisplayed()
-            show(app.getString(R.string.work_circle, "Circle")).assertIsDisplayed()
+            assertEquals(WorkFilter(SearchField.Translator, "Translator name"), selected)
+            show("Tag").performClick()
+            assertEquals(WorkFilter(SearchField.Tag, "Tag"), selected)
+            show(app.getString(R.string.work_circle, "Circle")).performClick()
+            assertEquals(WorkFilter(SearchField.Circle, "Circle"), selected)
             show(app.getString(R.string.work_product_page)).performClick()
             assertEquals("https://www.dlsite.com/home/work/=/product_id/$rj.html", openedUri)
         } finally {

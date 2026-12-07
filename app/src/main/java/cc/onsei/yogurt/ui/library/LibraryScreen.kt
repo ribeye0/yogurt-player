@@ -634,7 +634,7 @@ private fun LibraryCategoryTabs(
 private fun WorksGridView(
     works: List<Work>,
     metadata: Map<String, WorkCardMetadata>,
-    onFilter: (SearchField, String) -> Unit,
+    onFilter: (WorkFilter) -> Unit,
     locale: String,
     requestMetadata: (Work) -> Unit,
     onWorkClick: (String) -> Unit,
@@ -1009,7 +1009,7 @@ private fun WorkCard(
     work: Work,
     metadata: WorkCardMetadata?,
     locale: String,
-    onFilter: (SearchField, String) -> Unit,
+    onFilter: (WorkFilter) -> Unit,
     selected: Boolean?,
     inDefault: Boolean,
     onLongClick: () -> Unit,
@@ -1114,13 +1114,13 @@ private fun WorkCard(
 
                 work.circleName?.takeIf { it.isNotBlank() }?.let { circle ->
                     WorkCreditRow(stringResource(R.string.work_circle_label), listOf(circle), if (selected != null) null else { name ->
-                        onFilter(SearchField.Circle, name)
+                        onFilter(WorkFilter(SearchField.Circle, name))
                     })
                 }
                 if (metadata != null) {
                     if (metadata.voices.isNotEmpty()) {
                         WorkCreditRow(stringResource(R.string.work_voices), metadata.voices, if (selected != null) null else { name ->
-                            onFilter(SearchField.Va, name)
+                            onFilter(WorkFilter(SearchField.Va, name))
                         })
                     }
                     if (tagRows > 0 && metadata.tags.isNotEmpty()) {
@@ -1131,8 +1131,7 @@ private fun WorkCard(
                             horizontalPadding = 5.dp,
                             rowLimit = tagRows,
                             onClick = if (selected != null) null else { tag ->
-                                if (tag.id != null) onFilter(SearchField.Genre, tag.id.toString())
-                                else onFilter(SearchField.Tag, tag.name)
+                                onFilter(tag.asFilter())
                             },
                         )
                     }

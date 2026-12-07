@@ -195,7 +195,10 @@ class LocalizedGenreTest {
             compose.setContent {
                 val config = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(language.value)) }
                 CompositionLocalProvider(LocalConfiguration provides config) {
-                    if (details.value) WorkDetailScreen(id, {}, {}, library, metadata = WorkMetadataRepository(db))
+                    if (details.value) WorkDetailScreen(id, {}, { filter ->
+                        vm.filterFromDetails(filter)
+                        details.value = false
+                    }, library, metadata = WorkMetadataRepository(db))
                     else LibraryScreen(viewModel = vm)
                 }
             }
@@ -224,6 +227,14 @@ class LocalizedGenreTest {
             waitFor("天使/悪魔")
             compose.onNodeWithText("学校/学園").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("My new genre").performScrollTo().assertIsDisplayed()
+            runBlocking {
+                db.workDao().insertWork(Work("peer", "Peer"))
+                db.workMetadataDao().addGenres(listOf(WorkGenre("peer", 1, "学校/学園")))
+            }
+            compose.onNodeWithText("学校/学園").performScrollTo().performClick()
+            compose.onNode(hasSetTextAction()).assertTextContains("\$-tag:Angel / Demon\$ \$genre:1\$", substring = false)
+            compose.waitUntil(5000) { vm.uiState.value.filteredWorks.map { it.id } == listOf("peer") }
+            compose.onNodeWithText("Peer").assertIsDisplayed()
         } finally {
             vm.viewModelScope.cancel()
             db.close()

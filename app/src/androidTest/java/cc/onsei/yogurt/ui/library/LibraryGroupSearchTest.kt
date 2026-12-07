@@ -77,14 +77,14 @@ class LibraryGroupSearchTest {
             vm.setTab(LibraryCategoryTab.Tracks)
             vm.onSearchQueryChanged("old query")
             compose.setContent { LibraryScreen(viewModel = vm) }
-            vm.showWorksByTranslator("book387")
+            vm.filterFromDetails(WorkFilter(SearchField.Translator, "book387"))
             awaitWorks("one", "two")
             assertEquals(LibraryCategoryTab.Works, vm.uiState.value.currentTab)
             val input = compose.onNode(hasSetTextAction())
             input.assertTextContains("\$translator:book387\$")
             input.performTextReplacement("\$translator:book387\$ \$-tag:ASMR\$")
             awaitWorks("one")
-            compose.onNodeWithText("translator:book387").performClick()
+            compose.onNodeWithContentDescription(context.getString(R.string.search_remove_condition, "translator:book387")).performClick()
             awaitWorks("one", "three")
         } finally {
             vm.viewModelScope.cancel()

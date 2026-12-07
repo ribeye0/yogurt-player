@@ -360,8 +360,8 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                                         selectedWorkId = null
                                         revealTrackId = null
                                     },
-                                    onTranslatorClick = { name ->
-                                        libraryViewModel.showWorksByTranslator(name)
+                                    onFilter = { filter ->
+                                        libraryViewModel.filterFromDetails(filter)
                                         selectedWorkId = null
                                         revealTrackId = null
                                     },
