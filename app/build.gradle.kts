@@ -28,7 +28,7 @@ android {
         applicationId = "cc.onsei.yogurt"
         minSdk = 29
         targetSdk = 35
-        val releaseVersion = providers.gradleProperty("yogurtVersion").getOrElse("0.1.4")
+        val releaseVersion = providers.gradleProperty("yogurtVersion").getOrElse("0.1.5")
         require(releaseVersion.matches(Regex("""(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){2}"""))) {
             "Expected a stable major.minor.patch version (each component 0–999)"
         }
