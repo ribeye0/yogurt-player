@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "cc.onsei.yogurt.whisper.i8mm"
-    compileSdk = 35
+    compileSdk = libs.versions.androidSdk.get().toInt()
     ndkVersion = libs.versions.ndk.get()
     defaultConfig {
         minSdk = 29

@@ -20,6 +20,7 @@ local.properties
 Thumbs.db
 
 # Kotlin
+.kotlin/
 *.class
 
 # Signing

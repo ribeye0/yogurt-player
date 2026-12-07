@@ -1,20 +1,21 @@
 [versions]
+androidSdk = "37"
 ndk = "27.2.12479018"
 cmake = "3.22.1"
 whisperCpp = "197887742188b0ca0368e350b6815e57a80e1375"
 ncnn = "20260113"
-agp = "8.7.3"
-kotlin = "2.1.0"
+agp = "9.1.1"
+kotlin = "2.2.10"
 coreKtx = "1.15.0"
 lifecycleRuntimeKtx = "2.8.7"
 activityCompose = "1.9.3"
 composeBom = "2024.12.01"
 media3 = "1.5.1"
-room = "2.6.1"
+room = "2.8.4"
 datastore = "1.1.1"
 coil = "2.7.0"
 okhttp = "4.12.0"
-ksp = "2.1.0-1.0.29"
+ksp = "2.3.6"
 coroutines = "1.9.0"
 webkit = "1.12.1"
 navigationCompose = "2.8.5"
@@ -74,6 +75,5 @@ androidx-test-espresso-core = { group = "androidx.test.espresso", name = "espres
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

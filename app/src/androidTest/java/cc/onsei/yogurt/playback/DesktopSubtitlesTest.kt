@@ -115,6 +115,13 @@ class DesktopSubtitlesTest {
                 try {
                     shell("input keyevent KEYCODE_SLEEP")
                     caption(null)
+                    val lockedAt = withContext(Dispatchers.Main) { manager.controller!!.currentPosition }
+                    withTimeout(8000) {
+                        while (withContext(Dispatchers.Main) {
+                            val player = manager.controller!!
+                            !player.isPlaying || player.currentPosition < lockedAt + 2000
+                        }) delay(100)
+                    }
                 } finally {
                     shell("input keyevent KEYCODE_WAKEUP")
                     if (!secure) shell("wm dismiss-keyguard")

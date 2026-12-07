@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
@@ -11,7 +10,7 @@ ksp {
 
 android {
     namespace = "cc.onsei.yogurt"
-    compileSdk = 35
+    compileSdk = libs.versions.androidSdk.get().toInt()
     ndkVersion = libs.versions.ndk.get()
     externalNativeBuild.cmake {
         path = file("src/main/cpp/CMakeLists.txt")
@@ -27,7 +26,7 @@ android {
         )
         applicationId = "cc.onsei.yogurt"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = libs.versions.androidSdk.get().toInt()
         val releaseVersion = providers.gradleProperty("yogurtVersion").getOrElse("0.1.6")
         require(releaseVersion.matches(Regex("""(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){2}"""))) {
             "Expected a stable major.minor.patch version (each component 0–999)"
@@ -55,15 +54,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
-    kotlinOptions {
-        jvmTarget = "21"
-    }
-
     buildFeatures {
         compose = true
     }
 
-    sourceSets.getByName("androidTest").assets.srcDir("schemas")
+    sourceSets.getByName("androidTest").assets.directories.add("schemas")
 
     testOptions {
         unitTests {
