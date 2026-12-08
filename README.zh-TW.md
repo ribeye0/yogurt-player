@@ -54,12 +54,10 @@ $va:みもりあいの$ $tag:男性受$ $-tag:ASMR$
 
 在播放頁打開「離線字幕」，從 Hugging Face 或 ModelScope 下載所選模型，也可以直接匯入本機模型檔。如果只想看中文字幕，裝中文翻譯模型就夠了，這項功能以 Snapdragon 8 Elite 或以上等級的手機為目標。
 
-在 OnePlus 13s（Snapdragon 8 Elite）上處理一分鐘音訊，日文轉錄模型 51M Q6_K 平均花 **4.6 秒**，中文翻譯平均花 **39.8 秒**。
-
 <details open>
 <summary>手機實測</summary>
 
-從 8 部 R18 音聲作品各取一段 60 秒 MP3，在 Android 15 上讓四個模型逐段各跑一次，輪換模型順序。每次從零開始產生字幕，計時涵蓋音訊解碼、FireRedVAD 語音偵測（CPU 2 執行緒）、模型載入、Whisper 推理（CPU 最多 6 執行緒）及寫入 VTT。
+測試手機為 OnePlus 13s，搭載 Qualcomm Snapdragon 8 Elite 處理器，系統為 Android 15。從 8 部 R18 音聲作品各取一段 60 秒 MP3，讓四個模型逐段各跑一次，輪換模型順序。每次從零開始產生字幕，計時涵蓋音訊解碼、FireRedVAD 語音偵測（CPU 2 執行緒）、模型載入、Whisper 推理（CPU 最多 6 執行緒）及寫入 VTT。
 
 | 用途 | 原始模型 | 量化 | 模型檔大小 | 每分鐘音訊平均耗時 | 處理倍速 |
 | --- | --- | :---: | ---: | ---: | ---: |

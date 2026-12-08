@@ -54,12 +54,10 @@ Tap the heart on a work to save it to your default collection. On the work's pag
 
 Open **Offline subtitles** in the player to download a model from Hugging Face or ModelScope, or import a model file you already have. For Chinese subtitles, the translation model is all you need. It's intended for phones with a Snapdragon 8 Elite or faster.
 
-On a OnePlus 13s (Snapdragon 8 Elite), one minute of audio took **4.6 seconds** on average with 51M Q6_K for Japanese transcription, or **39.8 seconds** for Chinese translation.
-
 <details open>
 <summary>On-device benchmarks</summary>
 
-On Android 15, each model processed the same eight 60-second MP3 clips once each, one clip per R18 audio work. Every run started with no saved subtitles or progress. Timing included audio decoding, FireRedVAD (2 CPU threads), model loading, Whisper inference (up to 6 CPU threads) and writing the VTT file. Model order rotated between clips.
+On a OnePlus 13s with a Qualcomm Snapdragon 8 Elite processor running Android 15, each model processed the same eight 60-second MP3 clips once each, one clip per R18 audio work. Every run started with no saved subtitles or progress. Timing included audio decoding, FireRedVAD (2 CPU threads), model loading, Whisper inference (up to 6 CPU threads) and writing the VTT file. Model order rotated between clips.
 
 | Task | Source model | Quantization | Model file size | Time per minute of audio | Speed |
 | --- | --- | :---: | ---: | ---: | ---: |
