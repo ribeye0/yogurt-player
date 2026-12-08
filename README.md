@@ -52,29 +52,23 @@ Tap the heart on a work to save it to your default collection. On the work's pag
 
 ## Offline subtitles
 
-Open **Offline subtitles** in the player to download a model from Hugging Face or ModelScope, or import a model file you already have. Japanese transcription defaults to **51M Q6_K**. For Chinese subtitles, the translation model is all you need. It's intended for phones with a Snapdragon 8 Elite or faster.
+Open **Offline subtitles** in the player to download a model from Hugging Face or ModelScope, or import a model file you already have. For Chinese subtitles, the translation model is all you need. It's intended for phones with a Snapdragon 8 Elite or faster.
 
-On a OnePlus 13s (Snapdragon 8 Elite), the default **51M Q6_K** took **3.7–3.8 seconds** to generate a full minute of Japanese subtitles. On the same clips, **51M Q4_0** took **2.8 seconds**. Earlier tests took about **30–38 seconds** for Japanese with 760M Q4_0 and **39–46 seconds** for Chinese translation with large-v2 Q4_0.
+On a OnePlus 13s (Snapdragon 8 Elite), one minute of audio took **4.6 seconds** on average with 51M Q6_K for Japanese transcription, or **39.8 seconds** for Chinese translation.
 
-<details>
+<details open>
 <summary>On-device benchmarks</summary>
 
-**Full subtitle generation.** Each run started with no saved subtitles or progress and ended when all subtitles for the clip were ready. Everything ran on the CPU, with 6 threads for whisper.cpp and 2 for FireRedVAD (ncnn). Each time is the median of four runs with alternating model order.
+On Android 15, each model processed the same eight 60-second MP3 clips once each, one clip per R18 audio work. Every run started with no saved subtitles or progress. Timing included audio decoding, FireRedVAD (2 CPU threads), model loading, Whisper inference (up to 6 CPU threads) and writing the VTT file. Model order rotated between clips.
 
-| Comparison | Model | RJ01729385 (5:10–6:10) | RJ01761789 (1:00–2:00) |
-| --- | --- | ---: | ---: |
-| 51M quantization (v0.1.4) | 51M Q6_K (default) | 3.67 s | 3.80 s |
-| 51M quantization (v0.1.4) | 51M Q4_0 | 2.83 s | 2.83 s |
-| Japanese models | 51M Q4_0 | 4.98 s | 4.89 s |
-| Japanese models | 760M Q4_0 | 37.11 s | 37.99 s |
-| Transcription vs. translation | Japanese 760M Q4_0 | 30.3 s | 38.3 s |
-| Transcription vs. translation | Chinese large-v2 Q4_0 | 39.1 s | 45.8 s |
+| Task | Source model | Quantization | Model file size | Time per minute of audio | Speed |
+| --- | --- | :---: | ---: | ---: | ---: |
+| Japanese transcription | [efwkjn/whisper-ja-51M](https://huggingface.co/efwkjn/whisper-ja-51M) | [Q4_0](https://huggingface.co/yzk9/whisper-ja-51M-ggml) | 44.8 MiB | 3.65 s | 16.45× |
+| Japanese transcription | [efwkjn/whisper-ja-51M](https://huggingface.co/efwkjn/whisper-ja-51M) | [Q6_K](https://huggingface.co/yzk9/whisper-ja-51M-ggml) | 62.2 MiB | 4.58 s | 13.11× |
+| Japanese transcription | [efwkjn/whisper-ja-760M](https://huggingface.co/efwkjn/whisper-ja-760M) | [Q4_0](https://huggingface.co/yzk9/whisper-ja-760M-ggml) | 452 MiB | 33.88 s | 1.77× |
+| Chinese translation | [chickenrice0721/whisper-large-v2-translate-zh-v0.2-st](https://huggingface.co/chickenrice0721/whisper-large-v2-translate-zh-v0.2-st) | [Q4_0](https://huggingface.co/yzk9/whisper-large-v2-translate-zh-v0.2-st-ggml) | 848 MiB | 39.76 s | 1.51× |
 
-The v0.1.4 comparison reused the same two MP3 excerpts. Both 51M variants processed the same five speech windows per clip. The earlier Japanese model comparison used four windows per clip.
-
-**Inference only.** With the model already loaded, transcribing six 10-second clips took **3.4 s with 51M Q4_0** and **4.7 s with the default 51M Q6_K** in total. These timings exclude model loading and voice activity detection.
-
-**Time to the first subtitle.** In a separate test starting playback at 5:10 in RJ01729385, the first line matching the current playback position appeared after **1.27 s** with Japanese 51M Q6_K and **8.85 s** with Chinese large-v2 Q4_0 (one run each).
+Speed is total audio duration divided by total generation time. At 2×, one minute of audio takes 30 seconds. [Per-clip timings (CSV)](docs/benchmarks/oneplus-13s.csv)
 
 </details>
 
@@ -93,7 +87,7 @@ Generated subtitles go in a `sub/` folder beside the audio, for example `sub/01.
 
 | Use | Original model | Quantization | Download size | Hugging Face | ModelScope |
 | --- | --- | :---: | ---: | :---: | :---: |
-| Japanese transcription (default) | [efwkjn/whisper-ja-51M](https://huggingface.co/efwkjn/whisper-ja-51M) | [Q6_K](https://huggingface.co/yzk9/whisper-ja-51M-ggml) | 62.2 MiB | [Download](https://huggingface.co/yzk9/whisper-ja-51M-ggml/resolve/main/whisper-ja-51M-q6_k.bin) | [Download](https://modelscope.cn/models/ribeye/whisper-ja-51M-ggml/resolve/master/whisper-ja-51M-q6_k.bin) |
+| Japanese transcription | [efwkjn/whisper-ja-51M](https://huggingface.co/efwkjn/whisper-ja-51M) | [Q6_K](https://huggingface.co/yzk9/whisper-ja-51M-ggml) | 62.2 MiB | [Download](https://huggingface.co/yzk9/whisper-ja-51M-ggml/resolve/main/whisper-ja-51M-q6_k.bin) | [Download](https://modelscope.cn/models/ribeye/whisper-ja-51M-ggml/resolve/master/whisper-ja-51M-q6_k.bin) |
 | Japanese transcription | [efwkjn/whisper-ja-51M](https://huggingface.co/efwkjn/whisper-ja-51M) | [Q4_0](https://huggingface.co/yzk9/whisper-ja-51M-ggml) | 44.8 MiB | [Download](https://huggingface.co/yzk9/whisper-ja-51M-ggml/resolve/main/whisper-ja-51M-q4_0.bin) | [Download](https://modelscope.cn/models/ribeye/whisper-ja-51M-ggml/resolve/master/whisper-ja-51M-q4_0.bin) |
 | Japanese transcription | [efwkjn/whisper-ja-760M](https://huggingface.co/efwkjn/whisper-ja-760M) | [Q4_0](https://huggingface.co/yzk9/whisper-ja-760M-ggml) | 452 MiB | [Download](https://huggingface.co/yzk9/whisper-ja-760M-ggml/resolve/main/whisper-ja-760M-q4_0.bin) | [Download](https://modelscope.cn/models/ribeye/whisper-ja-760M-ggml/resolve/master/whisper-ja-760M-q4_0.bin) |
 | Japanese speech to Chinese text | [chickenrice0721/whisper-large-v2-translate-zh-v0.2-st](https://huggingface.co/chickenrice0721/whisper-large-v2-translate-zh-v0.2-st) | [Q4_0](https://huggingface.co/yzk9/whisper-large-v2-translate-zh-v0.2-st-ggml) | 848 MiB | [Download](https://huggingface.co/yzk9/whisper-large-v2-translate-zh-v0.2-st-ggml/resolve/main/whisper-large-v2-translate-zh-v0.2-st-q4_0.bin) | [Download](https://modelscope.cn/models/ribeye/whisper-large-v2-translate-zh-v0.2-st-ggml/resolve/master/whisper-large-v2-translate-zh-v0.2-st-q4_0.bin) |

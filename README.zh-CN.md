@@ -52,29 +52,23 @@ $va:みもりあいの$ $tag:男性受$ $-tag:ASMR$
 
 ## 离线字幕
 
-在播放页打开「离线字幕」，从 Hugging Face 或 ModelScope 下载所选模型，也可以直接导入本地模型文件。日文转录默认使用 **51M Q6_K**。如果只想看中文字幕，装中文翻译模型就够了，这项功能以 Snapdragon 8 Elite 或以上等级的手机为目标。
+在播放页打开「离线字幕」，从 Hugging Face 或 ModelScope 下载所选模型，也可以直接导入本地模型文件。如果只想看中文字幕，装中文翻译模型就够了，这项功能以 Snapdragon 8 Elite 或以上等级的手机为目标。
 
-在 OnePlus 13s（Snapdragon 8 Elite）上，为一分钟音频生成完整日文字幕，默认的 **51M Q6_K** 约需 **3.7～3.8 秒**，同批测试的 **51M Q4_0** 约需 **2.8 秒**。此前测试中，日文 760M Q4_0 约需 **30～38 秒**，中文翻译 large-v2 Q4_0 约需 **39～46 秒**。
+在 OnePlus 13s（Snapdragon 8 Elite）上处理一分钟音频，日文转录模型 51M Q6_K 平均花 **4.6 秒**，中文翻译平均花 **39.8 秒**。
 
-<details>
+<details open>
 <summary>手机实测</summary>
 
-**完整生成**：从点击生成字幕开始计时，直到整段字幕完成。每次都从没有字幕和进度记录的状态开始，仅使用 CPU，whisper.cpp 用 6 个线程，FireRedVAD（ncnn）用 2 个。每个片段、每个模型各测四轮，交替测试顺序，表中取中位数。
+从 8 部 R18 音声作品各取一段 60 秒 MP3，在 Android 15 上让四个模型逐段各跑一次，轮换模型顺序。每次从零开始生成字幕，计时涵盖音频解码、FireRedVAD 语音检测（CPU 2 个线程）、模型加载、Whisper 推理（CPU 最多 6 个线程）及写入 VTT。
 
-| 测试组别 | 模型 | RJ01729385（5:10～6:10） | RJ01761789（1:00～2:00） |
-| --- | --- | ---: | ---: |
-| 51M 量化对照（v0.1.4） | 51M Q6_K（默认） | 3.67 秒 | 3.80 秒 |
-| 51M 量化对照（v0.1.4） | 51M Q4_0 | 2.83 秒 | 2.83 秒 |
-| 日文模型对照 | 51M Q4_0 | 4.98 秒 | 4.89 秒 |
-| 日文模型对照 | 760M Q4_0 | 37.11 秒 | 37.99 秒 |
-| 转录与翻译对照 | 日文 760M Q4_0 | 30.3 秒 | 38.3 秒 |
-| 转录与翻译对照 | 中文 large-v2 Q4_0 | 39.1 秒 | 45.8 秒 |
+| 用途 | 原始模型 | 量化 | 模型文件大小 | 每分钟音频平均耗时 | 处理倍速 |
+| --- | --- | :---: | ---: | ---: | ---: |
+| 日文转录 | [efwkjn/whisper-ja-51M](https://huggingface.co/efwkjn/whisper-ja-51M) | [Q4_0](https://huggingface.co/yzk9/whisper-ja-51M-ggml) | 44.8 MiB | 3.65 秒 | 16.45× |
+| 日文转录 | [efwkjn/whisper-ja-51M](https://huggingface.co/efwkjn/whisper-ja-51M) | [Q6_K](https://huggingface.co/yzk9/whisper-ja-51M-ggml) | 62.2 MiB | 4.58 秒 | 13.11× |
+| 日文转录 | [efwkjn/whisper-ja-760M](https://huggingface.co/efwkjn/whisper-ja-760M) | [Q4_0](https://huggingface.co/yzk9/whisper-ja-760M-ggml) | 452 MiB | 33.88 秒 | 1.77× |
+| 中文翻译 | [chickenrice0721/whisper-large-v2-translate-zh-v0.2-st](https://huggingface.co/chickenrice0721/whisper-large-v2-translate-zh-v0.2-st) | [Q4_0](https://huggingface.co/yzk9/whisper-large-v2-translate-zh-v0.2-st-ggml) | 848 MiB | 39.76 秒 | 1.51× |
 
-v0.1.4 补测沿用相同的两段 MP3，两种 51M 量化在每个片段都处理了相同的五个语音段。此前的日文模型对照每个片段处理了四段。
-
-**纯推理**：模型加载后，转录六段各 10 秒的音频，**51M Q4_0 合计 3.4 秒**，**默认的 51M Q6_K 合计 4.7 秒**。这组计时不含模型加载与语音活动检测。
-
-**边听边等第一句**：另一次从 RJ01729385 的 5:10 开始播放并生成字幕，第一句对上当前播放进度的台词，日文 51M Q6_K 在 **1.27 秒**后出现，中文 large-v2 Q4_0 在 **8.85 秒**后出现，各测一次。
+处理倍速以音频总长除以生成总耗时计算。2× 表示一分钟音频需花 30 秒。 [逐段实测数据（CSV）](docs/benchmarks/oneplus-13s.csv)
 
 </details>
 
@@ -93,7 +87,7 @@ v0.1.4 补测沿用相同的两段 MP3，两种 51M 量化在每个片段都处�
 
 | 用途 | 原始模型 | 量化 | 下载大小 | Hugging Face | ModelScope |
 | --- | --- | :---: | ---: | :---: | :---: |
-| 日文转录（默认） | [efwkjn/whisper-ja-51M](https://huggingface.co/efwkjn/whisper-ja-51M) | [Q6_K](https://huggingface.co/yzk9/whisper-ja-51M-ggml) | 62.2 MiB | [下载](https://huggingface.co/yzk9/whisper-ja-51M-ggml/resolve/main/whisper-ja-51M-q6_k.bin) | [下载](https://modelscope.cn/models/ribeye/whisper-ja-51M-ggml/resolve/master/whisper-ja-51M-q6_k.bin) |
+| 日文转录 | [efwkjn/whisper-ja-51M](https://huggingface.co/efwkjn/whisper-ja-51M) | [Q6_K](https://huggingface.co/yzk9/whisper-ja-51M-ggml) | 62.2 MiB | [下载](https://huggingface.co/yzk9/whisper-ja-51M-ggml/resolve/main/whisper-ja-51M-q6_k.bin) | [下载](https://modelscope.cn/models/ribeye/whisper-ja-51M-ggml/resolve/master/whisper-ja-51M-q6_k.bin) |
 | 日文转录 | [efwkjn/whisper-ja-51M](https://huggingface.co/efwkjn/whisper-ja-51M) | [Q4_0](https://huggingface.co/yzk9/whisper-ja-51M-ggml) | 44.8 MiB | [下载](https://huggingface.co/yzk9/whisper-ja-51M-ggml/resolve/main/whisper-ja-51M-q4_0.bin) | [下载](https://modelscope.cn/models/ribeye/whisper-ja-51M-ggml/resolve/master/whisper-ja-51M-q4_0.bin) |
 | 日文转录 | [efwkjn/whisper-ja-760M](https://huggingface.co/efwkjn/whisper-ja-760M) | [Q4_0](https://huggingface.co/yzk9/whisper-ja-760M-ggml) | 452 MiB | [下载](https://huggingface.co/yzk9/whisper-ja-760M-ggml/resolve/main/whisper-ja-760M-q4_0.bin) | [下载](https://modelscope.cn/models/ribeye/whisper-ja-760M-ggml/resolve/master/whisper-ja-760M-q4_0.bin) |
 | 日语语音翻成中文 | [chickenrice0721/whisper-large-v2-translate-zh-v0.2-st](https://huggingface.co/chickenrice0721/whisper-large-v2-translate-zh-v0.2-st) | [Q4_0](https://huggingface.co/yzk9/whisper-large-v2-translate-zh-v0.2-st-ggml) | 848 MiB | [下载](https://huggingface.co/yzk9/whisper-large-v2-translate-zh-v0.2-st-ggml/resolve/main/whisper-large-v2-translate-zh-v0.2-st-q4_0.bin) | [下载](https://modelscope.cn/models/ribeye/whisper-large-v2-translate-zh-v0.2-st-ggml/resolve/master/whisper-large-v2-translate-zh-v0.2-st-q4_0.bin) |
