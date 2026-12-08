@@ -20,6 +20,51 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 class SharedDownloadFolderTest {
+    @Test fun localZipUsesSelectedDocumentAndProtectsExistingAudio() = runBlocking {
+        val location = InstrumentationRegistry.getArguments().getString("testMusicTree")
+        assumeTrue(location != null)
+        val music = Uri.parse(location)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val resolver = context.contentResolver
+        fun create(parent: Uri, mime: String, name: String) =
+            requireNotNull(Docs.createDocument(resolver, treeDocument(parent), mime, name))
+        val root = create(music, Docs.Document.MIME_TYPE_DIR, "Yogurt-zip-test-${UUID.randomUUID()}")
+        val db = Room.inMemoryDatabaseBuilder(context, YogurtDatabase::class.java).build()
+        val repo = LibraryRepository(db)
+        try {
+            val destination = create(root, Docs.Document.MIME_TYPE_DIR, "Albums")
+            val id = "RJ98763215"
+            val input = create(root, "application/zip", "voice.zip")
+            val audio = "$id/音声/01.mp3"
+            fun writeZip(path: String, data: ByteArray) {
+                ZipOutputStream(requireNotNull(resolver.openOutputStream(input, "wt"))).use { zip ->
+                    zip.putNextEntry(ZipEntry(path))
+                    zip.write(data)
+                    zip.closeEntry()
+                }
+            }
+            writeZip(audio, byteArrayOf(1, 2, 3))
+            repeat(2) { assertEquals(id, LocalWorkArchive.import(context, repo, input, destination)) }
+            val track = repo.getTracksForWork(id).first().single()
+            assertEquals(audio, track.relativeAudioPath())
+            writeZip(audio, byteArrayOf(4, 5, 6))
+            val conflict = runCatching { LocalWorkArchive.import(context, repo, input, destination) }.exceptionOrNull()
+            assertEquals(DownloadIssue.Conflict, (conflict as? TransferFailure)?.issue)
+            assertArrayEquals(byteArrayOf(1, 2, 3), resolver.openInputStream(Uri.parse(track.fileUri))!!.use { it.readBytes() })
+            writeZip("notes.txt", byteArrayOf(1))
+            val empty = runCatching { LocalWorkArchive.import(context, repo, input, destination) }.exceptionOrNull()
+            assertEquals(DownloadIssue.Archive, (empty as? TransferFailure)?.issue)
+            resolver.openOutputStream(input, "wt")!!.use { it.write(byteArrayOf(0)) }
+            assertTrue(runCatching { LocalWorkArchive.import(context, repo, input, destination) }.isFailure)
+            assertEquals(listOf(id), folderChildren(resolver, destination).map { it.name })
+            assertEquals(listOf(track), repo.getTracksForWork(id).first())
+        } finally {
+            Docs.deleteDocument(resolver, root)
+            db.close()
+        }
+        Unit
+    }
+
     /** Run against a real provider by selecting Music in the app and passing -e testMusicTree <tree URI>. */
     @Test fun archiveAndSidecarsArePublishedAndIndexedInSelectedTrees() = runBlocking {
         val args = InstrumentationRegistry.getArguments()

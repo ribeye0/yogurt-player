@@ -16,15 +16,19 @@ import kotlinx.coroutines.withContext
 
 /** Copy privately staged files under a temporary name. Only a complete folder gets the work ID. */
 internal suspend fun publishTreeWork(context: Context, repo: LibraryRepository, staged: File, row: DownloadRecord) =
+    publishTreeWork(context, repo, staged, Uri.parse(requireNotNull(row.destination)), row.workId, row.title,
+        row.attempt, staged.parentFile!!.resolve("publication-uri"), row.approvedSource)
+
+internal suspend fun publishTreeWork(context: Context, repo: LibraryRepository, staged: File, destination: Uri,
+    folderName: String, title: String, attempt: String, marker: File, approvedSource: String? = null) =
     withContext(Dispatchers.IO) {
-        val parent = treeDocument(Uri.parse(requireNotNull(row.destination)))
+        val parent = treeDocument(destination)
         val resolver = context.contentResolver
-        val id = row.workId
-        repo.publishTreeAndImport(context, row.title.takeUnless { it == id }, row.approvedSource) {
+        repo.publishTreeAndImport(context, title.takeUnless { it == folderName }, approvedSource) {
             val children = folderChildren(resolver, parent)
-            val target = children.singleOrNull { it.name == id }
-            val old = repo.findByProduct(id)?.localPath
-            if (old != null && old != target?.uri?.toString() && old != row.approvedSource)
+            val target = children.singleOrNull { it.name == folderName }
+            val old = folderProductId(folderName)?.let { repo.findByProduct(it)?.localPath }
+            if (old != null && old != target?.uri?.toString() && old != approvedSource)
                 throw TransferFailure(DownloadIssue.Conflict, old)
             val files = readDirectory(staged).files
             if (scanLibrary(files) { false }.tracks.isEmpty()) throw TransferFailure(DownloadIssue.Archive)
@@ -40,9 +44,8 @@ internal suspend fun publishTreeWork(context: Context, repo: LibraryRepository, 
                 return@publishTreeAndImport target.uri
             }
 
-            val tempName = ".yogurt-${row.attempt}"
+            val tempName = ".yogurt-$attempt"
             // Remember the provider-issued URI before writing data. A retry only cleans our own staging folder.
-            val marker = staged.parentFile!!.resolve("publication-uri")
             val previous = children.firstOrNull { it.name == tempName }
             if (previous != null) {
                 if (!marker.isFile || marker.readText() != previous.uri.toString()) throw TransferFailure(DownloadIssue.Conflict)
@@ -75,8 +78,8 @@ internal suspend fun publishTreeWork(context: Context, repo: LibraryRepository, 
                         output.use { out -> entry.inputStream().use { it.copyTo(out, 64 * 1024) } }
                     }
                 }
-                val published = Docs.renameDocument(resolver, temp, id) ?: throw IOException("Cannot publish folder")
-                if (documentName(resolver, published) != id) {
+                val published = Docs.renameDocument(resolver, temp, folderName) ?: throw IOException("Cannot publish folder")
+                if (documentName(resolver, published) != folderName) {
                     Docs.deleteDocument(resolver, published)
                     throw TransferFailure(DownloadIssue.Conflict)
                 }

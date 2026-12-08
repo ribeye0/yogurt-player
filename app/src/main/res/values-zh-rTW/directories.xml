@@ -32,4 +32,10 @@
     <string name="excluded_folders">新增黑名單目錄</string>
     <string name="excluded_folders_hint">隱藏此目錄和子目錄下的音軌。從黑名單移除後，音軌會重新顯示。</string>
     <string name="remove_exclusion">從黑名單移除 %1$s</string>
+    <string name="import_from_folder">從資料夾匯入</string>
+    <string name="import_from_zip">從 ZIP 壓縮檔匯入</string>
+    <string name="import_work_zip">匯入作品 ZIP</string>
+    <string name="work_zip_imported">已將 %1$s 匯入作品庫。</string>
+    <string name="work_zip_invalid">請選擇含有支援音檔的有效 ZIP 壓縮檔。</string>
+    <string name="work_zip_failed">無法匯入 ZIP，請確認檔案權限與剩餘空間。</string>
 </resources>

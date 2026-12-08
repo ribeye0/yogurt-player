@@ -32,4 +32,10 @@
     <string name="excluded_folders">除外フォルダを追加</string>
     <string name="excluded_folders_hint">このフォルダとサブフォルダの音声をライブラリに表示しません。除外を解除すると再び表示されます。</string>
     <string name="remove_exclusion">%1$s の除外を解除</string>
+    <string name="import_from_folder">フォルダから取り込む</string>
+    <string name="import_from_zip">ZIP ファイルから取り込む</string>
+    <string name="import_work_zip">作品の ZIP を取り込む</string>
+    <string name="work_zip_imported">%1$s をライブラリに取り込みました。</string>
+    <string name="work_zip_invalid">対応する音声ファイルを含む有効な ZIP を選んでください。</string>
+    <string name="work_zip_failed">ZIP を取り込めませんでした。ファイルのアクセス権と空き容量を確認してください。</string>
 </resources>

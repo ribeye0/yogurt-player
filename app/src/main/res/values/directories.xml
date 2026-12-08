@@ -32,4 +32,10 @@
     <string name="excluded_folders">Add excluded folder</string>
     <string name="excluded_folders_hint">Hide audio in this folder and all its subfolders from the library. Removing an exclusion makes the tracks visible again.</string>
     <string name="remove_exclusion">Remove %1$s from excluded folders</string>
+    <string name="import_from_folder">From folder</string>
+    <string name="import_from_zip">From ZIP</string>
+    <string name="import_work_zip">Import work ZIP</string>
+    <string name="work_zip_imported">Imported %1$s into the library.</string>
+    <string name="work_zip_invalid">Choose a valid ZIP containing supported audio files.</string>
+    <string name="work_zip_failed">Could not import the ZIP. Check file access and available storage.</string>
 </resources>

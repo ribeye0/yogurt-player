@@ -55,14 +55,15 @@ import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.MoveToInbox
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -205,6 +206,7 @@ internal fun LibraryScreen(
     var showSortSheet by remember { mutableStateOf(false) }
 
     val addScanDirectory = rememberAddScanDirectory(directories)
+    val importArchive = rememberImportWorkArchive()
 
     LibraryCollectionDrawer(uiState.collections, collection?.collection?.id,
         allWorksSelected = !showingHistory && uiState.currentTab == LibraryCategoryTab.Works && uiState.selectedFilter == LibraryFilter.All &&
@@ -298,25 +300,35 @@ internal fun LibraryScreen(
                                 )
                             }
 
-                            // Add scan folder
-                            IconButton(
-                                enabled = !directories.scanning,
-                                onClick = {
+                            Box {
+                                var showImportMenu by remember { mutableStateOf(false) }
+                                IconButton(onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    addScanDirectory()
-                                }
-                            ) {
-                                if (directories.scanning) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                } else {
+                                    showImportMenu = true
+                                }) {
                                     Icon(
-                                        Icons.Default.CreateNewFolder,
-                                        contentDescription = stringResource(R.string.add_work_directory),
-                                        tint = MaterialTheme.colorScheme.primary
+                                        Icons.Default.MoveToInbox,
+                                        contentDescription = stringResource(R.string.import_work),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                DropdownMenu(expanded = showImportMenu, onDismissRequest = { showImportMenu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.import_from_folder)) },
+                                        leadingIcon = { Icon(Icons.Default.CreateNewFolder, null) },
+                                        enabled = !directories.scanning,
+                                        onClick = {
+                                            showImportMenu = false
+                                            addScanDirectory()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.import_from_zip)) },
+                                        leadingIcon = { Icon(Icons.Default.FolderZip, null) },
+                                        onClick = {
+                                            showImportMenu = false
+                                            importArchive()
+                                        },
                                     )
                                 }
                             }
@@ -464,6 +476,7 @@ internal fun LibraryScreen(
                 if (uiState.works.isEmpty()) {
                     EmptyLibrary(
                         onAddScanDirectory = addScanDirectory,
+                        onImportArchive = importArchive,
                         enabled = !directories.scanning,
                         modifier = Modifier.weight(1f)
                     )
@@ -1248,6 +1261,7 @@ private fun <T> SortOrderBottomSheet(
 @Composable
 private fun EmptyLibrary(
     onAddScanDirectory: () -> Unit,
+    onImportArchive: () -> Unit,
     enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -1307,6 +1321,7 @@ private fun EmptyLibrary(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.add_work_directory))
                 }
+                TextButton(onClick = onImportArchive) { Text(stringResource(R.string.import_work_zip)) }
                 ScanFolderExample()
             }
         }

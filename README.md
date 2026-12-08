@@ -23,7 +23,9 @@ Sign in to DLsite Play to listen to samples, or download, unpack, and import a p
 
 ## Getting started
 
-Download the APK under **Assets** on the release page and install it on your phone. In **Library → Add scan folder**, choose the folder containing your works. Yogurt looks for folders with RJ, BJ, or VJ numbers at any depth. Each one is a separate work, including all the discs and audio formats inside it. If an immediate subfolder contains no numbered work folders, Yogurt treats it as one local work. You can also select an RJ work folder directly. Downloads from DLsite Play keep running in the background and appear in your library when they're ready.
+Download the APK under **Assets** on the release page and install it on your phone. In **Library → Import → From folder**, choose the folder containing your works. Yogurt looks for folders with RJ, BJ, or VJ numbers at any depth. Each one is a separate work, including all the discs and audio formats inside it. If an immediate subfolder contains no numbered work folders, Yogurt treats it as one local work. You can also select an RJ work folder directly. Downloads from DLsite Play keep running in the background and appear in your library when they're ready.
+
+If you already have a work ZIP such as `RJ01166691.zip`, tap **Import → From ZIP** in the library. Yogurt extracts it to your DLsite download folder and adds the work to your library.
 
 **Scan folder example**
 
