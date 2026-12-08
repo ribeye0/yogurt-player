@@ -74,5 +74,7 @@
     <string name="manual_subtitle_error">字幕を読み込めません。時間指定のある16 MiB以下のVTT、SRT、LRCのいずれかのファイルを選んでください。</string>
     <string name="desktop_subtitles">フローティング字幕</string>
     <string name="desktop_subtitles_hint">再生中のセリフを他のアプリに重ねて表示します。</string>
+    <string name="desktop_subtitles_grant">権限を設定</string>
+    <string name="desktop_subtitles_tap_notification">再生通知をタップしてデスクトップ字幕の表示を許可してください。</string>
     <string name="desktop_subtitles_permission">システム設定で Yogurt に「他のアプリの上に重ねて表示」を許可してください。</string>
 </resources>

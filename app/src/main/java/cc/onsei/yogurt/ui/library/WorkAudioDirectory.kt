@@ -98,17 +98,17 @@ internal suspend fun PlaybackManager.playDirectoryTrack(
 }
 
 internal fun LazyListScope.audioDirectoryRows(
-    work: Work, directory: String, entries: AudioDirectory, indexFailed: Boolean, playingId: Long?, rememberProgress: Boolean,
+    work: Work, directory: String, displayDirectory: String, entries: AudioDirectory, indexFailed: Boolean, playingId: Long?, rememberProgress: Boolean,
     openFolder: (String) -> Unit, playFile: (Track) -> Unit, openAttachment: (WorkAttachment) -> Unit,
 ) {
     item(key = "directory-header") {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (directory.isNotEmpty()) {
+            if (displayDirectory.isNotEmpty()) {
                 IconButton(onClick = { openFolder(directory.substringBeforeLast('/', "")) }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.work_parent_folder))
                 }
             }
-            Text(directory.ifEmpty { stringResource(R.string.work_audio_folder) },
+            Text(displayDirectory.ifEmpty { stringResource(R.string.work_audio_folder) },
                 style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold)
         }

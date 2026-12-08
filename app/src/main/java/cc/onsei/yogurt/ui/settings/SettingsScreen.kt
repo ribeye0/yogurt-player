@@ -81,11 +81,11 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import cc.onsei.yogurt.data.repository.DEFAULT_SHORT_AUDIO_SECONDS
 import cc.onsei.yogurt.data.repository.MiniPlayerAction
 import cc.onsei.yogurt.YogurtApplication
 import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.Subtitles
-import cc.onsei.yogurt.ui.player.rememberOverlayPermissionToggle
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.data.repository.SeekIntervals
 import kotlinx.coroutines.Dispatchers
@@ -123,8 +123,8 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
     val isHapticFeedback by preferencesRepo.isHapticFeedback.collectAsState(initial = true)
 
     val tagRows by preferencesRepo.cardTagRows.collectAsState(initial = 4)
-    val subtitleShortcut by preferencesRepo.subtitleNotificationShortcut.collectAsState(initial = false)
-    val changeShortcut = rememberOverlayPermissionToggle { enabled ->
+    val subtitleShortcut by preferencesRepo.subtitleNotificationShortcut.collectAsState(initial = true)
+    val changeShortcut: (Boolean) -> Unit = { enabled ->
         scope.launch { preferencesRepo.setSubtitleNotificationShortcut(enabled) }
     }
     val isPrivacyMode by preferencesRepo.isPrivacyMode.collectAsState(initial = false)
@@ -137,7 +137,7 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
     val defaultSleepMinutes by preferencesRepo.defaultSleepMinutes.collectAsState(initial = 30)
     val isStopAfterTrack by preferencesRepo.isStopAfterTrack.collectAsState(initial = false)
 
-    val filterShortAudioSeconds by preferencesRepo.filterShortAudioSeconds.collectAsState(initial = 10)
+    val filterShortAudioSeconds by preferencesRepo.filterShortAudioSeconds.collectAsState(initial = DEFAULT_SHORT_AUDIO_SECONDS)
     val isWifiOnlyDownload by preferencesRepo.isWifiOnlyDownload.collectAsState(initial = false)
 
     // --- Selection Bottom Sheet States ---
@@ -515,8 +515,8 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
             title = stringResource(R.string.filter_threshold),
             options = listOf(
                 0 to stringResource(R.string.filter_show_all),
-                5 to stringResource(R.string.shorter_than, 5),
-                10 to stringResource(R.string.recommended_value, stringResource(R.string.shorter_than, 10)),
+                DEFAULT_SHORT_AUDIO_SECONDS to stringResource(R.string.recommended_value, stringResource(R.string.shorter_than, DEFAULT_SHORT_AUDIO_SECONDS)),
+                10 to stringResource(R.string.shorter_than, 10),
                 30 to stringResource(R.string.shorter_than, 30),
                 60 to stringResource(R.string.shorter_than, 60),
             ),

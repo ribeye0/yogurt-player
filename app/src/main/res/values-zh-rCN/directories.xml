@@ -2,6 +2,9 @@
     <string name="work_directories">作品目录</string>
     <string name="add_work_directory">添加扫描目录</string>
     <string name="work_directory_hint">选择存放作品的文件夹，Yogurt 会向下查找带 RJ、BJ、VJ 编号的作品目录。也可以直接选择带作品编号的文件夹。</string>
+    <string name="scan_folder_example">扫描目录示例</string>
+    <string name="scan_folder_example_select">选择 dldr 即可导入图中的三部作品，包括放在 others 里的 RJ01630712。</string>
+    <string name="scan_folder_example_extract">解压 DLsite 作品时，请保留名称含 RJ 编号的文件夹，方便 Yogurt 识别作品。如果解压工具已用压缩包名创建了这一层，直接保留即可。</string>
     <string name="remove_work_directory">从作品库移除 %1$s 及其中的作品</string>
     <string name="work_scanning">正在扫描作品目录…</string>
     <string name="scan_roots_hint">查找新增的作品并更新音轨。</string>

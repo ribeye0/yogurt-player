@@ -74,5 +74,7 @@
     <string name="manual_subtitle_error">无法加载字幕。请选择包含时间轴且不超过 16 MiB 的 VTT、SRT 或 LRC 文件。</string>
     <string name="desktop_subtitles">桌面字幕</string>
     <string name="desktop_subtitles_hint">播放时，在其他应用上显示当前台词。</string>
+    <string name="desktop_subtitles_grant">前往授权</string>
+    <string name="desktop_subtitles_tap_notification">请点按播放通知，前往授权桌面字幕。</string>
     <string name="desktop_subtitles_permission">请在系统设置中允许 Yogurt 显示在其他应用上层。</string>
 </resources>

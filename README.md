@@ -25,6 +25,24 @@ Sign in to DLsite Play to listen to samples, or download, unpack, and import a p
 
 Download the APK under **Assets** on the release page and install it on your phone. In **Library → Add scan folder**, choose the folder containing your works. Yogurt looks for folders with RJ, BJ, or VJ numbers at any depth. Each one is a separate work, including all the discs and audio formats inside it. If an immediate subfolder contains no numbered work folders, Yogurt treats it as one local work. You can also select an RJ work folder directly. Downloads from DLsite Play keep running in the background and appear in your library when they're ready.
 
+**Scan folder example**
+
+Select `dldr/` to import all three works separately, including `RJ01630712` inside `others/`.
+
+```text
+dldr/
+├── RJ01166691/
+│   └── MP3/
+│       └── 01.mp3
+├── RJ01729385/
+│   └── 01.wav
+└── others/
+    └── RJ01630712/
+        └── 01.mp3
+```
+
+When extracting a DLsite archive, keep the RJ folder if your extraction tool creates one from the archive name. Yogurt uses the number in the folder name to identify the work.
+
 If a work comes with both `WAV/` and `MP3/` folders, open the one you want. Playback continues through the tracks in that folder. Expand the transcript to replay a line, or turn on **Remember track positions** and tap **Resume** next time. You can browse bonus artwork while listening and open bonus videos in another app.
 
 ## Using DLsite Play in Yogurt

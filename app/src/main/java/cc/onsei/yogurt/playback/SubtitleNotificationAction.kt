@@ -2,7 +2,6 @@ package cc.onsei.yogurt.playback
 
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
@@ -17,6 +16,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -44,6 +44,7 @@ internal class SubtitleNotificationAction(
         combine(prefs.subtitleNotificationShortcut, prefs.desktopSubtitles) { shortcut, visible ->
             if (shortcut) visible else null
         }.distinctUntilChanged().collect { visible ->
+            if (visible != false) DesktopSubtitleGrant.clear(app)
             buttons = if (visible == null) emptyList() else listOf(
                 CommandButton.Builder(if (visible) CommandButton.ICON_SUBTITLES_OFF else CommandButton.ICON_SUBTITLES)
                     .setDisplayName(app.getString(if (visible) R.string.desktop_subtitles_hide else R.string.desktop_subtitles_show))
@@ -61,14 +62,15 @@ internal class SubtitleNotificationAction(
             return super.onCustomCommand(session, controller, customCommand, args)
         }
         val enabled = customCommand == show
-        if (enabled && !Settings.canDrawOverlays(app)) {
-            Toast.makeText(app, R.string.desktop_subtitles_permission, Toast.LENGTH_LONG).show()
-            return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
-        }
         val result = SettableFuture.create<SessionResult>()
         scope.launch {
             val code = try {
-                if (app.preferencesRepository.setDesktopSubtitlesFromNotification(enabled)) SessionResult.RESULT_SUCCESS
+                if (enabled && !Settings.canDrawOverlays(app)) {
+                    if (app.preferencesRepository.subtitleNotificationShortcut.first()) {
+                        DesktopSubtitleGrant.request(app)
+                        SessionError.ERROR_PERMISSION_DENIED
+                    } else SessionError.ERROR_INVALID_STATE
+                } else if (app.preferencesRepository.setDesktopSubtitlesFromNotification(enabled)) SessionResult.RESULT_SUCCESS
                 else SessionError.ERROR_INVALID_STATE
             } catch (_: IOException) {
                 SessionError.ERROR_IO

@@ -2,6 +2,9 @@
     <string name="work_directories">作品フォルダ</string>
     <string name="add_work_directory">スキャンするフォルダを追加</string>
     <string name="work_directory_hint">選んだフォルダの中から、RJ・BJ・VJ 番号の付いた作品フォルダを階層をたどって探します。番号の付いた作品フォルダを直接選ぶこともできます。</string>
+    <string name="scan_folder_example">スキャンフォルダの例</string>
+    <string name="scan_folder_example_select">dldr を選ぶと、others の中にある RJ01630712 を含む 3 作品をまとめて取り込めます。</string>
+    <string name="scan_folder_example_extract">DLsite の作品は、フォルダ名に含まれる RJ 番号で識別します。解凍時に圧縮ファイルと同名の RJ フォルダが作成されたら、そのまま残してください。</string>
     <string name="remove_work_directory">%1$s とその作品をライブラリから外す</string>
     <string name="work_scanning">作品をスキャン中…</string>
     <string name="scan_roots_hint">新しい作品を探してトラックを更新します。</string>

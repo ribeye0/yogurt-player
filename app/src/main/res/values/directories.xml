@@ -2,6 +2,9 @@
     <string name="work_directories">Work folders</string>
     <string name="add_work_directory">Add scan folder</string>
     <string name="work_directory_hint">Yogurt finds RJ, BJ, and VJ work folders inside nested folders. You can also select a work folder by its ID directly.</string>
+    <string name="scan_folder_example">Scan folder example</string>
+    <string name="scan_folder_example_select">Select dldr to import all three works, including RJ01630712 inside the others folder.</string>
+    <string name="scan_folder_example_extract">Keep the RJ number in the folder name so Yogurt can identify the DLsite work. If your extraction tool already creates a folder named after the archive, keep that folder as it is.</string>
     <string name="remove_work_directory">Remove %1$s and its works from the library</string>
     <string name="work_scanning">Scanning work folders…</string>
     <string name="scan_roots_hint">Find new works and update tracks.</string>

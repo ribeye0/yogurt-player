@@ -9,6 +9,7 @@ import android.net.Uri
 import android.provider.DocumentsContract as Docs
 import cc.onsei.yogurt.data.model.Work
 import java.io.File
+import java.io.IOException
 
 internal data class LibraryFolder(val key: String, val name: String)
 
@@ -55,6 +56,30 @@ internal fun documentName(resolver: ContentResolver, uri: Uri): String? =
     resolver.query(uri, arrayOf(Docs.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
         if (it.moveToFirst()) it.getString(0) else null
     }
+
+/** Return the real relative folder to display as the root of the work browser. */
+internal fun workBrowserRoot(resolver: ContentResolver, location: String?): String {
+    if (location.isNullOrBlank()) return ""
+    return try {
+        val uri = Uri.parse(location)
+        if (uri.scheme == "content" && Docs.isTreeUri(uri)) {
+            val name = documentName(resolver, treeDocument(uri)) ?: return ""
+            if (folderProductId(name)?.startsWith("RJ") != true) return ""
+            val child = folderChildren(resolver, uri).singleOrNull() ?: return ""
+            if (child.directory && child.name == name) name else ""
+        } else {
+            val folder = File(if (uri.scheme == "file") uri.path ?: return "" else location)
+            if (!folder.isAbsolute || folderProductId(folder.name)?.startsWith("RJ") != true) return ""
+            val child = folder.listFiles()?.singleOrNull() ?: return ""
+            if (child.isDirectory && child.name == folder.name) child.name else ""
+        }
+    } catch (_: IOException) {
+        ""
+    } catch (_: RuntimeException) {
+        // A revoked grant or unavailable provider must not block browsing indexed tracks.
+        ""
+    }
+}
 
 private fun storageVolumeDirectory(context: Context, volume: String): File? {
     if (volume == "primary") return Environment.getExternalStorageDirectory()

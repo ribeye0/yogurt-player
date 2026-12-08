@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -113,6 +114,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cc.onsei.yogurt.ui.theme.AlbumPlaceholder
+import cc.onsei.yogurt.ui.settings.ScanFolderExample
 import cc.onsei.yogurt.ui.settings.DirectorySettingsModel
 import cc.onsei.yogurt.ui.settings.rememberAddScanDirectory
 import cc.onsei.yogurt.YogurtApplication
@@ -1252,6 +1254,7 @@ private fun EmptyLibrary(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(32.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -1304,6 +1307,7 @@ private fun EmptyLibrary(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.add_work_directory))
                 }
+                ScanFolderExample()
             }
         }
     }

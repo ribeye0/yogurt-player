@@ -156,6 +156,7 @@ internal fun WorkDirectorySettings(model: DirectorySettingsModel) {
     val addScanDirectory = rememberAddScanDirectory(model)
     SaltActionSettingItem(Icons.Outlined.CreateNewFolder, stringResource(R.string.add_work_directory),
         stringResource(R.string.work_directory_hint), enabled = !model.scanning, onClick = addScanDirectory)
+    ScanFolderExample(Modifier.padding(start = 60.dp))
     DirectoryDivider()
     Text(stringResource(R.string.selected_work_directories), modifier = Modifier.padding(start = 16.dp, top = 12.dp),
         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)

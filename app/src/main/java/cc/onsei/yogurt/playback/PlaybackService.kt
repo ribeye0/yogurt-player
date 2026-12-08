@@ -1,5 +1,8 @@
 package cc.onsei.yogurt.playback
 
+import android.app.PendingIntent
+import android.content.Intent
+import cc.onsei.yogurt.MainActivity
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -84,7 +87,10 @@ class PlaybackService : MediaSessionService() {
             }
         }
         val shortcut = SubtitleNotificationAction(app, serviceScope)
-        val session = MediaSession.Builder(this, player).setCallback(shortcut).build()
+        val openPlayer = Intent(this, MainActivity::class.java).setAction(MainActivity.OPEN_PLAYBACK)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val session = MediaSession.Builder(this, player).setCallback(shortcut)
+            .setSessionActivity(PendingIntent.getActivity(this, 0, openPlayer, PendingIntent.FLAG_IMMUTABLE)).build()
         mediaSession = session
         serviceScope.launch { shortcut.observe(session) }
         serviceScope.launch { observeDesktopSubtitles(app) }
@@ -96,6 +102,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         serviceScope.cancel()
+        DesktopSubtitleGrant.clear(this)
         getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(audioDevices)
         equalizer?.release()
         equalizer = null

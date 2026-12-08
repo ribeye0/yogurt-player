@@ -1,8 +1,6 @@
 package cc.onsei.yogurt.ui.player
 
 import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import cc.onsei.yogurt.playback.desktopSubtitlePermissionIntent
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.YogurtApplication
 import kotlinx.coroutines.launch
@@ -43,7 +42,7 @@ internal fun rememberDesktopSubtitleToggle(): (Boolean) -> Unit {
 }
 
 @Composable
-internal fun rememberOverlayPermissionToggle(save: (Boolean) -> Unit): (Boolean) -> Unit {
+private fun rememberOverlayPermissionToggle(save: (Boolean) -> Unit): (Boolean) -> Unit {
     val context = LocalContext.current
     fun permissionHint() {
         Toast.makeText(context, R.string.desktop_subtitles_permission, Toast.LENGTH_LONG).show()
@@ -58,7 +57,7 @@ internal fun rememberOverlayPermissionToggle(save: (Boolean) -> Unit): (Boolean)
             save(enabled)
         } else {
             try {
-                permission.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+                permission.launch(desktopSubtitlePermissionIntent(context))
             } catch (_: ActivityNotFoundException) {
                 permissionHint()
             }

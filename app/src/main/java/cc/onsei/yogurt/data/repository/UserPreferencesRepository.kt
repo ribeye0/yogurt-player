@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.map
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "yogurt_settings")
 
+internal const val DEFAULT_SHORT_AUDIO_SECONDS = 5
+
 data class SeekIntervals(val back: Int = 10, val forward: Int = 10)
 
 enum class SubtitleTextSize(val scale: Float) { SMALL(0.875f), STANDARD(1f), LARGE(1.25f) }
@@ -92,7 +94,7 @@ class UserPreferencesRepository(private val context: Context) {
     val cardTagRows = context.dataStore.data.map {
         it[PreferencesKeys.TAG_ROWS] ?: if (it[PreferencesKeys.ALL_CARD_TAGS] == true) Int.MAX_VALUE else 4
     }
-    val subtitleNotificationShortcut = context.dataStore.data.map { it[PreferencesKeys.NOTIFICATION_SUBTITLES] ?: false }
+    val subtitleNotificationShortcut = context.dataStore.data.map { it[PreferencesKeys.NOTIFICATION_SUBTITLES] != false }
     val desktopSubtitles: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.DESKTOP_SUBTITLES] ?: false }
     val followTranscript: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.FOLLOW_TRANSCRIPT] ?: true }
     val isRememberProgress: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.REMEMBER_PROGRESS] ?: true }
@@ -103,7 +105,7 @@ class UserPreferencesRepository(private val context: Context) {
     val isStopAfterTrack: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.STOP_AFTER_TRACK] ?: false }
 
     // --- Library & Scan ---
-    val filterShortAudioSeconds: Flow<Int> = context.dataStore.data.map { it[PreferencesKeys.FILTER_SHORT_AUDIO] ?: 10 }
+    val filterShortAudioSeconds: Flow<Int> = context.dataStore.data.map { it[PreferencesKeys.FILTER_SHORT_AUDIO] ?: DEFAULT_SHORT_AUDIO_SECONDS }
 
     // --- Download ---
     val downloadRateMiB: Flow<Double> = context.dataStore.data.map { it[PreferencesKeys.DOWNLOAD_RATE] ?: 0.0 }
@@ -183,9 +185,9 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setDesktopSubtitlesFromNotification(enabled: Boolean): Boolean {
         val updated = context.dataStore.edit {
-            if (it[PreferencesKeys.NOTIFICATION_SUBTITLES] == true) it[PreferencesKeys.DESKTOP_SUBTITLES] = enabled
+            if (it[PreferencesKeys.NOTIFICATION_SUBTITLES] != false) it[PreferencesKeys.DESKTOP_SUBTITLES] = enabled
         }
-        return updated[PreferencesKeys.NOTIFICATION_SUBTITLES] == true
+        return updated[PreferencesKeys.NOTIFICATION_SUBTITLES] != false
     }
 
     suspend fun setDesktopSubtitles(enabled: Boolean) {

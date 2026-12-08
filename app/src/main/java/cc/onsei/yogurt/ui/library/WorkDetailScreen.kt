@@ -39,6 +39,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -72,6 +73,7 @@ import cc.onsei.yogurt.data.repository.WorkMetadataRepository
 import cc.onsei.yogurt.data.repository.rjId
 import cc.onsei.yogurt.dlsite.WorkIdParser
 import cc.onsei.yogurt.dlsite.productLocale
+import cc.onsei.yogurt.data.repository.workBrowserRoot
 import cc.onsei.yogurt.data.repository.relativeAudioPath
 import cc.onsei.yogurt.data.repository.LibraryRepository
 import cc.onsei.yogurt.playback.PlaybackManager
@@ -112,11 +114,17 @@ internal fun WorkDetailScreen(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val (directory, setDirectory) = rememberSaveable(workId) { mutableStateOf("") }
+    val (selectedDirectory, setDirectory) = rememberSaveable(workId) { mutableStateOf("") }
     var videoJob by remember { mutableStateOf<Job?>(null) }
-    DisposableEffect(workId, directory) { onDispose { videoJob?.cancel() } }
     var indexFailed by remember(workId) { mutableStateOf(false) }
     val root = currentWork?.localPath
+    var browserRoot by remember(root) { mutableStateOf<String?>(null) }
+    LaunchedEffect(root) {
+        browserRoot = withContext(Dispatchers.IO) { workBrowserRoot(context.contentResolver, root) }
+    }
+    val directory = selectedDirectory.ifEmpty { browserRoot.orEmpty() }
+    val displayDirectory = if (directory == browserRoot) "" else directory.removePrefix("$browserRoot/")
+    DisposableEffect(workId, directory) { onDispose { videoJob?.cancel() } }
     val needsIndex = currentWork?.let { !it.allAudioFilesIndexed || !it.attachmentsIndexed } == true
     LaunchedEffect(workId, root, needsIndex) {
         indexFailed = root != null && needsIndex &&
@@ -128,10 +136,10 @@ internal fun WorkDetailScreen(
     val imageIndex = remember(images, imagePath) { if (imagePath == null) -1 else images.indexOfFirst { it.path == imagePath } }
     if (imageIndex >= 0) {
         WorkImageViewer(images, imageIndex, onSelect = { imagePath = it }, onClose = { imagePath = null })
-    } else if (imagePath != null && attachmentFolders != null && !needsIndex) {
+    } else if (imagePath != null && browserRoot != null && attachmentFolders != null && !needsIndex) {
         LaunchedEffect(imagePath) { imagePath = null }
     }
-    BackHandler(enabled = directory.isNotEmpty() && handleDirectoryBack) {
+    BackHandler(enabled = displayDirectory.isNotEmpty() && handleDirectoryBack) {
         setDirectory(directory.substringBeforeLast('/', ""))
     }
 
@@ -175,7 +183,7 @@ internal fun WorkDetailScreen(
             )
         }
     ) { innerPadding ->
-        if (currentWork == null) {
+        if (currentWork == null || browserRoot == null) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.loading), style = MaterialTheme.typography.bodyMedium)
             }
@@ -334,7 +342,7 @@ internal fun WorkDetailScreen(
                     link = { linking = true }, onFilter = onFilter)
             }
 
-            audioDirectoryRows(currentWork, directory, entries, indexFailed, presence.trackId, rememberProgress == true, openFolder, playFile) { file ->
+            audioDirectoryRows(currentWork, directory, displayDirectory, entries, indexFailed, presence.trackId, rememberProgress == true, openFolder, playFile) { file ->
                 if (file.isImage) imagePath = file.path
                 else if (videoJob?.isActive != true) videoJob = scope.launch { openExternalVideo(context, file) }
             }

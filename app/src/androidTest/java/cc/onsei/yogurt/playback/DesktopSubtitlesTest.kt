@@ -9,9 +9,12 @@ import android.graphics.Point
 import android.provider.Settings
 import android.view.inspector.WindowInspector
 import android.widget.TextView
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import cc.onsei.yogurt.MainActivity
+import cc.onsei.yogurt.data.repository.dataStore
 import cc.onsei.yogurt.data.repository.SubtitleTextSize
 import cc.onsei.yogurt.YogurtApplication
 import cc.onsei.yogurt.translation.SubtitleSource
@@ -27,6 +30,33 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class DesktopSubtitlesTest {
+    @Test fun notificationShortcutDefaultsOnAndHonorsExplicitOptOut() = runBlocking {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as YogurtApplication
+        val prefs = app.preferencesRepository
+        val shortcut = booleanPreferencesKey("notification_subtitles")
+        val overlay = booleanPreferencesKey("desktop_subtitles")
+        val original = app.dataStore.data.first()
+        try {
+            app.dataStore.edit { it.remove(shortcut); it.remove(overlay) }
+            assertTrue(prefs.subtitleNotificationShortcut.first())
+            assertEquals(false, prefs.desktopSubtitles.first())
+            assertTrue(prefs.setDesktopSubtitlesFromNotification(true))
+            assertTrue(prefs.desktopSubtitles.first())
+            assertTrue(prefs.setDesktopSubtitlesFromNotification(false))
+            prefs.setSubtitleNotificationShortcut(false)
+            assertEquals(false, prefs.setDesktopSubtitlesFromNotification(true))
+            assertEquals(false, prefs.desktopSubtitles.first())
+        } finally {
+            app.dataStore.edit { settings ->
+                for (key in listOf(shortcut, overlay)) {
+                    val saved = original[key]
+                    if (saved == null) settings.remove(key) else settings[key] = saved
+                }
+            }
+        }
+        Unit
+    }
+
     @Test fun captionsFollowBackgroundPlaybackAndDisappearWhenInactive() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = instrumentation.targetContext.applicationContext as YogurtApplication
