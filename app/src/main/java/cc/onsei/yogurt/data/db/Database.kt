@@ -19,8 +19,8 @@ import cc.onsei.yogurt.data.model.WorkTag
 import kotlinx.coroutines.flow.Flow
 
 // Preserve pre-existing works with no tracks. Hide a work only when its available audio is excluded.
-private const val VISIBLE_WORK = "(NOT EXISTS (SELECT 1 FROM tracks WHERE work_id = works.id AND available = 1 AND excluded = 1) " +
-    "OR EXISTS (SELECT 1 FROM tracks WHERE work_id = works.id AND available = 1 AND excluded = 0))"
+private const val VISIBLE_WORK = "(NOT EXISTS (SELECT 1 FROM tracks WHERE work_id = works.id AND available = 1 AND (excluded = 1 OR below_duration_limit = 1)) " +
+    "OR EXISTS (SELECT 1 FROM tracks WHERE work_id = works.id AND available = 1 AND excluded = 0 AND below_duration_limit = 0))"
 
 @Dao
 interface WorkDao {
@@ -78,19 +78,31 @@ interface WorkDao {
 
 data class WorkTrackCount(val workId: String, val count: Int)
 
+data class UnmeasuredTrack(val id: Long, val fileUri: String)
+
 @Dao
 interface TrackDao {
-    @Query("SELECT work_id AS workId, COUNT(*) AS count FROM tracks WHERE available = 1 AND excluded = 0 GROUP BY work_id ORDER BY work_id")
+    @Query("SELECT work_id AS workId, COUNT(*) AS count FROM tracks WHERE available = 1 AND excluded = 0 AND below_duration_limit = 0 GROUP BY work_id ORDER BY work_id")
     fun countsByWork(): Flow<List<WorkTrackCount>>
 
-    @Query("SELECT * FROM tracks WHERE available = 1 AND excluded = 0 ORDER BY id ASC")
+    @Query("SELECT * FROM tracks WHERE available = 1 AND excluded = 0 AND below_duration_limit = 0 ORDER BY id ASC")
     fun getAllTracks(): Flow<List<Track>>
 
-    @Query("SELECT * FROM tracks WHERE work_id = :workId AND available = 1 AND excluded = 0 ORDER BY track_number ASC")
+    @Query("SELECT * FROM tracks WHERE work_id = :workId AND available = 1 AND excluded = 0 AND below_duration_limit = 0 ORDER BY track_number ASC")
     fun getTracksForWork(workId: String): Flow<List<Track>>
 
-    @Query("SELECT * FROM tracks WHERE id = :trackId AND excluded = 0")
+    @Query("SELECT * FROM tracks WHERE id = :trackId AND excluded = 0 AND below_duration_limit = 0")
     suspend fun getTrackById(trackId: Long): Track?
+
+    @Query("SELECT id, file_uri AS fileUri FROM tracks WHERE available = 1 AND duration_checked = 0 ORDER BY id LIMIT 64")
+    suspend fun unmeasuredTracks(): List<UnmeasuredTrack>
+
+    @Query("UPDATE tracks SET duration_ms = :durationMs, duration_checked = 1 WHERE id = :id")
+    suspend fun saveDuration(id: Long, durationMs: Long?)
+
+    @Query("UPDATE tracks SET below_duration_limit = (COALESCE(duration_ms, 0) > 0 AND duration_ms < :minimumMs) " +
+        "WHERE below_duration_limit != (COALESCE(duration_ms, 0) > 0 AND duration_ms < :minimumMs)")
+    suspend fun applyDurationLimit(minimumMs: Long)
 
     @Insert
     suspend fun insertTrack(track: Track)
@@ -119,8 +131,8 @@ interface TrackDao {
 
 @Database(
     entities = [ExcludedFolder::class, FavoriteCollection::class, FavoriteMember::class, Work::class, Track::class, WorkCredit::class, WorkTag::class, WorkAttachment::class, WorkGenre::class, GenreLabel::class, BatchRecord::class, BatchTrack::class, DownloadRecord::class],
-    version = 16,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13, spec = FavoriteMigration::class), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16)],
+    version = 17,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13, spec = FavoriteMigration::class), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17)],
     exportSchema = true,
 )
 abstract class YogurtDatabase : RoomDatabase() {

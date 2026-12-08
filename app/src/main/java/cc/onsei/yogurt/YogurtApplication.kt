@@ -16,6 +16,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import cc.onsei.yogurt.download.DownloadRateLimiter
@@ -61,7 +63,7 @@ class YogurtApplication : Application() {
 
     internal val workDirectories by lazy { cc.onsei.yogurt.data.repository.WorkDirectories(this) }
 
-    internal val appUpdater by lazy { cc.onsei.yogurt.update.AppUpdater(this, preferencesRepository) }
+    internal val archiveImports by lazy { cc.onsei.yogurt.download.ArchiveImports(this) }
 
     val subtitleNotifications by lazy { TranslationNotifications(this) }
     val subtitles by lazy {
@@ -92,9 +94,15 @@ class YogurtApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        archiveImports.resume()
+        metadataScope.launch {
+            preferencesRepository.filterShortAudioSeconds.distinctUntilChanged().collectLatest { seconds ->
+                libraryRepository.refreshDurationLimit(this@YogurtApplication, seconds)
+            }
+        }
         metadataScope.launch { libraryRepository.backfillSourceFolders(this@YogurtApplication) }
         // Reconcile a pending download and reclaim its APK after an installed update.
-        metadataScope.launch { appUpdater }
+        metadataScope.launch { distributionUpdates?.resumePending() }
         // Replay any local publication interrupted between the directory rename and Room commit.
         downloadManager
     }

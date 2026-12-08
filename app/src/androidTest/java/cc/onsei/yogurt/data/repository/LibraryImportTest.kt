@@ -187,12 +187,12 @@ class LibraryImportTest {
             for ((id, uri) in sources) db.workDao().insertWork(cc.onsei.yogurt.data.model.Work(id, id, localPath = uri.toString()))
             fun ids(items: List<ScanReviewItem>) = items.map { it.id }
             val first = repo.reconcileScanSources(context, listOf(keep), listOf(retired), defaultDownloadTree, emptySet())
-            assertEquals(2, first.removed)
-            assertEquals(listOf("single"), ids(first.review))
-            assertEquals(setOf("kept", "single", "downloaded"), repo.getAllWorks().first().map { it.id }.toSet())
+            assertEquals(1, first.removed)
+            assertEquals(listOf("local_scanned", "single"), ids(first.review))
+            assertEquals(setOf("kept", "local_scanned", "single", "downloaded"), repo.getAllWorks().first().map { it.id }.toSet())
             // The selection may change while a user is reviewing old entries.
             val protected = repo.reconcileScanSources(context, listOf(keep, direct), listOf(retired), defaultDownloadTree, first.review.toSet())
-            assertEquals(0, protected.removed)
+            assertEquals(1, protected.removed)
             val noneSelected = repo.reconcileScanSources(context, emptyList(), listOf(retired), defaultDownloadTree, first.review.toSet())
             assertEquals(2, noneSelected.removed)
             assertEquals("downloaded", repo.getAllWorks().first().single().id)

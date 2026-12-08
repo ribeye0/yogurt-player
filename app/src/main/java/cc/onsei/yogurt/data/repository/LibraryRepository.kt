@@ -84,6 +84,20 @@ class LibraryRepository(
         }
     }
 
+    internal suspend fun refreshDurationLimit(context: Context, seconds: Int) = withContext(Dispatchers.IO) {
+        importLock.withLock {
+            if (seconds > 0) {
+                while (true) {
+                    val batch = trackDao.unmeasuredTracks()
+                    if (batch.isEmpty()) break
+                    val measured = batch.associate { it.id to audioDurationMs(context, Uri.parse(it.fileUri)) }
+                    database.withTransaction { measured.forEach { (id, duration) -> trackDao.saveDuration(id, duration) } }
+                }
+            }
+            trackDao.applyDurationLimit(seconds * 1000L)
+        }
+    }
+
     fun trackCounts() = trackDao.countsByWork()
 
     fun getAllTracks(): Flow<List<Track>> = trackDao.getAllTracks()
@@ -122,7 +136,7 @@ class LibraryRepository(
     internal suspend fun removeWorksUnderRoot(context: Context, root: Uri, remaining: List<Uri>) = withContext(Dispatchers.IO) {
         importLock.withLock {
             val removed = workDao.getAllWorks().first().filter { work ->
-                work.isUnderRoot(context, root) && remaining.none { work.isUnderRoot(context, it, keepIfUnknown = true) }
+                !work.publishedImport && work.isUnderRoot(context, root) && remaining.none { work.isUnderRoot(context, it, keepIfUnknown = true) }
             }
             workDao.deleteWorks(removed)
         }
@@ -136,6 +150,7 @@ class LibraryRepository(
             val review = mutableListOf<ScanReviewItem>()
             for (work in workDao.getAllWorks().first()) {
                 val location = work.localPath ?: continue
+                if (work.publishedImport) continue
                 if (selected.any { work.isUnderRoot(context, it, keepIfUnknown = true) }) continue
                 if (retired.any { work.isUnderRoot(context, it) }) {
                     removed += work
@@ -147,10 +162,8 @@ class LibraryRepository(
                 if (work.isUnderRoot(context, downloadFolder) || work.isUnderRoot(context, defaultDownloadTree) ||
                     (destination != null && work.isUnderRoot(context, destination))) continue
                 val item = ScanReviewItem(work.id, work.title, location)
-                // A non-product child under a parent grant could only have come from the multi-work scanner.
-                val scannedChild = work.id.startsWith("local_") && work.dlsiteWorkId == null &&
-                    documentId(source) != Docs.getTreeDocumentId(source)
-                if (scannedChild || item in approved) removed += work else review += item
+                // Older entries have no provenance. A child URI can also belong to a ZIP import.
+                if (item in approved) removed += work else review += item
             }
             workDao.deleteWorks(removed)
             ScanCleanup(removed.size, review.sortedBy { it.title })
@@ -243,7 +256,7 @@ class LibraryRepository(
                     }
                     val oldLocation = known[entry.uri.authority to documentId(entry.uri)]
                     val parent = oldLocation?.let { workDao.findBySource(it.toString()) }
-                    if (parent?.dlsiteWorkId != null) {
+                    if (parent?.dlsiteWorkId != null || parent?.publishedImport == true) {
                         save(entry, saved)
                         return@withLock
                     }
@@ -320,13 +333,13 @@ class LibraryRepository(
         }
 
     internal suspend fun publishTreeAndImport(context: Context, title: String?, replaceSource: String?, publish: suspend () -> Uri) =
-        import(context, title, replaceSource) { readTree(context.contentResolver, publish()) }
+        import(context, title, replaceSource, published = true) { readTree(context.contentResolver, publish()) }
 
-    private suspend fun import(context: Context, title: String?, replaceSource: String?, readSource: suspend () -> LibrarySource): Result<Work> =
+    private suspend fun import(context: Context, title: String?, replaceSource: String?, published: Boolean = false, readSource: suspend () -> LibrarySource): Result<Work> =
         withContext(Dispatchers.IO) {
             try {
                 val work = importLock.withLock {
-                    indexSource(context, readSource(), title, replaceSource)
+                    indexSource(context, readSource(), title, replaceSource, published = published)
                 }
                 requestMetadata(work)
                 Result.success(work)
@@ -363,7 +376,7 @@ class LibraryRepository(
         }
     }
 
-    private suspend fun indexSource(context: Context, source: LibrarySource, title: String?, replaceSource: String? = null, split: SplitParent? = null): Work {
+    private suspend fun indexSource(context: Context, source: LibrarySource, title: String?, replaceSource: String? = null, split: SplitParent? = null, published: Boolean = false): Work {
         val scan = scanLibrary(source.files) { file ->
             GeneratedVtt.isExport(file.name) { context.contentResolver.openInputStream(Uri.parse(file.uri)) }
         }
@@ -371,10 +384,15 @@ class LibraryRepository(
         val excludedUris = if (roots.isEmpty()) emptySet() else scan.tracks.mapNotNullTo(HashSet()) { track ->
             track.audio.uri.takeIf { location -> roots.any { locationUnderRoot(context, it, location) } }
         }
-        return database.withTransaction { applyScan(source, scan, title, replaceSource, excludedUris, split) }
+        val minimumMs = UserPreferencesRepository(context).filterShortAudioSeconds.first() * 1000L
+        val durations = if (minimumMs <= 0) emptyMap() else scan.tracks.associate { track ->
+            track.audio.uri to audioDurationMs(context, Uri.parse(track.audio.uri))
+        }
+        return database.withTransaction { applyScan(source, scan, title, replaceSource, excludedUris, split, published, durations, minimumMs) }
     }
 
-    private suspend fun applyScan(source: LibrarySource, scan: LibraryScan, title: String?, replaceSource: String?, excludedUris: Set<String>, split: SplitParent?): Work {
+    private suspend fun applyScan(source: LibrarySource, scan: LibraryScan, title: String?, replaceSource: String?, excludedUris: Set<String>, split: SplitParent?, published: Boolean,
+        durations: Map<String, Long?>, minimumMs: Long): Work {
         val dlsiteId = folderProductId(source.name)
         val previous = workDao.findBySource(source.location) ?: dlsiteId?.let { workDao.findByProduct(it) }
             ?: replaceSource?.takeIf { sameFolderDocument(it, source.location) }?.let { workDao.findBySource(it) }
@@ -387,6 +405,7 @@ class LibraryRepository(
             dlsiteWorkId = dlsiteId, workType = "SOU")
         var scannedWork = work.copy(title = if (work.dlsiteTitle == null) title ?: work.title else work.title,
             dlsiteWorkId = work.dlsiteWorkId ?: dlsiteId, localPath = source.location, localCoverUri = scan.cover?.uri,
+            publishedImport = published || (work.publishedImport && (previousRoot == source.location || sameFolderDocument(previousRoot.orEmpty(), source.location))),
             allAudioFilesIndexed = true, attachmentsIndexed = true, folderKey = source.folder.key, folderName = source.folder.name)
         if (previous == null) workDao.insertWork(scannedWork)
 
@@ -414,6 +433,8 @@ class LibraryRepository(
             val track = (existing ?: Track(workId = work.id, title = audio.stem, fileUri = audio.uri)).copy(
                 workId = work.id, title = audio.stem, fileUri = audio.uri, trackNumber = index + 1,
                 lastPositionMs = resume?.lastPositionMs ?: existing?.lastPositionMs ?: 0L,
+                durationMs = durations[audio.uri], durationChecked = audio.uri in durations,
+                belowDurationLimit = durations[audio.uri]?.let { it < minimumMs } == true,
                 subtitleUri = item.subtitle?.uri, scanPath = scanPath(audio), available = true, excluded = audio.uri in excludedUris,
                 subtitleIdentityUri = existing?.subtitleIdentityUri ?: existing?.fileUri?.takeIf { it != audio.uri },
             )
@@ -465,4 +486,17 @@ class LibraryRepository(
         return true
     }
 
+}
+
+private fun audioDurationMs(context: Context, uri: Uri): Long? = try {
+    val metadata = android.media.MediaMetadataRetriever()
+    try {
+        metadata.setDataSource(context, uri)
+        metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0 }
+    } finally {
+        metadata.release()
+    }
+} catch (_: Exception) {
+    // Some supported files and document providers cannot report duration.
+    null
 }

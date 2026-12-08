@@ -15,10 +15,16 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 
+internal enum class ArchivePhase { Reading, Extracting, Importing }
+
 internal object LocalWorkArchive {
     private val lock = Mutex()
 
-    suspend fun import(context: Context, repository: LibraryRepository, uri: Uri, destination: Uri): String =
+    fun staging(context: Context, jobId: UUID) =
+        File(context.getExternalFilesDir(null) ?: context.filesDir, "work-zip-import/$jobId")
+
+    suspend fun import(context: Context, repository: LibraryRepository, uri: Uri, destination: Uri,
+        jobId: UUID = UUID.randomUUID(), onPhase: (ArchivePhase) -> Unit = {}): String =
         withContext(Dispatchers.IO) {
             require(uri.scheme == "content")
             val resolver = context.contentResolver
@@ -28,26 +34,37 @@ internal object LocalWorkArchive {
                 stem.any { it == '/' || it == '\\' || it.isISOControl() }) throw TransferFailure(DownloadIssue.Archive)
 
             lock.withLock {
-                // A later import also reclaims staging space left behind if Android stopped the process.
-                val scratch = File(context.externalCacheDir ?: context.cacheDir, "work-zip-import")
-                if (scratch.exists() && !scratch.deleteRecursively() || !scratch.mkdirs()) throw TransferFailure(DownloadIssue.Storage)
+                val scratch = staging(context, jobId)
+                if (!scratch.isDirectory && !scratch.mkdirs()) throw TransferFailure(DownloadIssue.Storage)
                 try {
                     val zip = File(scratch, "source.zip")
-                    val owner = currentCoroutineContext()
-                    resolver.openInputStream(uri)?.use { input ->
-                        zip.outputStream().use { out ->
-                            val buffer = ByteArray(64 * 1024)
-                            while (true) {
-                                owner.ensureActive()
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                out.write(buffer, 0, count)
-                            }
-                        }
-                    } ?: throw IOException("Cannot read archive")
                     val album = File(scratch, "album")
-                    unpackArchive(zip, album)
+                    if (!album.isDirectory) {
+                        if (!zip.isFile) {
+                            onPhase(ArchivePhase.Reading)
+                            val partial = File(scratch, "source.partial")
+                            val owner = currentCoroutineContext()
+                            resolver.openInputStream(uri)?.use { input ->
+                                partial.outputStream().use { out ->
+                                    val buffer = ByteArray(64 * 1024)
+                                    while (true) {
+                                        owner.ensureActive()
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        out.write(buffer, 0, count)
+                                    }
+                                }
+                            } ?: throw IOException("Cannot read archive")
+                            if (!partial.renameTo(zip)) throw TransferFailure(DownloadIssue.Storage)
+                        }
+                        onPhase(ArchivePhase.Extracting)
+                        val partial = File(scratch, "album.partial")
+                        if (partial.exists() && !partial.deleteRecursively()) throw TransferFailure(DownloadIssue.Storage)
+                        unpackArchive(zip, partial)
+                        if (!partial.renameTo(album)) throw TransferFailure(DownloadIssue.Storage)
+                    }
                     zip.delete()
+                    onPhase(ArchivePhase.Importing)
                     val wrapper = album.listFiles()?.singleOrNull()?.takeIf { it.isDirectory }
                     val folder = folderProductId(stem) ?: wrapper?.let { folderProductId(it.name) } ?: stem
                     // Stable across retries so the provider can recover an interrupted publication.

@@ -14,6 +14,8 @@ import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.file.Files
 import java.util.UUID
 import java.util.zip.ZipEntry
@@ -61,6 +63,66 @@ class SharedDownloadFolderTest {
         } finally {
             Docs.deleteDocument(resolver, root)
             db.close()
+        }
+        Unit
+    }
+
+    @Test fun unnumberedZipKeepsFavoritesAndFiltersOnlyKnownShortTracks() = runBlocking {
+        val tree = InstrumentationRegistry.getArguments().getString("testMusicTree")
+        assumeTrue(tree != null)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val resolver = context.contentResolver
+        fun create(parent: Uri, mime: String, name: String) =
+            requireNotNull(Docs.createDocument(resolver, treeDocument(parent), mime, name))
+        val root = create(Uri.parse(tree), Docs.Document.MIME_TYPE_DIR, "Yogurt-ownership-${UUID.randomUUID()}")
+        val db = Room.inMemoryDatabaseBuilder(context, YogurtDatabase::class.java).build()
+        val repo = LibraryRepository(db)
+        val prefs = UserPreferencesRepository(context)
+        val initial = prefs.filterShortAudioSeconds.first()
+        try {
+            prefs.setFilterShortAudioSeconds(5)
+            val old = create(root, Docs.Document.MIME_TYPE_DIR, "Old")
+            val next = create(root, Docs.Document.MIME_TYPE_DIR, "New")
+            val input = create(root, "application/zip", "Local album.zip")
+            ZipOutputStream(requireNotNull(resolver.openOutputStream(input))).use { zip ->
+                for (seconds in listOf(1, 5, 6)) {
+                    val size = 16000 * seconds
+                    val wav = ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN)
+                    wav.put("RIFF".toByteArray()).putInt(36 + size).put("WAVEfmt ".toByteArray())
+                        .putInt(16).putShort(1).putShort(1).putInt(8000).putInt(16000).putShort(2).putShort(16)
+                        .put("data".toByteArray()).putInt(size)
+                    zip.putNextEntry(ZipEntry("$seconds.wav"))
+                    zip.write(wav.array())
+                }
+                zip.putNextEntry(ZipEntry("unknown.wav"))
+                zip.write(byteArrayOf(0))
+            }
+            val phases = mutableListOf<ArchivePhase>()
+            LocalWorkArchive.import(context, repo, input, old, onPhase = phases::add)
+            assertEquals(ArchivePhase.entries.toList(), phases)
+            val work = repo.getAllWorks().first().single()
+            val tracks = repo.getTracksForWork(work.id).first()
+            assertEquals(setOf("5", "6", "unknown"), tracks.map { it.title }.toSet())
+            val track = tracks.single { it.title == "5" }
+            val album = db.favoriteDao().create("Favorites")
+            db.favoriteDao().setMembership(album, listOf(work.id), true)
+            repo.savePlaybackProgress(track.id, 2500)
+            repo.importFromFolder(context, Uri.parse(work.localPath)).getOrThrow()
+            repo.removeWorksUnderRoot(context, old, emptyList())
+            assertEquals(ScanCleanup(), repo.reconcileScanSources(context, emptyList(), listOf(old), next, emptySet()))
+            assertEquals(setOf(work.id), db.favoriteDao().observe().first().single().workIds)
+            assertEquals(2500L, repo.availableTrack(track.id)?.lastPositionMs)
+            repo.refreshDurationLimit(context, 0)
+            assertEquals(setOf("1", "5", "6", "unknown"), repo.getAllTracks().first().map { it.title }.toSet())
+            repo.refreshDurationLimit(context, 6)
+            assertEquals(setOf("6", "unknown"), repo.getAllTracks().first().map { it.title }.toSet())
+            assertNull(repo.availableTrack(track.id))
+            repo.refreshDurationLimit(context, 5)
+            assertEquals(2500L, repo.availableTrack(track.id)?.lastPositionMs)
+        } finally {
+            prefs.setFilterShortAudioSeconds(initial)
+            db.close()
+            Docs.deleteDocument(resolver, root)
         }
         Unit
     }

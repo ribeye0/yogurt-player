@@ -122,12 +122,14 @@ $va:みもりあいの$ $tag:男性受$ $-tag:ASMR$
 
 ## 從原始碼建置
 
-需要 JDK 21、Android SDK Platform 35、NDK 27.2.12479018 和 CMake 3.22.1。首次建置需連網下載依賴。
+需要 JDK 21、Android SDK Platform 37、NDK 27.2.12479018 和 CMake 3.22.1。首次建置需連網下載依賴。
 
 ```sh
 ./gradlew test :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+發布時，`:app:assembleRelease` 會建置支援 App 內更新的 GitHub APK；`:app:bundlePlay` 則建置由 Google Play 管理更新的 AAB。
 
 字幕引擎使用 FireRedVAD 偵測語音片段，再用 whisper.cpp 在手機上轉錄或翻譯。[系統架構](docs/architecture.md) · [日文模型轉換工具](tools/convert_whisper_ja_760m.py)
 

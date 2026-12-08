@@ -77,6 +77,9 @@ data class Work(
 
     @ColumnInfo(name = "dlsite_cover_uri")
     val dlsiteCoverUri: String? = null,
+
+    @ColumnInfo(name = "published_import", defaultValue = "0")
+    val publishedImport: Boolean = false,
 ) {
     @get:androidx.room.Ignore
     val coverUri: String? get() = dlsiteCoverUri ?: localCoverUri
@@ -137,6 +140,12 @@ data class Track(
 
     @ColumnInfo(defaultValue = "0")
     val excluded: Boolean = false,
+
+    @ColumnInfo(name = "below_duration_limit", defaultValue = "0")
+    val belowDurationLimit: Boolean = false,
+
+    @ColumnInfo(name = "duration_checked", defaultValue = "0")
+    val durationChecked: Boolean = false,
 )
 
 /**

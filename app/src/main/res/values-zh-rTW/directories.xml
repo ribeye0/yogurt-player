@@ -38,4 +38,7 @@
     <string name="work_zip_imported">已將 %1$s 匯入作品庫。</string>
     <string name="work_zip_invalid">請選擇含有支援音檔的有效 ZIP 壓縮檔。</string>
     <string name="work_zip_failed">無法匯入 ZIP，請確認檔案權限與剩餘空間。</string>
+    <string name="work_zip_reading">正在讀取 ZIP…</string>
+    <string name="work_zip_extracting">正在解壓縮檔案…</string>
+    <string name="work_zip_publishing">正在將作品加入作品庫…</string>
 </resources>

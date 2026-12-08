@@ -38,4 +38,7 @@
     <string name="work_zip_imported">Imported %1$s into the library.</string>
     <string name="work_zip_invalid">Choose a valid ZIP containing supported audio files.</string>
     <string name="work_zip_failed">Could not import the ZIP. Check file access and available storage.</string>
+    <string name="work_zip_reading">Reading ZIP…</string>
+    <string name="work_zip_extracting">Extracting files…</string>
+    <string name="work_zip_publishing">Adding work to the library…</string>
 </resources>

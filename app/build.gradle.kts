@@ -1,11 +1,12 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.androidx.room)
     alias(libs.plugins.ksp)
 }
 
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 android {
@@ -38,6 +39,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Users can change the app language offline, including after a Play install.
+    bundle.language.enableSplit = false
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -47,6 +51,19 @@ android {
                 "proguard-rules.pro"
             )
         }
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+        }
+    }
+
+    for (type in listOf("debug", "release")) {
+        sourceSets.getByName("test" + type.replaceFirstChar(Char::uppercase)).kotlin.srcDir("src/githubTest/kotlin")
+        sourceSets.getByName(type).apply {
+            kotlin.srcDir("src/github/kotlin")
+            res.directories.add("src/github/res")
+            manifest.srcFile("src/github/AndroidManifest.xml")
+        }
     }
 
     compileOptions {
@@ -55,10 +72,10 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 
-    sourceSets.getByName("androidTest").assets.directories.add("schemas")
 
     testOptions {
         unitTests {

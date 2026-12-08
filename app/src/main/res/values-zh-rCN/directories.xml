@@ -38,4 +38,7 @@
     <string name="work_zip_imported">已将 %1$s 导入作品库。</string>
     <string name="work_zip_invalid">请选择包含受支持音频文件的有效 ZIP 压缩包。</string>
     <string name="work_zip_failed">无法导入 ZIP，请检查文件权限和可用空间。</string>
+    <string name="work_zip_reading">正在读取 ZIP…</string>
+    <string name="work_zip_extracting">正在解压文件…</string>
+    <string name="work_zip_publishing">正在将作品添加到作品库…</string>
 </resources>

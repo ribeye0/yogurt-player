@@ -409,14 +409,15 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
                             SaltActionSettingItem(
                                 icon = Icons.Outlined.Info,
                                 title = stringResource(R.string.about_player),
-                                subtitle = "v${YogurtApplication.instance.appUpdater.installedVersion} · " + stringResource(R.string.app_tagline),
+                                subtitle = "v${cc.onsei.yogurt.BuildConfig.VERSION_NAME} · " + stringResource(R.string.app_tagline),
                                 onClick = {
                                     Toast.makeText(context, R.string.app_tagline, Toast.LENGTH_SHORT).show()
                                 }
                             )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-
-                            AppUpdateSetting(YogurtApplication.instance.appUpdater)
+                            cc.onsei.yogurt.distributionUpdates?.let { updates ->
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                                updates.SettingsItem()
+                            }
                         }
                     }
                 }

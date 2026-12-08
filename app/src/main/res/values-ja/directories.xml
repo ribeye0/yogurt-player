@@ -38,4 +38,7 @@
     <string name="work_zip_imported">%1$s をライブラリに取り込みました。</string>
     <string name="work_zip_invalid">対応する音声ファイルを含む有効な ZIP を選んでください。</string>
     <string name="work_zip_failed">ZIP を取り込めませんでした。ファイルのアクセス権と空き容量を確認してください。</string>
+    <string name="work_zip_reading">ZIP を読み込み中…</string>
+    <string name="work_zip_extracting">ファイルを展開中…</string>
+    <string name="work_zip_publishing">ライブラリに作品を追加中…</string>
 </resources>

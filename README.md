@@ -122,12 +122,14 @@ Starting with v0.1.2, ARM64 phones and x86_64 devices use the same APK. On eithe
 
 ## Build from source
 
-You'll need JDK 21, Android SDK Platform 35, NDK 27.2.12479018, and CMake 3.22.1. The first build downloads the dependencies.
+You'll need JDK 21, Android SDK Platform 37, NDK 27.2.12479018, and CMake 3.22.1. The first build downloads the dependencies.
 
 ```sh
 ./gradlew test :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+For distribution, `:app:assembleRelease` builds the GitHub APK with in-app updates. `:app:bundlePlay` builds the Google Play App Bundle with updates handled by the store.
 
 FireRedVAD detects speech, and whisper.cpp runs transcription or translation on the phone. [Architecture](docs/architecture.md) · [Japanese model conversion script](tools/convert_whisper_ja_760m.py)
 
