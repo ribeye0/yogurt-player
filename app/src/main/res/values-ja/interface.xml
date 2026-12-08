@@ -153,4 +153,7 @@
         <item quantity="one">%d 行</item>
         <item quantity="other">%d 行</item>
     </plurals>
+    <string name="privacy_policy">プライバシーポリシー</string>
+    <string name="privacy_policy_summary">Yogurt におけるデータの取り扱い</string>
+    <string name="privacy_policy_open_failed">プライバシーポリシーを開けませんでした</string>
 </resources>

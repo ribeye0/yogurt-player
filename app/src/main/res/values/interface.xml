@@ -155,4 +155,7 @@
         <item quantity="one">%d row</item>
         <item quantity="other">%d rows</item>
     </plurals>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="privacy_policy_summary">How Yogurt handles your data</string>
+    <string name="privacy_policy_open_failed">Could not open the privacy policy</string>
 </resources>

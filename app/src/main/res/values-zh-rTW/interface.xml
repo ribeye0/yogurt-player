@@ -153,4 +153,7 @@
         <item quantity="one">%d 列</item>
         <item quantity="other">%d 列</item>
     </plurals>
+    <string name="privacy_policy">隱私權政策</string>
+    <string name="privacy_policy_summary">瞭解 Yogurt 如何處理你的資料</string>
+    <string name="privacy_policy_open_failed">無法開啟隱私權政策</string>
 </resources>

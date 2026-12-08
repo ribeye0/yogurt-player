@@ -76,6 +76,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -412,6 +413,20 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
                                 subtitle = "v${cc.onsei.yogurt.BuildConfig.VERSION_NAME} · " + stringResource(R.string.app_tagline),
                                 onClick = {
                                     Toast.makeText(context, R.string.app_tagline, Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                            val uriHandler = LocalUriHandler.current
+                            SaltActionSettingItem(
+                                icon = Icons.Outlined.Security,
+                                title = stringResource(R.string.privacy_policy),
+                                subtitle = stringResource(R.string.privacy_policy_summary),
+                                onClick = {
+                                    try {
+                                        uriHandler.openUri("https://ribeye0.github.io/yogurt-player/privacy.html")
+                                    } catch (_: IllegalArgumentException) {
+                                        Toast.makeText(context, R.string.privacy_policy_open_failed, Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                             )
                             cc.onsei.yogurt.distributionUpdates?.let { updates ->
