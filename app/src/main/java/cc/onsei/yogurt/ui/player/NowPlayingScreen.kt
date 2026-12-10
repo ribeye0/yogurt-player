@@ -2,6 +2,8 @@ package cc.onsei.yogurt.ui.player
 
 import cc.onsei.yogurt.ui.theme.AlbumPlaceholder
 
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.combinedClickable
 import android.app.Activity
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
@@ -129,6 +131,7 @@ import cc.onsei.yogurt.playback.PlaybackManager
 import cc.onsei.yogurt.ui.theme.YogurtPrimaryDark
 import coil.compose.AsyncImage
 import java.util.Locale
+import kotlin.math.roundToLong
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -172,17 +175,27 @@ fun NowPlayingScreen(
     }, onDismiss = { showAdjustments = false })
     if (showEqualizer) EqualizerSheet { showEqualizer = false }
 
+    val repeater = YogurtApplication.instance.cueRepeater
+    val repeatedCue by repeater.cue.collectAsState()
     val track = state.currentTrack
     val work = state.currentWork
     val toggleDesktopSubtitles = rememberDesktopSubtitleToggle()
     val pickSubtitle = rememberManualSubtitlePicker(playbackManager.translation)
     var showTranslation by rememberSaveable(track?.id) { mutableStateOf(false) }
-    val translation by playbackManager.translation.state.collectAsState()
+    val subtitleState by playbackManager.translation.state.collectAsState()
+    val job by playbackManager.translation.batch.state.collectAsState()
+    val translation = remember(subtitleState, job, track?.id) {
+        if (track != null && subtitleState.selected && subtitleState.phase == TranslationPhase.IDLE &&
+            job.currentTrackId == track.id && job.covers(track, subtitleState.task)) {
+            subtitleState.copy(phase = if (subtitleState.completed == 0 && job.windowsTotal == 0)
+                TranslationPhase.PREPARING else TranslationPhase.TRANSLATING)
+        } else subtitleState
+    }
     val captionsHidden = translation.source == SubtitleSource.HIDDEN
     LaunchedEffect(captionsHidden) { if (captionsHidden) isReadingMode = false }
     if (showTranslation && track != null) {
         TranslationSheet(playbackManager.translation, playbackManager.translationNotifications, track, pickSubtitle, toggleDesktopSubtitles,
-            previewCue = state.cues.getOrNull(state.activeCueIndex)?.text) { showTranslation = false }
+            work = work, previewCue = state.cues.getOrNull(state.activeCueIndex)?.text) { showTranslation = false }
     }
 
     // Intercept back navigation when player is expanded
@@ -336,9 +349,9 @@ fun NowPlayingScreen(
                     if (state.issue != null && track != null) {
                         PlaybackRecovery(track, state.issue!!, playbackManager)
                     }
-                    if (translation.selected && track != null && track.subtitleUri == null && !translation.running &&
+                    if (track != null && track.subtitleUri == null && translation.manual == null && !translation.running &&
                         translation.completed == 0 && translation.phase != TranslationPhase.COMPLETE) {
-                        TranslationStatusButton(onClick = { showTranslation = true }, label = R.string.translation_title)
+                        TranslationStatusButton(onClick = { showTranslation = true }, label = R.string.subtitle_generation)
                     }
                     if ((state.subtitleReadFailed && translation.source == SubtitleSource.SUPPLIED) ||
                         (translation.manualReadFailed && translation.source == SubtitleSource.MANUAL)) {
@@ -357,7 +370,8 @@ fun NowPlayingScreen(
                                     ScriptReaderView(state.cues, state.activeCueIndex, follow,
                                         size = appearance.player,
                                         onFollowChange = { enabled -> scope.launch { preferencesRepo.setFollowTranscript(enabled) } },
-                                        onCueClick = { cue -> playbackManager.seekTo((cue.startSeconds * 1000).toLong()) })
+                                        onLoop = { cue -> track?.let { repeater.repeat(it.id, cue) } },
+                                        onCueClick = { cue -> repeater.clear(); playbackManager.seekTo((cue.startSeconds * 1000).roundToLong()) })
                                 }
                             }
                         } else {
@@ -379,6 +393,11 @@ fun NowPlayingScreen(
             ) {
                 Spacer(modifier = Modifier.height(8.dp))
 
+                if (repeatedCue != null) {
+                    TextButton(onClick = repeater::clear) {
+                        Text(stringResource(R.string.stop_cue_loop), color = Color.White)
+                    }
+                }
                 // Seek Bar
                 var isUserDragging by remember { mutableStateOf(false) }
                 var dragPositionMs by remember { mutableFloatStateOf(0f) }
@@ -1118,12 +1137,34 @@ internal fun ScriptReaderView(
     followPlayback: Boolean,
     onFollowChange: (Boolean) -> Unit,
     size: SubtitleTextSize = SubtitleTextSize.STANDARD,
+    onLoop: ((Cue) -> Unit)? = null,
     onCueClick: (Cue) -> Unit,
 ) {
+    var searching by rememberSaveable { mutableStateOf(false) }
+    if (searching) {
+        TranscriptSearch(cues, onClose = { searching = false }, onCueClick = { cue ->
+            onCueClick(cue)
+            searching = false
+        })
+        return
+    }
+    var loopCandidate by remember { mutableStateOf<Cue?>(null) }
+    loopCandidate?.let { line ->
+        androidx.compose.material3.AlertDialog(onDismissRequest = { loopCandidate = null },
+            title = { Text(stringResource(R.string.loop_this_cue)) }, text = { Text(line.text) },
+            confirmButton = { TextButton({ loopCandidate = null; if (line in cues) onLoop?.invoke(line) }) {
+                Text(stringResource(R.string.loop_this_cue))
+            } },
+            dismissButton = { TextButton({ loopCandidate = null }) { Text(stringResource(android.R.string.cancel)) } })
+    }
     var jumpRequest by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { searching = true }, enabled = cues.isNotEmpty()) {
+                Icon(Icons.Filled.Search, stringResource(R.string.search_transcript), tint = Color.White)
+            }
+            Spacer(Modifier.weight(1f))
             if (!followPlayback && cues.isNotEmpty()) {
                 TextButton(onClick = { jumpRequest++ }, enabled = activeCueIndex in cues.indices,
                     modifier = Modifier.weight(1f, fill = false),
@@ -1151,12 +1192,13 @@ internal fun ScriptReaderView(
                 }
             }
         }
-        ScriptLines(cues, activeCueIndex, followPlayback, jumpRequest, size, onCueClick)
+        ScriptLines(cues, activeCueIndex, followPlayback, jumpRequest, size, onCueClick, if (onLoop != null) { cue -> loopCandidate = cue } else null)
     }
 }
 
 @Composable
-private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Boolean, jumpRequest: Int, size: SubtitleTextSize, onCueClick: (Cue) -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Boolean, jumpRequest: Int, size: SubtitleTextSize, onCueClick: (Cue) -> Unit, onLongClick: ((Cue) -> Unit)?) {
     if (cues.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
@@ -1169,24 +1211,16 @@ private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Bo
     }
 
     val listState = rememberLazyListState()
-    val rowKeys = remember(cues) {
-        // Cues are in time order. Supplied VTT/SRT files may have several rows at the same time.
-        var ordinal = 0
-        cues.mapIndexed { index, cue ->
-            ordinal = if (index > 0 && cues[index - 1].startSeconds == cue.startSeconds) ordinal + 1 else 0
-            "${cue.startSeconds}:$ordinal"
-        }
-    }
     SideEffect {
         // A large prepend can move the reading anchor beyond LazyColumn's nearby key lookup.
         val first = listState.firstVisibleItemIndex
         val anchor = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == first }?.key
-        if (anchor is String && rowKeys.getOrNull(first) != anchor) {
-            val moved = rowKeys.indexOf(anchor)
+        if (anchor is String && (first !in cues.indices || cues.rowKey(first) != anchor)) {
+            val moved = cues.findRow(anchor)
             if (moved >= 0) listState.requestScrollToItem(moved, listState.firstVisibleItemScrollOffset)
         }
     }
-    val activeKey = rowKeys.getOrNull(activeCueIndex)
+    val activeKey = activeCueIndex.takeIf { it in cues.indices }?.let(cues::rowKey)
     LaunchedEffect(activeKey.takeIf { followPlayback }) {
         if (followPlayback && activeKey != null) listState.centerCue(activeCueIndex, activeKey)
     }
@@ -1201,7 +1235,7 @@ private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Bo
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 32.dp)
     ) {
-        itemsIndexed(cues, key = { index, _ -> rowKeys[index] }) { index, cue ->
+        itemsIndexed(cues, key = { index, _ -> cues.rowKey(index) }) { index, cue ->
             val isActive = index == activeCueIndex
             Box(
                 modifier = Modifier
@@ -1213,12 +1247,13 @@ private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Bo
                             .border(BorderStroke(Dp.Hairline, YogurtPrimaryDark.copy(alpha = 0.65f)), RoundedCornerShape(14.dp))
                         else Modifier
                     )
-                    .clickable { onCueClick(cue) }
+                    .combinedClickable(onClick = { onCueClick(cue) }, onLongClickLabel = stringResource(R.string.loop_this_cue),
+                        onLongClick = onLongClick?.let { { it(cue) } })
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Column {
                     Text(
-                        text = formatTime((cue.startSeconds * 1000).toLong()),
+                        text = formatTime((cue.startSeconds * 1000).roundToLong()),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Normal,
                         color = Color.White.copy(alpha = if (isActive) 0.76f else 0.65f),
@@ -1234,6 +1269,31 @@ private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Bo
             }
         }
     }
+}
+
+// Only visible rows need keys. Looking up a reading anchor after backfill must also
+// distinguish consecutive cues that share a timestamp in supplied VTT/SRT files.
+private fun List<Cue>.firstAt(seconds: Double): Int {
+    var low = 0
+    var high = size
+    while (low < high) {
+        val middle = (low + high) ushr 1
+        if (this[middle].startSeconds < seconds) low = middle + 1 else high = middle
+    }
+    return low
+}
+
+private fun List<Cue>.rowKey(index: Int): String {
+    val start = this[index].startSeconds
+    val ordinal = if (index > 0 && this[index - 1].startSeconds == start) index - firstAt(start) else 0
+    return "$start:$ordinal"
+}
+
+private fun List<Cue>.findRow(key: String): Int {
+    val start = key.substringBefore(':').toDoubleOrNull() ?: return -1
+    val ordinal = key.substringAfter(':').toIntOrNull() ?: return -1
+    val index = firstAt(start) + ordinal
+    return if (getOrNull(index)?.startSeconds == start) index else -1
 }
 
 private suspend fun LazyListState.centerCue(index: Int, key: String) {

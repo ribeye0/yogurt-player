@@ -57,13 +57,15 @@ import cc.onsei.yogurt.download.DownloadTask
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DownloadsScreen() {
+fun DownloadsScreen(onShowDirectory: (String, Long?) -> Unit = { _, _ -> }) {
     val downloadManager = YogurtApplication.instance.downloadManager
     val context = LocalContext.current
     val startDownload = rememberStartDownload()
     val tasks by downloadManager.tasks.collectAsState()
 
     val subtitles = YogurtApplication.instance.subtitles
+    val batch by subtitles.batch.state.collectAsState()
+    val hasBatch = batch.workId.isNotBlank()
     val modelTasks = SubtitleModelSpec.entries.map { subtitles.modelFor(it) }
         .map { model -> model to model.state.collectAsState().value }
         .filter { (_, state) -> state.download != null }
@@ -76,7 +78,7 @@ fun DownloadsScreen() {
             )
         },
     ) { innerPadding ->
-        if (tasks.isEmpty() && modelTasks.isEmpty()) {
+        if (tasks.isEmpty() && modelTasks.isEmpty() && !hasBatch) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -109,6 +111,8 @@ fun DownloadsScreen() {
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (hasBatch) item { Text(stringResource(R.string.subtitle_jobs), style = MaterialTheme.typography.titleMedium) }
+                if (hasBatch) item { BatchJobCard(subtitles, batch, onShowDirectory) }
                 items(modelTasks, key = { (model, _) -> "model-${model.spec.name}" }) { (model, state) ->
                     ModelTransferCard(model, state)
                 }

@@ -61,6 +61,17 @@ internal abstract class FavoriteDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     protected abstract suspend fun insert(collection: FavoriteCollection): Long
 
+    @Query("SELECT id FROM favorite_collections WHERE name IS :name ORDER BY id LIMIT 1")
+    protected abstract suspend fun findNamed(name: String?): Long?
+
+    @Transaction
+    open suspend fun findOrCreate(name: String?): Long =
+        findNamed(name) ?: insert(FavoriteCollection(name = name)).also { check(it > 0) }
+
+    @Transaction
+    @Query("SELECT * FROM favorite_collections ORDER BY id")
+    abstract suspend fun backupGroups(): List<FavoriteGroup>
+
     suspend fun create(name: String): Long {
         val trimmed = name.trim()
         return if (trimmed.isEmpty()) -1 else insert(FavoriteCollection(name = trimmed))

@@ -76,7 +76,7 @@ class UserPreferencesRepository(private val context: Context) {
     val isPrivacyMode: Flow<Boolean> = context.dataStore.data.map { it[PreferencesKeys.PRIVACY_MODE] ?: false }
     val miniPlayerAction = context.dataStore.data.map { preferences ->
         val saved = preferences[PreferencesKeys.MINI_PLAYER_ACTION]
-        MiniPlayerAction.entries.find { it.name == saved } ?: MiniPlayerAction.REWIND
+        MiniPlayerAction.entries.find { it.name == saved } ?: MiniPlayerAction.NEXT
     }
     val seekIntervals = context.dataStore.data.map {
         val legacy = it[PreferencesKeys.SEEK_STEP_SECONDS] ?: 10

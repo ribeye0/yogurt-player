@@ -71,7 +71,7 @@ class JapaneseModelSelectionTest {
             withContext(Dispatchers.Main) {
                 engine.attach(tracks.first())
                 engine.selectTask(task)
-                engine.generate()
+                engine.generateInProcess()
                 engine.selectJapaneseModel(SubtitleModelSpec.JA_760M)
                 assertEquals(spec, engine.model.spec)
             }

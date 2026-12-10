@@ -16,6 +16,41 @@ class BatchRecoveryTest {
     private val tracks = (1L..6).map { Track(id = it, workId = work.id, title = "Track $it",
         trackNumber = it.toInt(), fileUri = "file:///test/$it.wav") }
 
+    @Test fun modelDownloadResumesTheOriginalTrackAfterCoordinatorRestart() = runBlocking {
+        val db = YogurtDatabase.open(app, "model-wait-test.db")
+        val first = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val second = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val model = CompletableDeferred<Unit>()
+        val attempt = CompletableDeferred<Long>()
+        val visited = mutableListOf<Long>()
+        fun coordinator(scope: CoroutineScope) = WorkSubtitleBatch(db, scope, { model.isCompleted },
+            { attempt.complete(it) }, { true }, awaitInstalled = { spec ->
+                assertEquals(SubtitleModelSpec.JA_51M_Q6_K, spec)
+                model.await()
+            }) { track, _, _ -> visited.add(track.id) }
+        try {
+            db.workDao().insertWork(work)
+            db.trackDao().insertTracks(tracks)
+            withTimeout(10000) {
+                val batch = coordinator(first)
+                batch.state.first { it.ready }
+                batch.start(work, listOf(tracks[2]), SubtitleTask.JAPANESE, SubtitleModelSpec.JA_51M_Q6_K).join()
+                assertFalse(attempt.isCompleted)
+                first.coroutineContext.job.cancelAndJoin()
+                val recovered = coordinator(second)
+                recovered.state.first { it.waitingModel != null }
+                // A second request cannot replace the track reserved before the download.
+                recovered.start(work, listOf(tracks[0]), SubtitleTask.CHINESE).join()
+                model.complete(Unit)
+                recovered.run(attempt.await())
+                assertEquals(listOf(tracks[2].id), visited)
+                assertNull(db.subtitleBatchDao().load())
+            }
+        } finally {
+            first.cancel(); second.cancel(); db.close(); app.deleteDatabase("model-wait-test.db")
+        }
+    }
+
     /** Optional phases allow adb to force-stop the application between the two halves. */
     @Test fun resumesOnlySelectedUnfinishedTracks() = runBlocking {
         val phase = InstrumentationRegistry.getArguments().getString("recoveryPhase")

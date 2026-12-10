@@ -265,7 +265,7 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                             } else 0f
 
                             val intervals by preferencesRepo.seekIntervals.collectAsState(initial = SeekIntervals())
-                            val miniAction by preferencesRepo.miniPlayerAction.collectAsState(initial = MiniPlayerAction.REWIND)
+                            val miniAction by preferencesRepo.miniPlayerAction.collectAsState(initial = MiniPlayerAction.NEXT)
                             MiniPlayer(
                                 onExpand = { isNowPlayingExpanded = true },
                                 title = playerState.currentTrack?.title ?: "",
@@ -377,7 +377,11 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                         DLsitePlayScreen(onExit = { navigateToDestination(TopDestination.Library) })
                     }
                     composable(TopDestination.Downloads.route) {
-                        DownloadsScreen()
+                        DownloadsScreen { workId, trackId ->
+                            navigateToDestination(TopDestination.Library)
+                            selectedWorkId = workId
+                            revealTrackId = trackId
+                        }
                     }
                     composable(TopDestination.Settings.route) {
                         SettingsScreen(directories)

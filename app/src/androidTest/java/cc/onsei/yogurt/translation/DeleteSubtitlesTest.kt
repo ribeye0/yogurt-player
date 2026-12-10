@@ -27,7 +27,7 @@ class DeleteSubtitlesTest {
         try {
             withContext(Dispatchers.Main) {
                 engine.attach(track)
-                engine.generate()
+                engine.generateInProcess()
                 engine.selectSource(SubtitleSource.HIDDEN)
             }
             withTimeout(120000) { engine.state.first { it.running && it.completed > 0 } }
@@ -40,7 +40,7 @@ class DeleteSubtitlesTest {
             withTimeout(30000) { engine.state.first { it.phase == TranslationPhase.IDLE } }
             assertFalse(file.exists())
             assertTrue(engine.state.value.cues.isEmpty())
-            withContext(Dispatchers.Main) { engine.generate() }
+            withContext(Dispatchers.Main) { engine.generateInProcess() }
             withTimeout(120000) { engine.state.first { it.cues.isNotEmpty() } }
             assertTrue(file.isFile)
         } finally {

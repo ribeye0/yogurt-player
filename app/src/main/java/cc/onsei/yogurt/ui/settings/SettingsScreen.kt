@@ -129,7 +129,7 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
         scope.launch { preferencesRepo.setSubtitleNotificationShortcut(enabled) }
     }
     val isPrivacyMode by preferencesRepo.isPrivacyMode.collectAsState(initial = false)
-    val miniAction by preferencesRepo.miniPlayerAction.collectAsState(initial = MiniPlayerAction.REWIND)
+    val miniAction by preferencesRepo.miniPlayerAction.collectAsState(initial = MiniPlayerAction.NEXT)
     val intervals by preferencesRepo.seekIntervals.collectAsState(initial = SeekIntervals())
     val isPauseOnUnplug by preferencesRepo.isPauseOnUnplug.collectAsState(initial = true)
     val isRememberProgress by preferencesRepo.isRememberProgress.collectAsState(initial = true)
@@ -354,6 +354,7 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
 
                         R.string.work_directories -> {
                             SaltSettingsGroup { WorkDirectorySettings(directories) }
+                            SaltSettingsGroup { FavoriteBackupSettings() }
                             SaltSettingsGroup {
                                 val filterLabel = if (filterShortAudioSeconds <= 0) stringResource(R.string.filter_off) else stringResource(R.string.time_seconds, filterShortAudioSeconds)
                                 SaltSelectSettingItem(

@@ -52,7 +52,7 @@ class JapaneseSubtitlesTest {
                 engine.attach(track)
                 assertFalse(engine.state.value.selected)
                 engine.selectTask(SubtitleTask.JAPANESE)
-                engine.generate()
+                engine.generateInProcess()
             }
             val first = withTimeout(180000) { engine.state.first { it.cues.isNotEmpty() || it.phase == TranslationPhase.ERROR } }
             assertTrue(first.cues.any { cue -> cue.text.any { it in 'ぁ'..'ん' } })
@@ -72,7 +72,7 @@ class JapaneseSubtitlesTest {
                 assertNull(visible)
                 engine.selectTask(SubtitleTask.CHINESE)
                 assertTrue(engine.state.value.cues.isEmpty())
-                engine.generate()
+                engine.generateInProcess()
             }
             val partial = withTimeout(180000) { engine.state.first { it.completed > 0 || it.phase == TranslationPhase.ERROR } }
             assertTrue(partial.completed > 0 && (partial.total == 0 || partial.completed < partial.total))
@@ -81,7 +81,7 @@ class JapaneseSubtitlesTest {
             withContext(Dispatchers.Main) { engine.selectTask(SubtitleTask.CHINESE) }
             val resume = withTimeout(15000) { engine.state.first { it.completed > 0 } }
             assertEquals(partial.ready, resume.ready)
-            withContext(Dispatchers.Main) { engine.generate() }
+            withContext(Dispatchers.Main) { engine.generateInProcess() }
             val zh = completed(engine)
             assertNotEquals(ja.cues, zh.cues)
             withContext(Dispatchers.Main) { engine.selectTask(SubtitleTask.JAPANESE) }

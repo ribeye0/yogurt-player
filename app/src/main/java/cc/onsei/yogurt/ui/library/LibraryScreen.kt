@@ -1019,7 +1019,7 @@ private fun FoldersListView(
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun WorkCard(
+internal fun WorkCard(
     tagRows: Int,
     work: Work,
     metadata: WorkCardMetadata?,

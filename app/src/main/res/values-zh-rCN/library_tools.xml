@@ -1,0 +1,25 @@
+<resources>
+    <string name="search_transcript">搜索台本</string>
+    <string name="cue_matches">找到 %1$d 句</string>
+    <string name="manual_timing">字幕时间偏移 %1$+.1f 秒</string>
+    <string name="cue_earlier">提前 0.1 秒</string>
+    <string name="cue_later">延后 0.1 秒</string>
+    <string name="cue_reset">重置</string>
+    <string name="quick_download">下载字幕模型？</string>
+    <string name="quick_model">%1$s，大小为 %2$.1f MiB。下载完成后会为“%3$s”生成字幕。</string>
+    <string name="subtitle_after_download">等待字幕模型下载完成</string>
+    <string name="favorite_backup_title">收藏备份与恢复</string>
+    <string name="favorite_backup_hint">换手机时请先扫描作品目录。恢复时会合并同名收藏库，并应用备份中的默认收藏库。</string>
+    <string name="favorite_backup_export">导出收藏</string>
+    <string name="favorite_backup_restore">恢复收藏</string>
+    <string name="favorite_backup_result">已匹配 %1$d 部作品，跳过 %2$d 部找不到或无法确定的作品。</string>
+    <string name="favorite_backup_saved">已导出收藏。</string>
+    <string name="favorite_backup_error">无法读写备份，请检查文件后重试。</string>
+    <string name="subtitle_jobs">字幕任务</string>
+    <string name="loop_this_cue">循环这句</string>
+    <string name="stop_cue_loop">停止单句循环</string>
+    <string name="favorite_skipped_works">查看跳过的作品</string>
+    <string name="favorite_skip_missing">作品库中找不到匹配的作品</string>
+    <string name="favorite_skip_ambiguous">有多个可能的匹配，无法确定作品</string>
+    <string name="favorite_skip_identity">备份中的作品识别信息不足</string>
+</resources>

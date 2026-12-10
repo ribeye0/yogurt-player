@@ -106,6 +106,8 @@ class PlaybackManager(
     private var timeline = CueTimeline(emptyList())
 
     private fun showCues(cues: List<Cue>) {
+        val repeat = (appContext as cc.onsei.yogurt.YogurtApplication).cueRepeater
+        if (timeline.cues !== cues) repeat.cue.value?.let { if (it !in cues) repeat.clear() }
         if (timeline !== cues && timeline.cues !== cues) timeline = cues as? CueTimeline ?: CueTimeline(cues)
         val state = _playerState.value
         _playerState.value = state.copy(cues = cues,

@@ -76,7 +76,7 @@ class OfflineTranslationTest {
             withContext(Dispatchers.Main) {
                 engine.attach(track)
                 engine.selectTask(SubtitleTask.CHINESE)
-                engine.generate()
+                engine.generateInProcess()
             }
             val first = withTimeout(120000) { engine.state.first { it.completed > 0 || it.phase == TranslationPhase.ERROR } }
             assertTrue("The first window should have Japanese-to-Chinese output", first.cues.any { cue -> cue.text.any { it in '一'..'龥' } })
@@ -92,7 +92,7 @@ class OfflineTranslationTest {
             val resumed = withTimeout(15000) { engine.state.first { it.completed > 0 } }
             assertEquals(first.total, resumed.total)
             assertEquals(first.ready, resumed.ready)
-            withContext(Dispatchers.Main) { engine.generate() }
+            withContext(Dispatchers.Main) { engine.generateInProcess() }
             val finished = withTimeout(180000) { engine.state.first { it.phase in setOf(TranslationPhase.COMPLETE, TranslationPhase.ERROR) } }
             assertEquals(TranslationPhase.COMPLETE, finished.phase)
             assertEquals(finished.total, finished.completed)

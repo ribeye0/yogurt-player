@@ -59,7 +59,11 @@ class SubtitleBatchService : Service() {
     }
 
     private fun notification(state: SubtitleBatchStatus, privateMode: Boolean): android.app.Notification {
-        val title = getString(if (state.task == SubtitleTask.JAPANESE) R.string.batch_japanese else R.string.batch_chinese)
+        val single = state.total == 1
+        val title = getString(when (state.task) {
+            SubtitleTask.JAPANESE -> if (single) R.string.subtitle_japanese else R.string.batch_japanese
+            SubtitleTask.CHINESE -> if (single) R.string.subtitle_chinese else R.string.batch_chinese
+        })
         val progress = buildString {
             append("${state.processed}/${state.total}")
             if (!privateMode && state.currentTitle.isNotBlank()) append(" · ${state.currentTitle}")
@@ -70,7 +74,10 @@ class SubtitleBatchService : Service() {
             .setSmallIcon(R.drawable.ic_translation_progress)
             .setContentTitle(if (privateMode || state.workTitle.isBlank()) title else "$title · ${state.workTitle}")
             .setContentText(progress)
-            .setProgress(state.total, state.processed, false)
+            .apply {
+                if (single) setProgress(state.windowsTotal, state.windowsDone, state.windowsTotal == 0)
+                else setProgress(state.total, state.processed, false)
+            }
             .setSilent(true).setOnlyAlertOnce(true).setOngoing(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .apply { if (launch != null) setContentIntent(PendingIntent.getActivity(this@SubtitleBatchService, ID,

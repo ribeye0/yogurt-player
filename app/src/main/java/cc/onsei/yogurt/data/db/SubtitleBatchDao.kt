@@ -3,7 +3,7 @@ package cc.onsei.yogurt.data.db
 import androidx.room.*
 
 @Entity(tableName = "subtitle_batches")
-internal data class BatchRecord(@PrimaryKey val id: String, val workId: String, val title: String, val language: String)
+internal data class BatchRecord(@PrimaryKey val id: String, val workId: String, val title: String, val language: String, val waitingModel: String? = null)
 
 internal enum class BatchOutcome { PENDING, DONE, FAILED, EXPORT_PENDING }
 
@@ -33,6 +33,9 @@ internal abstract class SubtitleBatchDao {
 
     @Query("UPDATE subtitle_batch_tracks SET outcome = :outcome WHERE batchId = :batch AND trackId = :track")
     abstract suspend fun finishTrack(batch: String, track: Long, outcome: BatchOutcome)
+
+    @Query("UPDATE subtitle_batches SET waitingModel = NULL WHERE id = :id")
+    abstract suspend fun finishWaiting(id: String)
 
     @Query("DELETE FROM subtitle_batches WHERE id = :id")
     abstract suspend fun remove(id: String)

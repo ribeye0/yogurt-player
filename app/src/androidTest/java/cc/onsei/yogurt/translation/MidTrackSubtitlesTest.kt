@@ -51,7 +51,7 @@ class MidTrackSubtitlesTest {
                             withTimeout(10000) { while (player.playbackState != Player.STATE_READY) delay(20) }
                             val start = SystemClock.elapsedRealtime()
                             player.play()
-                            engine.generate()
+                            engine.generateInProcess()
                             var published: Long? = null
                             withTimeout(120000) {
                                 while (true) {

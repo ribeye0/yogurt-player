@@ -73,6 +73,18 @@ class ManualSubtitlesTest {
             val cue = restored().displayCues!!.single()
             assertEquals("Second", cue.text)
             assertEquals(3.25, cue.startSeconds, 0.00001)
+            withContext(Dispatchers.Main) { engine.setManualOffset(-100) }
+            assertEquals(3.15, engine.state.value.displayCues!!.single().startSeconds, 0.00001)
+            attach(b)
+            attach(a)
+            assertEquals(-100, restored().manual!!.offsetMs)
+            assertTrue(load(vtt))
+            assertEquals(0, engine.state.value.manual!!.offsetMs)
+            val replacement = document("beta.srt", "1\n00:00:03,250 --> 00:00:06,900\nSecond")
+            assertTrue(load(replacement))
+            assertEquals(-100, engine.state.value.manual!!.offsetMs)
+            withContext(Dispatchers.Main) { engine.setManualOffset(0) }
+            assertEquals(3.25, engine.state.value.displayCues!!.single().startSeconds, 0.00001)
             assertTrue(load(lrc))
             resolver.delete(lrc, null, null)
             attach(b)

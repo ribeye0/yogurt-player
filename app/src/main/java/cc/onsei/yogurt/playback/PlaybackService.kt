@@ -54,6 +54,7 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         val app = application as YogurtApplication
+        app.cueRepeater.bind(player)
         val controls = app.equalizer
         val sessionEffect = SessionEqualizer(controls::report)
         equalizer = sessionEffect
@@ -101,6 +102,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        (application as YogurtApplication).cueRepeater.bind(null)
         serviceScope.cancel()
         DesktopSubtitleGrant.clear(this)
         getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(audioDevices)

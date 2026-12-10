@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import cc.onsei.yogurt.data.db.YogurtDatabase
 import cc.onsei.yogurt.data.model.Track
+import cc.onsei.yogurt.data.model.Work
 import cc.onsei.yogurt.data.repository.ManualSubtitle
 import cc.onsei.yogurt.data.repository.ManualSubtitleStore
 import cc.onsei.yogurt.subtitle.Cue
@@ -13,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -39,7 +41,7 @@ data class TranslationStatus(
 ) {
     val selected get() = source == SubtitleSource.GENERATED
     val displayCues: List<Cue>? get() = when (source) {
-        SubtitleSource.MANUAL -> manual?.cues.orEmpty()
+        SubtitleSource.MANUAL -> manual?.displayCues.orEmpty()
         SubtitleSource.SUPPLIED -> null
         SubtitleSource.GENERATED -> cues
         SubtitleSource.HIDDEN -> emptyList()
@@ -88,6 +90,7 @@ class OfflineTranslation(
         modelReady = { modelFor(it).state.value.ready },
         startService = { SubtitleBatchService.start(context, it) },
         canStart = { !state.value.running && state.value.phase != TranslationPhase.DELETING },
+        awaitInstalled = { spec -> modelFor(spec).state.first { it.ready } },
         process = { target, task, progress ->
             modelFor(task).withModelFile { file ->
                 generator.generate(target, task, file, {
@@ -117,13 +120,13 @@ class OfflineTranslation(
         scope.launch {
             val imported = try {
                 manualLock.withLock {
-                    val subtitle = withContext(Dispatchers.IO) { manualStore.import(targetKey, uri) }
+                    val subtitle = withContext(Dispatchers.IO) { manualStore.import(targetKey, uri) }.withOffset(targetKey)
                     selections.edit().putString("$targetKey.manual", subtitle.name)
                         .putString("$targetKey.source", SubtitleSource.MANUAL.name).apply()
                     if (track != null && key == targetKey) {
                         status.value = status.value.copy(source = SubtitleSource.MANUAL,
                             manual = subtitle, manualReadFailed = false)
-                        display(subtitle.cues)
+                        display(subtitle.displayCues)
                     }
                 }
                 true
@@ -136,13 +139,26 @@ class OfflineTranslation(
         }
     }
 
+    private fun ManualSubtitle.withOffset(targetKey: String) =
+        copy(offsetMs = selections.getInt("$targetKey.offset.$fingerprint", 0))
+
+    fun setManualOffset(offsetMs: Int) {
+        val current = status.value
+        if (current.source != SubtitleSource.MANUAL) return
+        val manual = current.manual ?: return
+        val updated = manual.copy(offsetMs = offsetMs.coerceIn(-600_000, 600_000))
+        selections.edit().putInt("$key.offset.${manual.fingerprint}", updated.offsetMs).apply()
+        status.value = current.copy(manual = updated)
+        display(updated.displayCues)
+    }
+
     private fun restoreManual(targetKey: String) {
         if (!selections.contains("$targetKey.manual")) return
         manualRead = scope.launch {
             manualLock.withLock {
                 val name = selections.getString("$targetKey.manual", null) ?: return@withLock
                 val subtitle = try {
-                    withContext(Dispatchers.IO) { manualStore.read(targetKey, name) }
+                    withContext(Dispatchers.IO) { manualStore.read(targetKey, name) }.withOffset(targetKey)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -273,12 +289,24 @@ class OfflineTranslation(
         modelFor(spec).removeInstalled()
     }
 
-    fun generate() {
+    fun requestSubtitles(work: Work, target: Track, task: SubtitleTask, url: String?) {
+        val model = modelFor(task)
+        if (url == null && !model.state.value.ready) return
+        val targetKey = subtitleKey(target)
+        batch.start(work, listOf(target), task, waitingFor = model.spec.takeUnless { model.state.value.ready }) {
+            if (key == targetKey && track != null) selectTask(task)
+            else selections.edit().putString("$targetKey.task", task.name)
+                .putString("$targetKey.source", SubtitleSource.GENERATED.name).apply()
+            if (url != null && !model.state.value.ready) model.download(url)
+        }
+    }
+
+    internal fun generateInProcess() {
         val current = track ?: return
         val task = state.value.task
         val activeModel = modelFor(task)
         if (status.value.phase == TranslationPhase.DELETING || status.value.running || !activeModel.state.value.ready) return
-        if (batch.state.value.running) return
+        if (batch.state.value.running || batch.state.value.waitingModel != null) return
         if (status.value.source != SubtitleSource.HIDDEN) select(true)
         status.value = status.value.copy(phase = TranslationPhase.PREPARING)
         runTask {
@@ -311,18 +339,18 @@ class OfflineTranslation(
         withContext(Dispatchers.Main.immediate) {
             status.value = status.value.copy(phase = phase, storageIssue = issue, completed = saved.windows.size,
                 total = saved.plan?.size ?: 0, cues = cues, ready = ready, durationMs = saved.durationMs)
-            if (status.value.selected) display(cues)
+            if (status.value.selected) display(status.value.displayCues)
         }
     }
 }
 
 internal fun canChangeJapaneseModel(single: TranslationStatus, batch: SubtitleBatchStatus): Boolean =
     batch.ready && !(single.running && single.task == SubtitleTask.JAPANESE) &&
-        !(batch.running && batch.task == SubtitleTask.JAPANESE)
+        !((batch.running || batch.waitingModel != null) && batch.task == SubtitleTask.JAPANESE)
 
 internal fun modelInUse(spec: SubtitleModelSpec, single: TranslationStatus, batch: SubtitleBatchStatus,
     japanese: SubtitleModelSpec): Boolean {
     val task = if (spec == SubtitleModelSpec.CHINESE) SubtitleTask.CHINESE else SubtitleTask.JAPANESE
     if (task == SubtitleTask.JAPANESE && spec != japanese) return false
-    return (single.running && single.task == task) || (batch.running && batch.task == task)
+    return (single.running && single.task == task) || ((batch.running || batch.waitingModel != null) && batch.task == task)
 }

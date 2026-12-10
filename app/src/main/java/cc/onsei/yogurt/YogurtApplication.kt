@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import cc.onsei.yogurt.download.DownloadRateLimiter
 
-class YogurtApplication : Application() {
+open class YogurtApplication : Application() {
 
     val database: YogurtDatabase by lazy {
         YogurtDatabase.open(applicationContext, "yogurt.db")
@@ -74,6 +74,8 @@ class YogurtApplication : Application() {
             scope.launch { subtitles.state.collect(notifications::update) }
         }
     }
+
+    internal val cueRepeater = cc.onsei.yogurt.playback.CueRepeater()
 
     internal val equalizer by lazy {
         cc.onsei.yogurt.playback.EqualizerControls(this, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))

@@ -16,7 +16,11 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
@@ -29,6 +33,22 @@ import org.junit.Test
 
 class ScriptReaderViewTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun searchesOnlyTheCurrentScriptAndSeeksOnSelection() {
+        val first = Cue(1.0, 3.5, "Opening")
+        val target = Cue(18.5, 22.0, "A quiet ROOM")
+        var chosen: Cue? = null
+        compose.setContent { ScriptReaderView(listOf(first, target), 0, false, {}) { chosen = it } }
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.onNodeWithContentDescription(app.getString(R.string.search_transcript)).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("room")
+        compose.waitUntil(5000) { compose.onAllNodesWithText(target.text).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Opening").assertDoesNotExist()
+        compose.onNodeWithText("00:18").assertExists()
+        compose.runOnIdle { assertEquals(null, chosen) }
+        compose.onNodeWithText(target.text).performClick()
+        compose.runOnIdle { assertEquals(target, chosen) }
+    }
 
     @Test fun currentLineStaysStillAcrossFramesWhenEarlierLinesArrive() {
         val playing = Cue(30.0, 31.0, "Playing")

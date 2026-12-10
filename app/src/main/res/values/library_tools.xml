@@ -1,0 +1,25 @@
+<resources>
+    <string name="search_transcript">Search transcript</string>
+    <string name="cue_matches">Matches: %1$d</string>
+    <string name="manual_timing">Subtitle timing: %1$+.1f s</string>
+    <string name="cue_earlier">0.1 s earlier</string>
+    <string name="cue_later">0.1 s later</string>
+    <string name="cue_reset">Reset</string>
+    <string name="quick_download">Download the subtitle model?</string>
+    <string name="quick_model">%1$s · %2$.1f MiB. After the download, Yogurt will generate subtitles for “%3$s”.</string>
+    <string name="subtitle_after_download">Waiting for the subtitle model</string>
+    <string name="favorite_backup_title">Favorite collection backup</string>
+    <string name="favorite_backup_hint">On a new device, scan your work folders first. Restore merges collections by name and applies the default collection from the backup.</string>
+    <string name="favorite_backup_export">Export favorites</string>
+    <string name="favorite_backup_restore">Restore favorites</string>
+    <string name="favorite_backup_result">Matched %1$d works. Skipped %2$d unmatched or ambiguous works.</string>
+    <string name="favorite_backup_saved">Favorites exported.</string>
+    <string name="favorite_backup_error">Could not read or write the backup. Please check the file and try again.</string>
+    <string name="subtitle_jobs">Subtitle tasks</string>
+    <string name="loop_this_cue">Loop this line</string>
+    <string name="stop_cue_loop">Stop looping this line</string>
+    <string name="favorite_skipped_works">View skipped works</string>
+    <string name="favorite_skip_missing">No matching work in this library</string>
+    <string name="favorite_skip_ambiguous">Could not match the works uniquely</string>
+    <string name="favorite_skip_identity">Too little identifying information in the backup</string>
+</resources>

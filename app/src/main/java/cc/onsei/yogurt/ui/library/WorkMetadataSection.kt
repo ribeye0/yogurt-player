@@ -45,8 +45,10 @@ internal fun WorkMetadataSection(details: WorkDetails, locale: String, result: L
         }
     }
     val rj = work.rjId
-    val canLink = work.id.startsWith("local_") && (work.dlsiteWorkId == null || rj != null)
-    if (rj == null && voices.isEmpty() && translators.isEmpty() && tags.isEmpty()) {
+    val video = details.credits.firstOrNull { it.role == "youtube_video" }?.name
+    val channel = details.credits.firstOrNull { it.role == "youtube_channel" }?.name
+    val canLink = video == null && work.id.startsWith("local_") && (work.dlsiteWorkId == null || rj != null)
+    if (video == null && rj == null && voices.isEmpty() && translators.isEmpty() && tags.isEmpty()) {
         if (canLink) TextButton(onClick = link) { Text(stringResource(R.string.work_link_rj)) }
         return
     }
@@ -54,6 +56,21 @@ internal fun WorkMetadataSection(details: WorkDetails, locale: String, result: L
     Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         work.dlsiteTitle?.takeIf { it != work.title }?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (video != null && channel != null) {
+            Text(buildAnnotatedString {
+                withLink(LinkAnnotation.Url("https://www.youtube.com/watch?v=$video")) {
+                    append(stringResource(R.string.work_youtube_source, channel))
+                }
+            }, style = MaterialTheme.typography.bodyMedium)
+            for (credit in details.credits) {
+                val label = when (credit.role) {
+                    "scenario" -> R.string.work_script_by
+                    "illustrator" -> R.string.work_illustrated_by
+                    else -> continue
+                }
+                Text(stringResource(label, credit.name), style = MaterialTheme.typography.bodyMedium)
+            }
         }
         CreditNames(stringResource(R.string.work_voices), voices) { onFilter(WorkFilter(SearchField.Va, it)) }
         CreditNames(stringResource(R.string.work_translator), translators) { onFilter(WorkFilter(SearchField.Translator, it)) }

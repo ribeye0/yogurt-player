@@ -1,0 +1,25 @@
+<resources>
+    <string name="search_transcript">台本を検索</string>
+    <string name="cue_matches">%1$d 件一致</string>
+    <string name="manual_timing">字幕のタイミング %1$+.1f 秒</string>
+    <string name="cue_earlier">0.1 秒早く</string>
+    <string name="cue_later">0.1 秒遅く</string>
+    <string name="cue_reset">リセット</string>
+    <string name="quick_download">字幕モデルをダウンロードしますか？</string>
+    <string name="quick_model">%1$s（%2$.1f MiB）をダウンロードして「%3$s」の字幕を生成します。</string>
+    <string name="subtitle_after_download">字幕モデルのダウンロード待ち</string>
+    <string name="favorite_backup_title">お気に入りのバックアップと復元</string>
+    <string name="favorite_backup_hint">新しい端末では先に作品フォルダをスキャンしてください。復元すると同名のコレクションが統合され、バックアップ内の既定のコレクションが適用されます。</string>
+    <string name="favorite_backup_export">お気に入りを書き出す</string>
+    <string name="favorite_backup_restore">お気に入りを復元</string>
+    <string name="favorite_backup_result">%1$d 作品が一致しました。特定できなかった %2$d 作品をスキップしました。</string>
+    <string name="favorite_backup_saved">お気に入りを書き出しました。</string>
+    <string name="favorite_backup_error">バックアップを読み書きできません。ファイルを確認してください。</string>
+    <string name="subtitle_jobs">字幕タスク</string>
+    <string name="loop_this_cue">このセリフを繰り返す</string>
+    <string name="stop_cue_loop">セリフのリピートを解除</string>
+    <string name="favorite_skipped_works">スキップした作品を表示</string>
+    <string name="favorite_skip_missing">ライブラリに一致する作品がありません</string>
+    <string name="favorite_skip_ambiguous">候補が複数あり作品を特定できません</string>
+    <string name="favorite_skip_identity">バックアップの識別情報が不足しています</string>
+</resources>

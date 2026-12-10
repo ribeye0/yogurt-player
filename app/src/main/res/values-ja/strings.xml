@@ -131,4 +131,7 @@
     <string name="model_removing">モデルを削除中…</string>
     <string name="model_remove_failed">モデルを削除できませんでした。もう一度お試しください。</string>
     <string name="copy_work_path">作品のパスをコピー</string>
+    <string name="work_youtube_source">出典：YouTube・%1$s</string>
+    <string name="work_script_by">台本：%1$s</string>
+    <string name="work_illustrated_by">イラスト：%1$s</string>
 </resources>

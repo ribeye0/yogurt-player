@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cc.onsei.yogurt.data.model.Track
+import cc.onsei.yogurt.data.model.Work
+import cc.onsei.yogurt.translation.SubtitleModelSpec
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.translation.OfflineTranslation
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,7 +39,7 @@ import cc.onsei.yogurt.translation.subtitleTree
 @Composable
 internal fun TranslationSheet(translation: OfflineTranslation, notifications: TranslationNotifications, track: Track,
     pickSubtitle: (Track) -> Unit = rememberManualSubtitlePicker(translation),
-    toggleDesktopSubtitles: (Boolean) -> Unit = rememberDesktopSubtitleToggle(), previewCue: String? = null, dismiss: () -> Unit) {
+    toggleDesktopSubtitles: (Boolean) -> Unit = rememberDesktopSubtitleToggle(), previewCue: String? = null, work: Work? = null, dismiss: () -> Unit) {
     val state by translation.state.collectAsState()
     val batch by translation.batch.state.collectAsState()
     var setupTask by rememberSaveable(track.id, track.fileUri) {
@@ -111,6 +113,10 @@ internal fun TranslationSheet(translation: OfflineTranslation, notifications: Tr
                 }
             }
             if (showAppearance) SubtitleAppearanceDialog(previewCue) { showAppearance = false }
+            if (work != null && setupTask == null && track.subtitleUri == null && state.manual == null &&
+                !busy && !state.canDelete && otherProgress == SavedSubtitleProgress.NONE && !batch.running && !batch.resumable && batch.ready) {
+                QuickSubtitleActions(translation, work, track) { setupTask = it }
+            }
             Text(stringResource(R.string.subtitle_source), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(state.source == SubtitleSource.HIDDEN, { translation.selectSource(SubtitleSource.HIDDEN) },
@@ -134,13 +140,39 @@ internal fun TranslationSheet(translation: OfflineTranslation, notifications: Tr
                 }
             }
             if (state.source == SubtitleSource.MANUAL) {
-                state.manual?.name?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 if (state.manualReadFailed) Text(stringResource(R.string.subtitle_read_error))
+                state.manual?.let { manual ->
+                    if (manual.name.isNotBlank()) Text(manual.name, style = MaterialTheme.typography.bodySmall)
+                    val offset = manual.offsetMs
+                    Text(stringResource(R.string.manual_timing, offset / 1000.0))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton({ translation.setManualOffset(offset - 100) }) { Text(stringResource(R.string.cue_earlier)) }
+                        TextButton({ translation.setManualOffset(offset + 100) }) { Text(stringResource(R.string.cue_later)) }
+                        TextButton({ translation.setManualOffset(0) }, enabled = offset != 0) { Text(stringResource(R.string.cue_reset)) }
+                    }
+                    previewCue?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                }
             }
             OutlinedButton(onClick = { pickSubtitle(track) }) { Text(stringResource(R.string.load_subtitle_file)) }
             DesktopSubtitleOption(toggleDesktopSubtitles)
             HorizontalDivider()
             Text(stringResource(R.string.subtitle_generation), style = MaterialTheme.typography.titleSmall)
+            if (batch.covers(track, state.task)) {
+                Text(stringResource(if (batch.windowsTotal > 0) R.string.translation_progress else R.string.translation_generating,
+                    batch.windowsDone, batch.windowsTotal))
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            if (batch.resumable && track.id in batch.trackIds && batch.workId == track.workId) {
+                val spec = batch.waitingModel?.let { SubtitleModelSpec.valueOf(it) }
+                if (spec != null) {
+                    Text(stringResource(R.string.subtitle_after_download))
+                    SubtitleModelSetup(translation.modelFor(spec), translation::modelFor)
+                }
+                if (spec == null || translation.modelFor(spec).state.collectAsState().value.ready) {
+                    TextButton(onClick = { translation.batch.resume() }) { Text(stringResource(R.string.translation_resume)) }
+                }
+                TextButton(onClick = { translation.batch.discard() }) { Text(stringResource(android.R.string.cancel)) }
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (task in SubtitleTask.entries) {
                     FilterChip(selected = setupTask == task, enabled = !busy || task == state.task,
@@ -216,13 +248,16 @@ internal fun TranslationSheet(translation: OfflineTranslation, notifications: Tr
                         else context.startActivity(notifications.settingsIntent())
                     }) { Text(stringResource(R.string.translation_enable_notification)) }
                 }
-                if (batch.running) Text(stringResource(R.string.batch_other_work, batch.workTitle))
-                if (current && state.running) {
+                if ((batch.running || batch.resumable) && !batch.covers(track, task)) {
+                    Text(stringResource(R.string.batch_other_work, batch.workTitle))
+                }
+                if (batch.covers(track, task)) {
+                    OutlinedButton(onClick = translation.batch::pause) { Text(stringResource(R.string.translation_stop)) }
+                } else if (current && state.running) {
                     OutlinedButton(onClick = translation::stop) { Text(stringResource(R.string.translation_stop)) }
                 } else if (phase != TranslationPhase.COMPLETE) {
-                    Button(enabled = !busy && !batch.running, onClick = {
-                        translation.selectTask(task)
-                        translation.generate()
+                    Button(enabled = work != null && batch.ready && !busy && !batch.running && !batch.resumable, onClick = {
+                        work?.let { translation.requestSubtitles(it, track, task, null) }
                         if (notifications.shouldRequestPermission()) requestNotifications()
                     }) {
                         Text(stringResource(when {

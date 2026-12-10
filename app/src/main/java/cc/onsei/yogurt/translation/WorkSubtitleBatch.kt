@@ -28,6 +28,8 @@ data class SubtitleBatchStatus(
     val resumable: Boolean = false,
     val ready: Boolean = true,
     val needsModel: Boolean = true,
+    val waitingModel: String? = null,
+    val currentTrackId: Long? = null,
 ) {
     val running get() = phase == BatchPhase.RUNNING
     fun covers(track: Track, language: SubtitleTask) = running && workId == track.workId && task == language && track.id in trackIds
@@ -40,6 +42,7 @@ class WorkSubtitleBatch internal constructor(
     private val modelReady: (SubtitleTask) -> Boolean,
     private val startService: (Long) -> Unit,
     private val canStart: () -> Boolean,
+    private val awaitInstalled: suspend (SubtitleModelSpec) -> Unit = {},
     private val process: suspend (Track, SubtitleTask, (Int, Int, SubtitleStorageIssue?) -> Unit) -> Unit,
 ) {
     private val dao = database.subtitleBatchDao()
@@ -49,6 +52,7 @@ class WorkSubtitleBatch internal constructor(
     private var batchId: String? = null
     private var request = android.os.SystemClock.elapsedRealtimeNanos()
     private var worker: Job? = null
+    private var modelWaiter: Job? = null
 
     init {
         command {
@@ -59,6 +63,7 @@ class WorkSubtitleBatch internal constructor(
                 val done = saved.tracks.all { it.outcome == BatchOutcome.DONE }
                 if (done) clearRecord()
                 status.value = snapshot(saved, if (done) BatchPhase.FINISHED else BatchPhase.PAUSED)
+                if (!done && saved.record.waitingModel != null) waitForModel(saved)
             }
         }
     }
@@ -72,40 +77,63 @@ class WorkSubtitleBatch internal constructor(
 
     private fun snapshot(saved: SavedBatch, phase: BatchPhase): SubtitleBatchStatus {
         val rows = saved.tracks
+        val next = rows.firstOrNull { it.outcome == BatchOutcome.PENDING } ?: rows.firstOrNull()
         return SubtitleBatchStatus(phase, saved.record.workId, saved.record.title, SubtitleTask.valueOf(saved.record.language),
             total = rows.size, processed = rows.count { it.outcome != BatchOutcome.PENDING },
             failures = rows.filter { it.outcome == BatchOutcome.FAILED }.map { it.title },
             exportPending = rows.filter { it.outcome == BatchOutcome.EXPORT_PENDING }.map { it.title },
+            currentTrackId = next?.trackId,
+            currentTitle = next?.title.orEmpty(),
             trackIds = rows.map { it.trackId }.toSet(), resumable = batchId != null && phase != BatchPhase.RUNNING,
+            waitingModel = saved.record.waitingModel,
             needsModel = rows.any { it.outcome == BatchOutcome.PENDING || it.outcome == BatchOutcome.FAILED })
     }
 
-    fun start(work: Work, tracks: List<Track>, task: SubtitleTask) = command {
-        if (batchId != null || !canStart() || !modelReady(task)) return@command
+    fun start(work: Work, tracks: List<Track>, task: SubtitleTask, waitingFor: SubtitleModelSpec? = null,
+        onReserved: () -> Unit = {}) = command {
+        if (batchId != null || !canStart() || (waitingFor == null && !modelReady(task))) return@command
         val selected = tracks.filter { it.workId == work.id }.distinctBy { it.id }.sortedBy { it.trackNumber }
         if (selected.isEmpty()) return@command
-        val record = BatchRecord(UUID.randomUUID().toString(), work.id, work.title, task.name)
+        val record = BatchRecord(UUID.randomUUID().toString(), work.id, work.title, task.name, waitingFor?.name)
         val saved = SavedBatch(record, selected.mapIndexed { index, track -> BatchTrack(record.id, track.id, index, track.title) })
         // Reserve inference while the transaction is being written.
         status.value = snapshot(saved, BatchPhase.RUNNING)
         val attempt = ++request
         dao.create(saved)
         batchId = record.id
-        if (isCurrent(attempt)) startService(attempt)
+        onReserved()
+        if (waitingFor != null && isCurrent(attempt)) {
+            status.value = snapshot(saved, BatchPhase.PAUSED)
+            waitForModel(saved)
+        } else if (isCurrent(attempt)) startService(attempt)
         else status.value = snapshot(saved, BatchPhase.PAUSED)
     }
 
-    fun resume() = command {
-        if (state.value.running || !canStart()) return@command
-        val saved = dao.load() ?: return@command
+    private fun waitForModel(saved: SavedBatch) {
+        val spec = SubtitleModelSpec.valueOf(requireNotNull(saved.record.waitingModel))
+        modelWaiter?.cancel()
+        modelWaiter = scope.launch {
+            awaitInstalled(spec)
+            command { if (batchId == saved.record.id) resumeSaved() }
+        }
+    }
+
+    fun resume() = command { resumeSaved() }
+
+    private suspend fun resumeSaved() {
+        if (state.value.running || !canStart()) return
+        val saved = dao.load() ?: return
         val overview = snapshot(saved, BatchPhase.RUNNING)
-        if (!canStart() || (overview.needsModel && !modelReady(overview.task))) return@command
+        if (!canStart() || (overview.needsModel && !modelReady(overview.task))) return
         batchId = saved.record.id
-        status.value = overview
+        dao.finishWaiting(saved.record.id)
+        status.value = overview.copy(waitingModel = null)
         startService(++request)
     }
 
     private suspend fun clearRecord() {
+        modelWaiter?.cancel()
+        modelWaiter = null
         batchId?.let { dao.remove(it) }
         batchId = null
     }
@@ -146,7 +174,7 @@ class WorkSubtitleBatch internal constructor(
                 val row = rows[index]
                 if (row.outcome == BatchOutcome.DONE) continue
                 currentCoroutineContext().ensureActive()
-                status.value = state.value.copy(currentTitle = row.title, windowsDone = 0, windowsTotal = 0)
+                status.value = state.value.copy(currentTrackId = row.trackId, currentTitle = row.title, windowsDone = 0, windowsTotal = 0)
                 var issue: SubtitleStorageIssue? = null
                 val outcome = try {
                     val track = database.trackDao().getTrackById(row.trackId)

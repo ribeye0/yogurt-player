@@ -131,4 +131,7 @@
     <string name="model_removing">正在刪除模型…</string>
     <string name="model_remove_failed">無法刪除模型，請再試一次。</string>
     <string name="copy_work_path">複製作品路徑</string>
+    <string name="work_youtube_source">出處：YouTube · %1$s</string>
+    <string name="work_script_by">台本：%1$s</string>
+    <string name="work_illustrated_by">插畫：%1$s</string>
 </resources>

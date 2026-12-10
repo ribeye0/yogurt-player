@@ -9,6 +9,14 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+val releaseName = providers.gradleProperty("yogurtReleaseName").get()
+val releaseCode = providers.gradleProperty("yogurtReleaseCode").get().toInt()
+val previousUploadedCode = providers.gradleProperty("yogurtPreviousUploadedCode").get().toInt()
+require(releaseCode in (previousUploadedCode + 1)..2_100_000_000)
+val isolatedDeviceTest = providers.gradleProperty("yogurtIsolatedDeviceTest").orNull == "true"
+
+val internalSampleAssets = providers.gradleProperty("yogurtInternalSampleAssets").orNull?.let(::file)
+
 android {
     namespace = "cc.onsei.yogurt"
     compileSdk = libs.versions.androidSdk.get().toInt()
@@ -28,12 +36,12 @@ android {
         applicationId = "cc.onsei.yogurt"
         minSdk = 29
         targetSdk = libs.versions.androidSdk.get().toInt()
-        val releaseVersion = providers.gradleProperty("yogurtVersion").getOrElse("0.1.6")
+        val releaseVersion = providers.gradleProperty("yogurtVersion").getOrElse(releaseName)
+        require(releaseVersion == releaseName) { "Release tag must match yogurtReleaseName in gradle.properties" }
         require(releaseVersion.matches(Regex("""(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){2}"""))) {
             "Expected a stable major.minor.patch version (each component 0–999)"
         }
-        val (major, minor, patch) = releaseVersion.split('.').map(String::toInt)
-        versionCode = major * 1_000_000 + minor * 1_000 + patch + 1
+        versionCode = releaseCode
         versionName = releaseVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -51,9 +59,32 @@ android {
                 "proguard-rules.pro"
             )
         }
+        if (isolatedDeviceTest) {
+            // Run device tests alongside an existing personal library.
+            getByName("debug") { applicationIdSuffix = ".benchmark" }
+        }
         create("play") {
             initWith(getByName("release"))
             matchingFallbacks += "release"
+        }
+        if (internalSampleAssets != null) {
+            create("playInternal") {
+                initWith(getByName("play"))
+                matchingFallbacks += "release"
+            }
+        }
+    }
+
+    internalSampleAssets?.let { directory ->
+        // Package only curated test media. yt-dlp's info JSON can contain signed URLs.
+        val videos = listOf("Rs4tUNZ-GhQ", "iFJKoWjtDMI", "2k3rl7Bx66o")
+        val expected = videos.flatMap { listOf("samples/$it/audio.m4a", "samples/$it/cover.jpg") }.toSet()
+        require(directory.walkTopDown().filter { it.isFile }.map { it.relativeTo(directory).invariantSeparatorsPath }.toSet() == expected) {
+            "yogurtInternalSampleAssets must contain exactly the three sample audio.m4a and cover.jpg pairs."
+        }
+        sourceSets.getByName("playInternal").apply {
+            kotlin.srcDir("src/play/kotlin")
+            assets.directories.add(directory.path)
         }
     }
 
@@ -81,6 +112,18 @@ android {
         unitTests {
             isReturnDefaultValues = true
         }
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("playInternal")) { variant ->
+        val internalCode = providers.gradleProperty("yogurtPlayInternalVersionCode")
+            .map { it.toInt() }
+            .orNull ?: error("Specify a fresh -PyogurtPlayInternalVersionCode for this AAB")
+        require(internalCode in (previousUploadedCode + 1) until releaseCode) {
+            "Use an unused internal code above yogurtPreviousUploadedCode and below the upcoming release code."
+        }
+        variant.outputs.forEach { it.versionCode.set(internalCode) }
     }
 }
 

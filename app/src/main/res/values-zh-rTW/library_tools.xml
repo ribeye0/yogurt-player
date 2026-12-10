@@ -1,0 +1,25 @@
+<resources>
+    <string name="search_transcript">搜尋台本</string>
+    <string name="cue_matches">找到 %1$d 句</string>
+    <string name="manual_timing">字幕時間偏移 %1$+.1f 秒</string>
+    <string name="cue_earlier">提前 0.1 秒</string>
+    <string name="cue_later">延後 0.1 秒</string>
+    <string name="cue_reset">重設</string>
+    <string name="quick_download">下載字幕模型？</string>
+    <string name="quick_model">%1$s，大小為 %2$.1f MiB。下載完成後會為「%3$s」產生字幕。</string>
+    <string name="subtitle_after_download">等待字幕模型下載完成</string>
+    <string name="favorite_backup_title">收藏備份與還原</string>
+    <string name="favorite_backup_hint">換手機時請先掃描作品目錄。還原會合併同名收藏庫，並套用備份中的預設收藏庫。</string>
+    <string name="favorite_backup_export">匯出收藏</string>
+    <string name="favorite_backup_restore">還原收藏</string>
+    <string name="favorite_backup_result">已配對 %1$d 部作品，略過 %2$d 部找不到或無法確定的作品。</string>
+    <string name="favorite_backup_saved">已匯出收藏。</string>
+    <string name="favorite_backup_error">無法讀寫備份，請確認檔案後再試一次。</string>
+    <string name="subtitle_jobs">字幕任務</string>
+    <string name="loop_this_cue">循環這句</string>
+    <string name="stop_cue_loop">停止單句循環</string>
+    <string name="favorite_skipped_works">查看略過作品</string>
+    <string name="favorite_skip_missing">作品庫找不到相符的作品</string>
+    <string name="favorite_skip_ambiguous">有多筆可能的配對，無法確定作品</string>
+    <string name="favorite_skip_identity">備份中的作品識別資料不足</string>
+</resources>

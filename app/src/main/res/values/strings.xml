@@ -135,4 +135,7 @@
     <string name="model_removing">Deleting model…</string>
     <string name="model_remove_failed">Could not delete the model. Try again.</string>
     <string name="copy_work_path">Copy work path</string>
+    <string name="work_youtube_source">Source: %1$s on YouTube</string>
+    <string name="work_script_by">Script by %1$s</string>
+    <string name="work_illustrated_by">Illustration by %1$s</string>
 </resources>
