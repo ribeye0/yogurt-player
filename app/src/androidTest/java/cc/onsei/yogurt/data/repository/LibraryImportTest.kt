@@ -122,6 +122,54 @@ class LibraryImportTest {
         Unit
     }
 
+    @Test fun discoveryAddsNestedWorksWithoutReindexingKnownAudio() = runBlocking {
+        val location = InstrumentationRegistry.getArguments().getString("scanTestTree")
+        assumeNotNull(location)
+        val root = Uri.parse(location)
+        val dirs = WorkDirectories(context)
+        val resolver = context.contentResolver
+        val db = Room.inMemoryDatabaseBuilder(context, YogurtDatabase::class.java).build()
+        val indexed = mutableListOf<String>()
+        val repo = LibraryRepository(db) { indexed += it.id }
+        val selectedBefore = location in dirs.roots.first()
+        fun create(parent: Uri, name: String, mime: String = Docs.Document.MIME_TYPE_DIR): Uri =
+            requireNotNull(Docs.createDocument(resolver, treeDocument(parent), mime, name))
+        suspend fun checkNew() = repo.scanRoots(context, setOf(location!!), dirs, onlyNewWorks = true)
+        val group = create(root, "Discovery group")
+        try {
+            dirs.addRoot(root)
+            val first = create(group, "RJ00000001")
+            create(first, "01.wav", "audio/wav")
+            create(group, "loose.mp3", "audio/mpeg")
+            repo.scanRoots(context, setOf(location!!), dirs)
+            val old = repo.getTracksForWork("RJ00000001").first().single()
+            repo.savePlaybackProgress(old.id, 4321)
+            indexed.clear()
+            // This sentinel appears only if the old work is fully reindexed.
+            create(first, "extra.wav", "audio/wav")
+            val empty = create(create(group, "nested"), "RJ00000002")
+            assertEquals(0, checkNew().scanned)
+            assertTrue(indexed.isEmpty())
+            create(create(empty, "MP3"), "02.mp3", "audio/mpeg")
+            kotlinx.coroutines.delay(AUDIO_WRITE_QUIET_MS + 100)
+            assertEquals(1, checkNew().scanned)
+            assertEquals(listOf("RJ00000002"), indexed)
+            assertEquals(1, repo.getTracksForWork("RJ00000002").first().size)
+            assertEquals(old.id, repo.getTracksForWork("RJ00000001").first().single().id)
+            assertEquals(4321L, repo.getTracksForWork("RJ00000001").first().single().lastPositionMs)
+            assertEquals(0, checkNew().scanned)
+            assertEquals(listOf("RJ00000002"), indexed)
+            repo.scanRoots(context, setOf(location), dirs)
+            assertEquals(2, repo.getTracksForWork("RJ00000001").first().size)
+        } finally {
+            try {
+                if (!selectedBefore) dirs.removeRoot(root.toString(), repo)
+                Docs.deleteDocument(resolver, group)
+            } finally { db.close() }
+        }
+        Unit
+    }
+
     @Test fun excludedFoldersHideAudioAcrossImportsAndRestoreItsIdentity() = runBlocking {
         val root = Files.createTempDirectory(context.getExternalFilesDir(null)!!.toPath(), "exclusions").toFile()
         val name = "blacklist-${UUID.randomUUID()}.db"

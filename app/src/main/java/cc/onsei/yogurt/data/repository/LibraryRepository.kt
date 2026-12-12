@@ -25,7 +25,15 @@ internal class NoSupportedAudio : IllegalArgumentException("No supported audio f
 
 class LibrarySourceConflict(val workId: String, val existing: String, val incoming: String) : Exception()
 
-data class RescanResult(val scanned: Int, val failed: Int, val skippedSources: Int = 0, val removed: Int = 0)
+data class RescanResult(
+    val scanned: Int,
+    val failed: Int,
+    val skippedSources: Int = 0,
+    val removed: Int = 0,
+    val pendingWrites: Boolean = false,
+)
+
+internal const val AUDIO_WRITE_QUIET_MS = 3_000L
 
 internal data class ScanReviewItem(val id: String, val title: String, val source: String)
 internal data class ScanCleanup(val removed: Int = 0, val review: List<ScanReviewItem> = emptyList())
@@ -196,10 +204,10 @@ class LibraryRepository(
 
     /** Find numbered works beneath grouping folders; keep unnumbered audio under its original work. */
     internal suspend fun scanRoots(context: Context, roots: Set<String>, directories: WorkDirectories,
-        onProgress: (ScanProgress) -> Unit = {}): RescanResult = withContext(Dispatchers.IO) {
-        val known = workDao.getAllWorks().first().mapNotNull { it.localPath }.filter { it.startsWith("content://") }
+        onlyNewWorks: Boolean = false, onProgress: (ScanProgress) -> Unit = {}): RescanResult = withContext(Dispatchers.IO) {
+        val known = workDao.documentSources()
             .map(Uri::parse).filter(Docs::isTreeUri).associateBy { it.authority to documentId(it) }
-        val scan = FolderScan(context, known)
+        val scan = FolderScan(context, known, onlyNewWorks)
         rootLoop@ for ((rootIndex, root) in roots.sorted().withIndex()) {
             try {
                 if (root !in directories.roots.first()) continue
@@ -226,13 +234,15 @@ class LibraryRepository(
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { scan.failed++ }
         }
-        RescanResult(scan.scanned, scan.failed, scan.skipped, scan.removed)
+        RescanResult(scan.scanned, scan.failed, scan.skipped, scan.removed, scan.pendingWrites)
     }
 
     private data class SplitParent(val workId: String, val trackIds: Map<String, Long>)
 
-    private inner class FolderScan(private val context: Context, private val known: Map<Pair<String?, String>, Uri>) {
+    private inner class FolderScan(private val context: Context, private val known: Map<Pair<String?, String>, Uri>,
+        private val onlyNewWorks: Boolean) {
         private val visited = mutableSetOf<Pair<String?, String>>()
+        var pendingWrites = false
         var scanned = 0
         var failed = 0
         var skipped = 0
@@ -261,7 +271,16 @@ class LibraryRepository(
                         return@withLock
                     }
                     val children = mutableListOf<FolderChild>()
-                    val remainder = readTree(context.contentResolver, sourceUri(entry), children::add)
+                    // A local album can also be a grouping folder. Look for new numbered
+                    // children there without rebuilding the album's track list.
+                    val remainder = readTree(context.contentResolver, sourceUri(entry), children::add,
+                        includeFiles = !onlyNewWorks || parent == null, checkAudioWrites = onlyNewWorks)
+                    if (onlyNewWorks) {
+                        children.removeAll { (it.uri.authority to documentId(it.uri)) in known }
+                        if (children.isEmpty() && (parent != null || remainder.files.none { it.extension in audioExtensions })) {
+                            return@withLock
+                        }
+                    }
                     if (children.isEmpty()) {
                         save(entry, saved, remainder)
                         return@withLock
@@ -285,10 +304,10 @@ class LibraryRepository(
                         if (hasLooseAudio) {
                             progress(children.size, size, entry.name)
                             save(entry, saved, remainder)
-                        } else if (parent != null && children.any { (it.uri.authority to documentId(it.uri)) in visited }) {
+                        } else if (!onlyNewWorks && parent != null && children.any { (it.uri.authority to documentId(it.uri)) in visited }) {
                             workDao.deleteWork(parent)
                             removed++
-                        } else if (parent != null) {
+                        } else if (!onlyNewWorks && parent != null) {
                             save(entry, saved, remainder)
                         }
                     }
@@ -301,10 +320,24 @@ class LibraryRepository(
         private suspend fun save(entry: FolderChild, saved: MutableList<Work>, source: LibrarySource? = null,
             split: SplitParent? = null): Boolean {
             val key = entry.uri.authority to documentId(entry.uri)
-            if (key in visited && split == null) return true
+            if (onlyNewWorks && key in known) return true
+            if (key in visited && (onlyNewWorks || split == null)) return true
             return try {
-                val work = indexSource(context, source ?: readTree(context.contentResolver, sourceUri(entry)), null,
-                    known[key]?.toString(), split)
+                if (onlyNewWorks) {
+                    // A duplicate RJ at another location may have been intentionally kept out.
+                    // Avoid opening its audio files again on every foreground visit.
+                    val existing = folderProductId(entry.name)?.let { workDao.findByProduct(it) }
+                    if (existing?.localPath != null) {
+                        if (!sameFolderDocument(existing.localPath, entry.uri.toString())) skipped++
+                        return false
+                    }
+                }
+                val incoming = source ?: readTree(context.contentResolver, sourceUri(entry), checkAudioWrites = onlyNewWorks)
+                if (onlyNewWorks && System.currentTimeMillis() - incoming.newestAudioWriteMs in 0..AUDIO_WRITE_QUIET_MS) {
+                    pendingWrites = true
+                    return false
+                }
+                val work = indexSource(context, incoming, null, known[key]?.toString(), split)
                 if (visited.add(key)) {
                     saved.add(work)
                     scanned++

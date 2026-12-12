@@ -10,7 +10,7 @@ import java.io.IOException
 import java.nio.file.Files
 
 internal data class LibrarySource(val location: String, val name: String, val files: List<LibraryFile>,
-    val folder: LibraryFolder = sourceFolder(location, name))
+    val folder: LibraryFolder = sourceFolder(location, name), val newestAudioWriteMs: Long = 0)
 
 internal fun readDirectory(directory: File): LibrarySource {
     val root = directory.absoluteFile.normalize()
@@ -25,7 +25,8 @@ internal fun readDirectory(directory: File): LibrarySource {
 }
 
 /** DocumentFile.listFiles() suppresses provider errors, which would look like deleted tracks. */
-internal fun readTree(resolver: ContentResolver, tree: Uri, onNestedWork: ((FolderChild) -> Unit)? = null): LibrarySource {
+internal fun readTree(resolver: ContentResolver, tree: Uri, onNestedWork: ((FolderChild) -> Unit)? = null,
+    includeFiles: Boolean = true, checkAudioWrites: Boolean = false): LibrarySource {
     val grantedId = DocumentsContract.getTreeDocumentId(tree)
     val rootId = if (tree.pathSegments.size == 4 && tree.pathSegments[2] == "document") {
         DocumentsContract.getDocumentId(tree)
@@ -40,21 +41,30 @@ internal fun readTree(resolver: ContentResolver, tree: Uri, onNestedWork: ((Fold
     val visited = mutableSetOf<String>()
     pending.add(rootId to "")
     val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
+    val projection = if (checkAudioWrites && includeFiles) columns + Document.COLUMN_LAST_MODIFIED else columns
+    var newestAudioWriteMs = 0L
     while (pending.isNotEmpty()) {
         val (id, prefix) = pending.removeFirst()
         check(visited.add(id)) { "Repeated directory in document tree" }
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
-        val cursor = resolver.query(children, columns, null, null, null) ?: throw IOException("Cannot list library folder")
+        val cursor = resolver.query(children, projection, null, null, null) ?: throw IOException("Cannot list library folder")
         cursor.use {
             if (it.extras.getBoolean(DocumentsContract.EXTRA_LOADING) ||
                 it.extras.containsKey(DocumentsContract.EXTRA_ERROR)) throw IOException("Incomplete folder listing")
+            val modified = if (checkAudioWrites) it.getColumnIndex(Document.COLUMN_LAST_MODIFIED) else -1
             while (it.moveToNext()) {
                 val childId = requireNotNull(it.getString(0))
                 val childName = requireNotNull(it.getString(1))
                 require('/' !in childName) { "Ambiguous document name" }
                 val path = prefix + childName
                 if (it.getString(2) != Document.MIME_TYPE_DIR) {
-                    files.add(LibraryFile(path, DocumentsContract.buildDocumentUriUsingTree(tree, childId).toString()))
+                    if (includeFiles) {
+                        val file = LibraryFile(path, DocumentsContract.buildDocumentUriUsingTree(tree, childId).toString())
+                        files.add(file)
+                        if (modified >= 0 && file.extension in audioExtensions && !it.isNull(modified)) {
+                            newestAudioWriteMs = maxOf(newestAudioWriteMs, it.getLong(modified))
+                        }
+                    }
                 } else if (onNestedWork != null && childName.startsWith(".yogurt-")) {
                     continue
                 } else if (onNestedWork != null && folderProductId(childName) != null) {
@@ -67,7 +77,7 @@ internal fun readTree(resolver: ContentResolver, tree: Uri, onNestedWork: ((Fold
     }
     val location = if (rootId == grantedId) DocumentsContract.buildTreeDocumentUri(tree.authority, rootId).toString()
         else root.toString()
-    return LibrarySource(location, name, files, sourceFolder(location, name, resolver))
+    return LibrarySource(location, name, files, sourceFolder(location, name, resolver), newestAudioWriteMs)
 }
 
 /** The scanner encodes the complete relative path after the last #, including any # in a filename. */

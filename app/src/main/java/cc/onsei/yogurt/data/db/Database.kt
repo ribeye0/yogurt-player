@@ -33,6 +33,9 @@ interface WorkDao {
     @Query("SELECT * FROM works WHERE id = :id")
     suspend fun getWorkById(id: String): Work?
 
+    @Query("SELECT local_path FROM works WHERE local_path LIKE 'content://%'")
+    suspend fun documentSources(): List<String>
+
     @Query("SELECT * FROM works WHERE folder_key IS NULL AND local_path LIKE 'content://%'")
     suspend fun sourcesWithoutFolder(): List<Work>
 

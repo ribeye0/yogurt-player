@@ -43,6 +43,8 @@ dldr/
         └── 01.mp3
 ```
 
+When you first open the library or return to it from another app, Yogurt checks your scan folders for new works, including ones added under `dldr/others/`. You can also pull down in the library to check. Both checks skip works already in your library. If you add, rename, or remove tracks in an existing work, go to **Settings → Work folders → Rescan library** to update its track list.
+
 When extracting a DLsite archive, keep the RJ folder if your extraction tool creates one from the archive name. Yogurt uses the number in the folder name to identify the work.
 
 If a work comes with both `WAV/` and `MP3/` folders, open the one you want. Playback continues through the tracks in that folder. Expand the transcript to replay a line, or turn on **Remember track positions** and tap **Resume** next time. You can browse bonus artwork while listening and open bonus videos in another app.

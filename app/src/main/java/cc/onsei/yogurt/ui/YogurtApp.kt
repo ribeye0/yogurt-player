@@ -83,6 +83,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.NavHost
@@ -170,6 +171,20 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
         var revealTrackId by rememberSaveable { mutableStateOf<Long?>(null) }
         var lastBackPressTime by remember { mutableLongStateOf(0L) }
         var showDLsiteOptions by remember { mutableStateOf(false) }
+
+        var libraryCheckPending by remember { mutableStateOf(false) }
+        LifecycleResumeEffect(Unit) {
+            libraryCheckPending = true
+            onPauseOrDispose { libraryCheckPending = false }
+        }
+        val libraryVisible = currentDestination?.route == TopDestination.Library.route &&
+            selectedWorkId == null && !isNowPlayingExpanded && !openDownloads
+        LaunchedEffect(libraryCheckPending, libraryVisible) {
+            if (libraryCheckPending && libraryVisible) {
+                directories.checkWhenVisible()
+                libraryCheckPending = false
+            }
+        }
 
         SideEffect {
             activity?.window?.let { window ->

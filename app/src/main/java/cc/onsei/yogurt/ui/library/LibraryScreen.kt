@@ -61,6 +61,7 @@ import androidx.compose.material.icons.filled.MoveToInbox
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -472,16 +473,18 @@ internal fun LibraryScreen(
                     }
                 }
 
-                // Body Content based on active tab
-                if (uiState.works.isEmpty()) {
-                    EmptyLibrary(
-                        onAddScanDirectory = addScanDirectory,
-                        onImportArchive = importArchive,
-                        enabled = !directories.scanning,
-                        modifier = Modifier.weight(1f)
-                    )
-                } else {
-                    Box(modifier = Modifier.weight(1f)) {
+                PullToRefreshBox(
+                    isRefreshing = directories.checkingForWorks,
+                    onRefresh = { directories.checkForNewWorks(userRequested = true) },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                ) {
+                    if (uiState.works.isEmpty()) {
+                        EmptyLibrary(
+                            onAddScanDirectory = addScanDirectory,
+                            onImportArchive = importArchive,
+                            enabled = !directories.scanning,
+                        )
+                    } else {
                         when (uiState.currentTab) {
                             LibraryCategoryTab.Works -> {
                                 WorksGridView(
@@ -659,7 +662,7 @@ private fun WorksGridView(
     onToggleFavorite: (Work) -> Unit,
 ) {
     if (works.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.no_matching_works), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
@@ -700,7 +703,7 @@ private fun TracksListView(
     onTrackClick: (TrackItemUi) -> Unit,
 ) {
     if (trackItems.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.no_matching_tracks), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
@@ -842,7 +845,7 @@ private fun CirclesListView(
     onCircleClick: (CircleGroup) -> Unit,
 ) {
     if (circleGroups.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.no_matching_circles), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
@@ -937,7 +940,7 @@ private fun FoldersListView(
     onFolderClick: (FolderGroup) -> Unit,
 ) {
     if (folderGroups.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.no_matching_folders), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return

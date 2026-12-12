@@ -3,6 +3,7 @@ package cc.onsei.yogurt.ui.settings
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
@@ -25,10 +26,16 @@ import cc.onsei.yogurt.YogurtApplication
 import cc.onsei.yogurt.data.repository.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+private const val FOREGROUND_CHECK_INTERVAL_MS = 3_000L
 
 internal class DirectorySettingsModel : ViewModel() {
     private val app = YogurtApplication.instance
@@ -90,6 +97,48 @@ internal class DirectorySettingsModel : ViewModel() {
         }
     }
 
+    private val scanLock = Mutex()
+    private var discoveryJob: Job? = null
+    private var lastCheckStarted: Long? = null
+    var checkingForWorks by mutableStateOf(false)
+        private set
+
+    // Cancel the pending delay when the library leaves the foreground. A pull
+    // during the cooldown satisfies the pending foreground check immediately.
+    suspend fun checkWhenVisible() {
+        val previous = lastCheckStarted
+        // An earlier pass might already have visited the folder that changed while away.
+        discoveryJob?.join()
+        if (previous != null) delay((FOREGROUND_CHECK_INTERVAL_MS - (SystemClock.elapsedRealtime() - previous)).coerceAtLeast(0))
+        if (lastCheckStarted == previous) checkForNewWorks()
+    }
+
+    fun checkForNewWorks(userRequested: Boolean = false) {
+        if (checkingForWorks) return
+        checkingForWorks = true
+        lastCheckStarted = SystemClock.elapsedRealtime()
+        discoveryJob = viewModelScope.launch {
+            try {
+                val directories = app.workDirectories
+                suspend fun discover() = scanLock.withLock {
+                    app.libraryRepository.scanRoots(app, directories.roots.first(), directories, onlyNewWorks = true)
+                }
+                val first = discover()
+                val summary = if (first.pendingWrites) {
+                    delay(AUDIO_WRITE_QUIET_MS + 1)
+                    val retry = discover()
+                    retry.copy(scanned = first.scanned + retry.scanned, failed = maxOf(first.failed, retry.failed))
+                } else first
+                if (userRequested && summary.failed > 0) {
+                    Toast.makeText(app, summary.message(app), Toast.LENGTH_LONG).show()
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                if (userRequested) Toast.makeText(app, R.string.folder_access_failed, Toast.LENGTH_LONG).show()
+            } finally { checkingForWorks = false }
+        }
+    }
+
     fun scan(add: Uri? = null) {
         if (scanning) return
         scanning = true
@@ -100,18 +149,20 @@ internal class DirectorySettingsModel : ViewModel() {
         result = null
         viewModelScope.launch {
             try {
-                val directories = app.workDirectories
-                val cleanup = if (add == null) directories.reconcile(app.libraryRepository) else ScanCleanup()
-                val roots = if (add == null) directories.roots.first() else {
-                    directories.addRoot(add)
-                    setOf(add.toString())
+                scanLock.withLock {
+                    val directories = app.workDirectories
+                    val cleanup = if (add == null) directories.reconcile(app.libraryRepository) else ScanCleanup()
+                    val roots = if (add == null) directories.roots.first() else {
+                        directories.addRoot(add)
+                        setOf(add.toString())
+                    }
+                    val summary = app.libraryRepository.scanRoots(app, roots, directories) {
+                        if (add == null) progress.value = it
+                    }.let { it.copy(removed = it.removed + cleanup.removed) }
+                    review = cleanup.review
+                    result = summary
+                    if (add != null) Toast.makeText(app, summary.message(app), Toast.LENGTH_LONG).show()
                 }
-                val summary = app.libraryRepository.scanRoots(app, roots, directories) {
-                    if (add == null) progress.value = it
-                }.let { it.copy(removed = it.removed + cleanup.removed) }
-                review = cleanup.review
-                result = summary
-                if (add != null) Toast.makeText(app, summary.message(app), Toast.LENGTH_LONG).show()
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { Toast.makeText(app, R.string.folder_access_failed, Toast.LENGTH_LONG).show() }
             finally { scanning = false }
