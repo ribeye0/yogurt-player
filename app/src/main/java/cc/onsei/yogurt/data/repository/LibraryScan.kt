@@ -9,7 +9,7 @@ private val embeddedProductId = Regex("""(?:RJ|BJ|VJ)\d{6,8}(?!\d)""", RegexOpti
 internal fun folderProductId(name: String): String? =
     WorkIdParser.parse(name) ?: embeddedProductId.find(name)?.value?.uppercase()
 
-internal data class LibraryFile(val path: String, val uri: String) {
+internal data class LibraryFile(val path: String, val uri: String, val size: Long? = null) {
     val name = path.substringAfterLast('/')
     val directory = path.substringBeforeLast('/', "")
     val extension = name.substringAfterLast('.', "").lowercase()

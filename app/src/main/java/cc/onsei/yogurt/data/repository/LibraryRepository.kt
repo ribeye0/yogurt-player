@@ -31,8 +31,10 @@ data class RescanResult(
     val skippedSources: Int = 0,
     val removed: Int = 0,
     val pendingWrites: Boolean = false,
+    val unreadableRoots: List<String> = emptyList(),
 )
 
+private const val DISCOVERY_FOLLOW_UP_MS = 24 * 60 * 60 * 1000L
 internal const val AUDIO_WRITE_QUIET_MS = 3_000L
 
 internal data class ScanReviewItem(val id: String, val title: String, val source: String)
@@ -45,6 +47,7 @@ internal data class ScanProgress(val rootName: String, val rootIndex: Int, val r
  */
 class LibraryRepository(
     private val database: YogurtDatabase,
+    private val readAudioDuration: (Context, Uri) -> Long? = ::audioDurationMs,
     internal val requestMetadata: (Work) -> Unit = {},
 ) {
     internal fun observeDetails(id: String) = database.workMetadataDao().observe(id)
@@ -98,7 +101,7 @@ class LibraryRepository(
                 while (true) {
                     val batch = trackDao.unmeasuredTracks()
                     if (batch.isEmpty()) break
-                    val measured = batch.associate { it.id to audioDurationMs(context, Uri.parse(it.fileUri)) }
+                    val measured = batch.associate { it.id to readAudioDuration(context, Uri.parse(it.fileUri)) }
                     database.withTransaction { measured.forEach { (id, duration) -> trackDao.saveDuration(id, duration) } }
                 }
             }
@@ -204,10 +207,16 @@ class LibraryRepository(
 
     /** Find numbered works beneath grouping folders; keep unnumbered audio under its original work. */
     internal suspend fun scanRoots(context: Context, roots: Set<String>, directories: WorkDirectories,
-        onlyNewWorks: Boolean = false, onProgress: (ScanProgress) -> Unit = {}): RescanResult = withContext(Dispatchers.IO) {
-        val known = workDao.documentSources()
-            .map(Uri::parse).filter(Docs::isTreeUri).associateBy { it.authority to documentId(it) }
+        onlyNewWorks: Boolean = false, pullToRefresh: Boolean = false, onProgress: (ScanProgress) -> Unit = {}): RescanResult = withContext(Dispatchers.IO) {
+        val since = if (pullToRefresh) 0L else System.currentTimeMillis() - DISCOVERY_FOLLOW_UP_MS
+        val known = workDao.documentSources().mapNotNull { row ->
+            val uri = Uri.parse(row.path)
+            if (Docs.isTreeUri(uri)) (uri.authority to documentId(uri)) to KnownFolder(
+                uri, row.id, onlyNewWorks && row.discoveryChangedAt != null && row.discoveryChangedAt >= since
+            ) else null
+        }.toMap()
         val scan = FolderScan(context, known, onlyNewWorks)
+        val unreadable = mutableListOf<String>()
         rootLoop@ for ((rootIndex, root) in roots.sorted().withIndex()) {
             try {
                 if (root !in directories.roots.first()) continue
@@ -232,15 +241,20 @@ class LibraryRepository(
                 }
                 onProgress(progress.copy(completed = completed, total = total))
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { scan.failed++ }
+            catch (_: Exception) {
+                scan.failed++
+                if (onlyNewWorks) unreadable.add(folderLabel(context, Uri.parse(root)))
+            }
         }
-        RescanResult(scan.scanned, scan.failed, scan.skipped, scan.removed, scan.pendingWrites)
+        RescanResult(scan.scanned, scan.failed, scan.skipped, scan.removed, scan.pendingWrites, unreadable)
     }
 
+    private data class KnownFolder(val uri: Uri, val workId: String, val followUp: Boolean)
     private data class SplitParent(val workId: String, val trackIds: Map<String, Long>)
 
-    private inner class FolderScan(private val context: Context, private val known: Map<Pair<String?, String>, Uri>,
+    private inner class FolderScan(private val context: Context, private val known: Map<Pair<String?, String>, KnownFolder>,
         private val onlyNewWorks: Boolean) {
+        private fun skipKnown(key: Pair<String?, String>) = onlyNewWorks && known[key]?.followUp == false
         private val visited = mutableSetOf<Pair<String?, String>>()
         var pendingWrites = false
         var scanned = 0
@@ -250,8 +264,8 @@ class LibraryRepository(
 
         // Keep file and subtitle URIs stable if an overlapping root already granted access.
         private fun sourceUri(entry: FolderChild): Uri =
-            known[entry.uri.authority to documentId(entry.uri)]?.takeIf {
-                context.checkUriPermission(treeDocument(it), android.os.Process.myPid(), android.os.Process.myUid(),
+            known[entry.uri.authority to documentId(entry.uri)]?.uri?.takeIf {
+                it == entry.uri || context.checkUriPermission(treeDocument(it), android.os.Process.myPid(), android.os.Process.myUid(),
                     android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
             } ?: entry.uri
 
@@ -264,8 +278,8 @@ class LibraryRepository(
                         save(entry, saved)
                         return@withLock
                     }
-                    val oldLocation = known[entry.uri.authority to documentId(entry.uri)]
-                    val parent = oldLocation?.let { workDao.findBySource(it.toString()) }
+                    val oldFolder = known[entry.uri.authority to documentId(entry.uri)]
+                    val parent = oldFolder?.let { workDao.getWorkById(it.workId) }
                     if (parent?.dlsiteWorkId != null || parent?.publishedImport == true) {
                         save(entry, saved)
                         return@withLock
@@ -274,10 +288,10 @@ class LibraryRepository(
                     // A local album can also be a grouping folder. Look for new numbered
                     // children there without rebuilding the album's track list.
                     val remainder = readTree(context.contentResolver, sourceUri(entry), children::add,
-                        includeFiles = !onlyNewWorks || parent == null, checkAudioWrites = onlyNewWorks)
+                        includeFiles = !skipKnown(entry.uri.authority to documentId(entry.uri)), checkAudioWrites = onlyNewWorks)
                     if (onlyNewWorks) {
-                        children.removeAll { (it.uri.authority to documentId(it.uri)) in known }
-                        if (children.isEmpty() && (parent != null || remainder.files.none { it.extension in audioExtensions })) {
+                        children.removeAll { skipKnown(it.uri.authority to documentId(it.uri)) }
+                        if (children.isEmpty() && remainder.files.none { it.extension in audioExtensions }) {
                             return@withLock
                         }
                     }
@@ -320,10 +334,11 @@ class LibraryRepository(
         private suspend fun save(entry: FolderChild, saved: MutableList<Work>, source: LibrarySource? = null,
             split: SplitParent? = null): Boolean {
             val key = entry.uri.authority to documentId(entry.uri)
-            if (onlyNewWorks && key in known) return true
+            if (skipKnown(key)) return true
             if (key in visited && (onlyNewWorks || split == null)) return true
             return try {
-                if (onlyNewWorks) {
+                val observed = known[key]?.takeIf { it.followUp }
+                if (onlyNewWorks && observed == null) {
                     // A duplicate RJ at another location may have been intentionally kept out.
                     // Avoid opening its audio files again on every foreground visit.
                     val existing = folderProductId(entry.name)?.let { workDao.findByProduct(it) }
@@ -332,14 +347,24 @@ class LibraryRepository(
                         return false
                     }
                 }
-                val incoming = source ?: readTree(context.contentResolver, sourceUri(entry), checkAudioWrites = onlyNewWorks)
+                val incoming = source ?: readTree(context.contentResolver, sourceUri(entry),
+                    checkAudioWrites = onlyNewWorks, listedName = entry.name.takeIf { observed != null })
+                val cached = if (observed != null) {
+                    val tracks = trackDao.scanRecords(observed.workId).filter { it.available }.associateBy { it.fileUri }
+                    val audio = incoming.files.filter { it.extension in audioExtensions }
+                    // Discovery only extends an existing work. A partial provider listing
+                    // must never mark old tracks missing or discard their playback state.
+                    if (!audio.mapTo(HashSet()) { it.uri }.containsAll(tracks.keys)) return false
+                    if (audio.all { it.uri in tracks && tracks[it.uri]?.discoverySize == it.size }) return true
+                    tracks
+                } else emptyMap()
                 if (onlyNewWorks && System.currentTimeMillis() - incoming.newestAudioWriteMs in 0..AUDIO_WRITE_QUIET_MS) {
                     pendingWrites = true
                     return false
                 }
-                val work = indexSource(context, incoming, null, known[key]?.toString(), split)
+                val work = indexSource(context, incoming, null, known[key]?.uri?.toString(), split, discovery = onlyNewWorks, cached = cached)
                 if (visited.add(key)) {
-                    saved.add(work)
+                    if (observed == null) saved.add(work)
                     scanned++
                 }
                 true
@@ -409,7 +434,8 @@ class LibraryRepository(
         }
     }
 
-    private suspend fun indexSource(context: Context, source: LibrarySource, title: String?, replaceSource: String? = null, split: SplitParent? = null, published: Boolean = false): Work {
+    private suspend fun indexSource(context: Context, source: LibrarySource, title: String?, replaceSource: String? = null, split: SplitParent? = null, published: Boolean = false,
+        discovery: Boolean = false, cached: Map<String, Track> = emptyMap()): Work {
         val scan = scanLibrary(source.files) { file ->
             GeneratedVtt.isExport(file.name) { context.contentResolver.openInputStream(Uri.parse(file.uri)) }
         }
@@ -419,13 +445,16 @@ class LibraryRepository(
         }
         val minimumMs = UserPreferencesRepository(context).filterShortAudioSeconds.first() * 1000L
         val durations = if (minimumMs <= 0) emptyMap() else scan.tracks.associate { track ->
-            track.audio.uri to audioDurationMs(context, Uri.parse(track.audio.uri))
+            val audio = track.audio
+            val old = cached[audio.uri]
+            audio.uri to if (old != null && old.durationChecked && old.discoverySize == audio.size)
+                old.durationMs else readAudioDuration(context, Uri.parse(audio.uri))
         }
-        return database.withTransaction { applyScan(source, scan, title, replaceSource, excludedUris, split, published, durations, minimumMs) }
+        return database.withTransaction { applyScan(source, scan, title, replaceSource, excludedUris, split, published, durations, minimumMs, discovery) }
     }
 
     private suspend fun applyScan(source: LibrarySource, scan: LibraryScan, title: String?, replaceSource: String?, excludedUris: Set<String>, split: SplitParent?, published: Boolean,
-        durations: Map<String, Long?>, minimumMs: Long): Work {
+        durations: Map<String, Long?>, minimumMs: Long, discovery: Boolean): Work {
         val dlsiteId = folderProductId(source.name)
         val previous = workDao.findBySource(source.location) ?: dlsiteId?.let { workDao.findByProduct(it) }
             ?: replaceSource?.takeIf { sameFolderDocument(it, source.location) }?.let { workDao.findBySource(it) }
@@ -438,6 +467,7 @@ class LibraryRepository(
             dlsiteWorkId = dlsiteId, workType = "SOU")
         var scannedWork = work.copy(title = if (work.dlsiteTitle == null) title ?: work.title else work.title,
             dlsiteWorkId = work.dlsiteWorkId ?: dlsiteId, localPath = source.location, localCoverUri = scan.cover?.uri,
+            discoveryChangedAt = if (discovery) System.currentTimeMillis() else null,
             publishedImport = published || (work.publishedImport && (previousRoot == source.location || sameFolderDocument(previousRoot.orEmpty(), source.location))),
             allAudioFilesIndexed = true, attachmentsIndexed = true, folderKey = source.folder.key, folderName = source.folder.name)
         if (previous == null) workDao.insertWork(scannedWork)
@@ -466,6 +496,7 @@ class LibraryRepository(
             val track = (existing ?: Track(workId = work.id, title = audio.stem, fileUri = audio.uri)).copy(
                 workId = work.id, title = audio.stem, fileUri = audio.uri, trackNumber = index + 1,
                 lastPositionMs = resume?.lastPositionMs ?: existing?.lastPositionMs ?: 0L,
+                discoverySize = if (discovery) audio.size else null,
                 durationMs = durations[audio.uri], durationChecked = audio.uri in durations,
                 belowDurationLimit = durations[audio.uri]?.let { it < minimumMs } == true,
                 subtitleUri = item.subtitle?.uri, scanPath = scanPath(audio), available = true, excluded = audio.uri in excludedUris,
@@ -521,7 +552,7 @@ class LibraryRepository(
 
 }
 
-private fun audioDurationMs(context: Context, uri: Uri): Long? = try {
+internal fun audioDurationMs(context: Context, uri: Uri): Long? = try {
     val metadata = android.media.MediaMetadataRetriever()
     try {
         metadata.setDataSource(context, uri)

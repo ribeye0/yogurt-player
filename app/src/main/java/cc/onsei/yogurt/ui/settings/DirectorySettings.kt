@@ -30,6 +30,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -99,8 +100,10 @@ internal class DirectorySettingsModel : ViewModel() {
 
     private val scanLock = Mutex()
     private var discoveryJob: Job? = null
+    private var pendingPull = false
     private var lastCheckStarted: Long? = null
-    var checkingForWorks by mutableStateOf(false)
+    private var checkingForWorks = false
+    var refreshingByPull by mutableStateOf(false)
         private set
 
     // Cancel the pending delay when the library leaves the foreground. A pull
@@ -114,28 +117,41 @@ internal class DirectorySettingsModel : ViewModel() {
     }
 
     fun checkForNewWorks(userRequested: Boolean = false) {
-        if (checkingForWorks) return
+        if (userRequested) refreshingByPull = true
+        if (checkingForWorks) {
+            if (userRequested) pendingPull = true
+            return
+        }
         checkingForWorks = true
         lastCheckStarted = SystemClock.elapsedRealtime()
         discoveryJob = viewModelScope.launch {
             try {
                 val directories = app.workDirectories
                 suspend fun discover() = scanLock.withLock {
-                    app.libraryRepository.scanRoots(app, directories.roots.first(), directories, onlyNewWorks = true)
+                    app.libraryRepository.scanRoots(app, directories.roots.first(), directories, onlyNewWorks = true, pullToRefresh = userRequested)
                 }
                 val first = discover()
                 val summary = if (first.pendingWrites) {
                     delay(AUDIO_WRITE_QUIET_MS + 1)
                     val retry = discover()
-                    retry.copy(scanned = first.scanned + retry.scanned, failed = maxOf(first.failed, retry.failed))
+                    retry.copy(scanned = first.scanned + retry.scanned, failed = retry.failed,
+                        unreadableRoots = retry.unreadableRoots)
                 } else first
                 if (userRequested && summary.failed > 0) {
-                    Toast.makeText(app, summary.message(app), Toast.LENGTH_LONG).show()
+                    val message = if (summary.unreadableRoots.isEmpty()) summary.message(app)
+                    else app.getString(R.string.discovery_folder_unavailable, summary.unreadableRoots.joinToString("\n"))
+                    Toast.makeText(app, message, Toast.LENGTH_LONG).show()
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
                 if (userRequested) Toast.makeText(app, R.string.folder_access_failed, Toast.LENGTH_LONG).show()
-            } finally { checkingForWorks = false }
+            } finally {
+                checkingForWorks = false
+                if (pendingPull && viewModelScope.isActive) {
+                    pendingPull = false
+                    checkForNewWorks(userRequested = true)
+                } else refreshingByPull = false
+            }
         }
     }
 

@@ -80,6 +80,10 @@ data class Work(
 
     @ColumnInfo(name = "published_import", defaultValue = "0")
     val publishedImport: Boolean = false,
+
+    // First seen by discovery or last extended by a multi-file copy.
+    @ColumnInfo(name = "discovery_changed_at")
+    val discoveryChangedAt: Long? = null,
 ) {
     @get:androidx.room.Ignore
     val coverUri: String? get() = dlsiteCoverUri ?: localCoverUri
@@ -146,6 +150,9 @@ data class Track(
 
     @ColumnInfo(name = "duration_checked", defaultValue = "0")
     val durationChecked: Boolean = false,
+
+    @ColumnInfo(name = "discovery_size")
+    val discoverySize: Long? = null,
 )
 
 /**

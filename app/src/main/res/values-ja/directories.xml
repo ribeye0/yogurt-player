@@ -41,4 +41,5 @@
     <string name="work_zip_reading">ZIP を読み込み中…</string>
     <string name="work_zip_extracting">ファイルを展開中…</string>
     <string name="work_zip_publishing">ライブラリに作品を追加中…</string>
+    <string name="discovery_folder_unavailable">%1$s を読み込めません。アクセス権が取り消された場合は、設定でフォルダを選び直してください。</string>
 </resources>

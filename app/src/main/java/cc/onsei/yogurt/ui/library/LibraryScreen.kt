@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -84,6 +85,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -474,7 +476,7 @@ internal fun LibraryScreen(
                 }
 
                 PullToRefreshBox(
-                    isRefreshing = directories.checkingForWorks,
+                    isRefreshing = directories.refreshingByPull,
                     onRefresh = { directories.checkForNewWorks(userRequested = true) },
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 ) {
@@ -669,7 +671,17 @@ private fun WorksGridView(
     }
 
     val tagRows by YogurtApplication.instance.preferencesRepository.cardTagRows.collectAsState(initial = 4)
+    val grid = rememberLazyStaggeredGridState()
+    // Stable item keys normally keep the old first card in place when a scan
+    // prepends works. At the top, keep new arrivals and pull-to-refresh in reach.
+    DisposableEffect(grid, works.first().id) {
+        if (grid.layoutInfo.visibleItemsInfo.isNotEmpty() && !grid.canScrollBackward && !grid.isScrollInProgress) {
+            grid.requestScrollToItem(0)
+        }
+        onDispose {}
+    }
     LazyVerticalStaggeredGrid(
+        state = grid,
         columns = StaggeredGridCells.Adaptive(minSize = 145.dp),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),

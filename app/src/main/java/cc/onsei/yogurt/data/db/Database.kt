@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.Flow
 private const val VISIBLE_WORK = "(NOT EXISTS (SELECT 1 FROM tracks WHERE work_id = works.id AND available = 1 AND (excluded = 1 OR below_duration_limit = 1)) " +
     "OR EXISTS (SELECT 1 FROM tracks WHERE work_id = works.id AND available = 1 AND excluded = 0 AND below_duration_limit = 0))"
 
+data class DocumentWork(val id: String, val path: String, val discoveryChangedAt: Long?)
+
 @Dao
 interface WorkDao {
     @Query("SELECT * FROM works ORDER BY updated_at DESC")
@@ -33,8 +35,8 @@ interface WorkDao {
     @Query("SELECT * FROM works WHERE id = :id")
     suspend fun getWorkById(id: String): Work?
 
-    @Query("SELECT local_path FROM works WHERE local_path LIKE 'content://%'")
-    suspend fun documentSources(): List<String>
+    @Query("SELECT id, local_path AS path, discovery_changed_at AS discoveryChangedAt FROM works WHERE local_path LIKE 'content://%'")
+    suspend fun documentSources(): List<DocumentWork>
 
     @Query("SELECT * FROM works WHERE folder_key IS NULL AND local_path LIKE 'content://%'")
     suspend fun sourcesWithoutFolder(): List<Work>
@@ -134,8 +136,8 @@ interface TrackDao {
 
 @Database(
     entities = [ExcludedFolder::class, FavoriteCollection::class, FavoriteMember::class, Work::class, Track::class, WorkCredit::class, WorkTag::class, WorkAttachment::class, WorkGenre::class, GenreLabel::class, BatchRecord::class, BatchTrack::class, DownloadRecord::class],
-    version = 18,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13, spec = FavoriteMigration::class), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17), AutoMigration(from = 17, to = 18)],
+    version = 19,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13, spec = FavoriteMigration::class), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17), AutoMigration(from = 17, to = 18), AutoMigration(from = 18, to = 19)],
     exportSchema = true,
 )
 abstract class YogurtDatabase : RoomDatabase() {

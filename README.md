@@ -43,7 +43,7 @@ dldr/
         └── 01.mp3
 ```
 
-When you first open the library or return to it from another app, Yogurt checks your scan folders for new works, including ones added under `dldr/others/`. You can also pull down in the library to check. Both checks skip works already in your library. If you add, rename, or remove tracks in an existing work, go to **Settings → Work folders → Rescan library** to update its track list.
+When you first open the library or return to it from another app, Yogurt checks your scan folders for new works, including ones added under `dldr/others/`. You can also pull down in the library to check. If a work is still being copied when Yogurt finds it, subsequent checks pick up the remaining tracks. Pull down again if you finish copying it on a later day. Unchanged audio files are not reopened. If you add, rename, or remove tracks in an existing work, go to **Settings → Work folders → Rescan library** to update its track list.
 
 When extracting a DLsite archive, keep the RJ folder if your extraction tool creates one from the archive name. Yogurt uses the number in the folder name to identify the work.
 

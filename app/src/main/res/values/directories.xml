@@ -41,4 +41,5 @@
     <string name="work_zip_reading">Reading ZIP…</string>
     <string name="work_zip_extracting">Extracting files…</string>
     <string name="work_zip_publishing">Adding work to the library…</string>
+    <string name="discovery_folder_unavailable">Cannot read %1$s. If access was revoked, select the folder again in Settings.</string>
 </resources>

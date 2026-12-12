@@ -41,4 +41,5 @@
     <string name="work_zip_reading">正在读取 ZIP…</string>
     <string name="work_zip_extracting">正在解压文件…</string>
     <string name="work_zip_publishing">正在将作品添加到作品库…</string>
+    <string name="discovery_folder_unavailable">无法读取 %1$s。如果访问权限已失效，请在设置中重新选择文件夹。</string>
 </resources>
