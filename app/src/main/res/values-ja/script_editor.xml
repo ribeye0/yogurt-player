@@ -1,0 +1,29 @@
+<resources>
+    <string name="script_actions">台詞の操作</string>
+    <string name="script_edit">字幕を編集</string>
+    <string name="script_restore">元の台詞に戻す</string>
+    <string name="script_copy">台詞をコピー</string>
+    <string name="script_copied">台詞をコピーしました</string>
+    <string name="script_text">字幕のテキスト</string>
+    <string name="script_save">保存</string>
+    <string name="script_saved">字幕を保存しました</string>
+    <string name="script_edited">編集済み</string>
+    <string name="script_preview">試聴</string>
+    <string name="script_stop_preview">停止</string>
+    <string name="script_loop">リピート</string>
+    <string name="script_private_hint">変更は Yogurt 内に保存され、元の字幕ファイルは変更されません。</string>
+    <string name="script_generated_hint">生成した VTT を更新します。元の台詞に一行ずつ戻せます。</string>
+    <string name="script_local_only">Yogurt 内に保存しましたが、VTT を更新できませんでした。字幕フォルダを確認してください。</string>
+    <string name="script_pause_first">このトラックの字幕生成を一時停止してから編集してください。</string>
+    <string name="script_save_error">保存できませんでした。台本を開き直して内容を確認してください。</string>
+    <string name="script_find_replace">検索と置換</string>
+    <string name="script_find">この台本を検索</string>
+    <string name="script_replace_with">置換後の文字列</string>
+    <string name="script_case">大文字と小文字を区別</string>
+    <string name="script_matches">%2$d 行に %1$d 件の一致</string>
+    <string name="script_replace_one">最初の一致を置換</string>
+    <string name="script_replace_all">すべて置換</string>
+    <string name="script_confirm_replace">この台本の %2$d 行にある %1$d 件を置換しますか？他の字幕には影響しません。</string>
+    <string name="script_empty">置換後に空の台詞ができます。置換する文字を変更してください。</string>
+    <string name="script_too_large">置換結果が大きすぎます。検索条件を絞ってください。</string>
+</resources>

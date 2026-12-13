@@ -1,0 +1,17 @@
+<resources>
+    <string name="line_recognize">この台詞を再認識</string>
+    <string name="line_translate">この台詞を再翻訳</string>
+    <string name="line_current">現在の字幕</string>
+    <string name="line_result">新しい字幕</string>
+    <string name="line_model">この台詞だけに使うモデル</string>
+    <string name="line_padding">前後に追加する音声</string>
+    <string name="line_hint">前後の台詞に重ならない範囲で音声を追加します。適用しても表示時間は変わりません。</string>
+    <string name="line_start">生成する</string>
+    <string name="line_running">端末で生成中…</string>
+    <string name="line_same">現在の字幕と同じ結果です。音声の範囲やモデルを変えてみてください。</string>
+    <string name="line_no_speech">文字を認識できませんでした。音声の範囲を変えてみてください。</string>
+    <string name="line_busy">実行中の字幕タスクを一時停止するか、完了後にお試しください。</string>
+    <string name="line_failed">この台詞を生成できませんでした。音声ファイルとモデルを確認してください。</string>
+    <string name="line_missing_model">「設定 → ダウンロードとネットワーク → 字幕モデル」で対応するモデルをインストールしてください。</string>
+    <string name="line_apply">適用する</string>
+</resources>

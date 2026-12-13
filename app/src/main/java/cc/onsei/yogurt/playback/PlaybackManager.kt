@@ -25,6 +25,7 @@ import cc.onsei.yogurt.translation.TranslationNotifications
 import cc.onsei.yogurt.data.model.Track
 import cc.onsei.yogurt.data.model.Work
 import cc.onsei.yogurt.translation.SubtitleSource
+import cc.onsei.yogurt.translation.ScriptSaveResult
 import cc.onsei.yogurt.subtitle.readSuppliedSubtitles
 import cc.onsei.yogurt.subtitle.Cue
 import cc.onsei.yogurt.subtitle.CueTimeline
@@ -486,6 +487,16 @@ class PlaybackManager(
         progressWrites.trySend(id to pos)
     }
 
+    internal fun editScript(expected: List<Cue>, changes: Map<Int, String>, done: (ScriptSaveResult) -> Unit) {
+        val state = playerState.value
+        val track = state.currentTrack
+        if (track == null || state.cues != expected) return done(ScriptSaveResult.FAILED)
+        translation.editScript(track, translation.state.value, expected, changes, { suppliedCues }, { updated ->
+            suppliedCues = updated
+            if (translation.state.value.source == SubtitleSource.SUPPLIED) showCues(updated)
+        }, done)
+    }
+
     private fun loadSubtitles(track: Track?) {
         subtitleLoad?.cancel()
         suppliedCues = emptyList()
@@ -499,7 +510,7 @@ class PlaybackManager(
                     val uri = Uri.parse(subUriStr)
                     appContext.contentResolver.openInputStream(uri)?.use {
                         readSuppliedSubtitles(it)
-                    }
+                    }?.let { translation.suppliedRevisions(track, it) }
                 } catch (e: Exception) {
                     null
                 }

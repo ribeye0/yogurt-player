@@ -8,6 +8,8 @@ import cc.onsei.yogurt.data.model.Work
 import cc.onsei.yogurt.data.repository.ManualSubtitle
 import cc.onsei.yogurt.data.repository.ManualSubtitleStore
 import cc.onsei.yogurt.subtitle.Cue
+import cc.onsei.yogurt.subtitle.revised
+import cc.onsei.yogurt.data.repository.SubtitleRevisions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +25,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 enum class TranslationPhase { IDLE, PREPARING, TRANSLATING, COMPLETE, ERROR, DELETING, DELETE_FAILED }
+
+internal enum class ScriptSaveResult { SAVED, LOCAL_ONLY, GENERATING, FAILED }
 
 enum class SubtitleSource { SUPPLIED, GENERATED, HIDDEN, MANUAL }
 
@@ -113,6 +117,7 @@ class OfflineTranslation(
     private var key = ""
     private val selections = context.getSharedPreferences("subtitle-source", Context.MODE_PRIVATE)
 
+    private val revisions = SubtitleRevisions(context)
     private val manualStore = ManualSubtitleStore(context)
     private val manualLock = Mutex()
     private var manualRead: Job? = null
@@ -132,6 +137,7 @@ class OfflineTranslation(
             generator.discardPrivateCaches(tracks)
             val keys = tracks.mapTo(mutableSetOf(), ::subtitleKey)
             keys.forEach(manualStore::deleteCopy)
+            keys.forEach(revisions::delete)
             val edit = selections.edit()
             selections.all.keys.filter { it.substringBefore('.') in keys }.forEach(edit::remove)
             if (!edit.commit()) throw java.io.IOException("Could not clear subtitle preferences")
@@ -147,7 +153,7 @@ class OfflineTranslation(
                         if (owner == null || subtitleKey(owner) != targetKey || database.workDeletionDao().pending(owner.workId))
                             return@withLock false
                     }
-                    val subtitle = withContext(Dispatchers.IO) { manualStore.import(targetKey, uri) }.withOffset(targetKey)
+                    val subtitle = withContext(Dispatchers.IO) { manualStore.import(targetKey, uri).withRevisions(targetKey) }.withOffset(targetKey)
                     selections.edit().putString("$targetKey.manual", subtitle.name)
                         .putString("$targetKey.source", SubtitleSource.MANUAL.name).apply()
                     if (track != null && key == targetKey) {
@@ -163,6 +169,100 @@ class OfflineTranslation(
                 false
             }
             onResult(imported)
+        }
+    }
+
+    private fun ManualSubtitle.withRevisions(targetKey: String) =
+        copy(cues = revisions.load(targetKey, fingerprint, cues))
+
+    internal suspend fun suppliedRevisions(target: Track, cues: List<Cue>) = manualLock.withLock {
+        revisions.load(subtitleKey(target), "supplied", cues)
+    }
+
+    internal suspend fun recognizeLine(
+        target: Track, task: SubtitleTask, cues: List<Cue>, index: Int, spec: SubtitleModelSpec, paddingMs: Int,
+    ): LineResult {
+        fun matches(): Boolean {
+            val current = state.value
+            return track?.id == target.id && track?.fileUri == target.fileUri &&
+                current.selected && current.task == task && current.cues == cues && index in cues.indices
+        }
+        if (!matches() || spec !in task.models || state.value.phase == TranslationPhase.DELETING)
+            return LineResult.Failed
+        if (state.value.running || batch.state.value.running) return LineResult.Busy
+        val model = modelFor(spec)
+        return try {
+            val range = lineRange(cues, index, paddingMs)
+            val result = model.withModelFile { file ->
+                if (!model.state.value.ready) return@withModelFile LineResult.Failed
+                generator.recognizeLine(target, task, file, range, cues[index].text)
+            }
+            if (matches()) result else LineResult.Failed
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            LineResult.Failed
+        } catch (_: LinkageError) {
+            LineResult.Failed
+        }
+    }
+
+    // Run in application scope: leaving the reader must not cancel a confirmed save.
+    internal fun editScript(target: Track, before: TranslationStatus, expected: List<Cue>,
+        changes: Map<Int, String>, supplied: () -> List<Cue>, updateSupplied: (List<Cue>) -> Unit,
+        done: (ScriptSaveResult) -> Unit) {
+        val targetKey = subtitleKey(target)
+        scope.launch {
+            val result = try {
+                manualLock.withLock {
+                    check(track != null && key == targetKey && state.value.source == before.source)
+                    when (before.source) {
+                        SubtitleSource.SUPPLIED -> {
+                            check(target.subtitleUri == track?.subtitleUri && supplied() == expected)
+                            val revised = withContext(Dispatchers.IO) {
+                                expected.revised(changes).also { revisions.save(targetKey, "supplied", it) }
+                            }
+                            if (key == targetKey && target.subtitleUri == track?.subtitleUri) updateSupplied(revised)
+                        }
+                        SubtitleSource.MANUAL -> {
+                            val manual = requireNotNull(before.manual)
+                            check(state.value.manual == manual && manual.displayCues == expected)
+                            val updated = withContext(Dispatchers.IO) {
+                                manual.reviseDisplayed(changes).also { revisions.save(targetKey, manual.fingerprint, it.cues) }
+                            }
+                            val current = state.value
+                            if (key == targetKey && current.manual?.fingerprint == manual.fingerprint) {
+                                status.value = current.copy(manual = updated.withOffset(targetKey))
+                                if (current.source == SubtitleSource.MANUAL) display(status.value.displayCues)
+                            }
+                        }
+                        SubtitleSource.GENERATED -> {
+                            if (state.value.running || batch.state.value.covers(target, before.task))
+                                return@withLock ScriptSaveResult.GENERATING
+                            return@withLock engine.withLock {
+                                val current = state.value
+                                check(key == targetKey && current.task == before.task && current.cues == expected &&
+                                    current.phase != TranslationPhase.DELETING)
+                                val (updated, issue) = withContext(Dispatchers.IO) {
+                                    generator.revise(target, before.task, expected, changes)
+                                }
+                                if (key == targetKey && state.value.task == before.task && state.value.cues == expected) {
+                                    status.value = state.value.copy(cues = updated, storageIssue = issue)
+                                    if (state.value.selected) display(updated)
+                                }
+                                if (issue == null) ScriptSaveResult.SAVED else ScriptSaveResult.LOCAL_ONLY
+                            }
+                        }
+                        SubtitleSource.HIDDEN -> error("No active subtitles")
+                    }
+                    ScriptSaveResult.SAVED
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ScriptSaveResult.FAILED
+            }
+            done(result)
         }
     }
 
@@ -185,7 +285,7 @@ class OfflineTranslation(
             manualLock.withLock {
                 val name = selections.getString("$targetKey.manual", null) ?: return@withLock
                 val subtitle = try {
-                    withContext(Dispatchers.IO) { manualStore.read(targetKey, name) }.withOffset(targetKey)
+                    withContext(Dispatchers.IO) { manualStore.read(targetKey, name).withRevisions(targetKey) }.withOffset(targetKey)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {

@@ -90,7 +90,7 @@ class TranslationModel(private val context: Context, private val scope: Coroutin
 
     private val fileUse = Mutex()
 
-    internal suspend fun withModelFile(action: suspend (File) -> Unit) = fileUse.withLock { action(file) }
+    internal suspend fun <T> withModelFile(action: suspend (File) -> T) = fileUse.withLock { action(file) }
 
     internal fun dismissCompletedDownload() {
         val current = status.value

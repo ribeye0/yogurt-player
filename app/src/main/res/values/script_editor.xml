@@ -1,0 +1,29 @@
+<resources>
+    <string name="script_actions">Line actions</string>
+    <string name="script_edit">Edit subtitle</string>
+    <string name="script_restore">Restore original line</string>
+    <string name="script_copy">Copy line</string>
+    <string name="script_copied">Line copied</string>
+    <string name="script_text">Subtitle text</string>
+    <string name="script_save">Save</string>
+    <string name="script_saved">Subtitle saved</string>
+    <string name="script_edited">Edited</string>
+    <string name="script_preview">Preview</string>
+    <string name="script_stop_preview">Stop</string>
+    <string name="script_loop">Loop</string>
+    <string name="script_private_hint">Changes are saved in Yogurt. The original file stays intact.</string>
+    <string name="script_generated_hint">Updates the generated VTT. You can restore individual lines.</string>
+    <string name="script_local_only">Saved in Yogurt. Could not update the VTT file. Check the subtitle folder.</string>
+    <string name="script_pause_first">Pause subtitle generation for this track before editing.</string>
+    <string name="script_save_error">Could not save. Reopen the script and check the text.</string>
+    <string name="script_find_replace">Find and replace</string>
+    <string name="script_find">Find in this script</string>
+    <string name="script_replace_with">Replace with</string>
+    <string name="script_case">Match case</string>
+    <string name="script_matches">Matches: %1$d · Lines: %2$d</string>
+    <string name="script_replace_one">Replace first match</string>
+    <string name="script_replace_all">Replace all</string>
+    <string name="script_confirm_replace">Replace all matches in this script?\nMatches: %1$d · Lines: %2$d</string>
+    <string name="script_empty">Replacement would leave a line empty.</string>
+    <string name="script_too_large">The result is too large. Try a more specific search.</string>
+</resources>

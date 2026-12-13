@@ -17,6 +17,10 @@ internal class CueRepeater : Player.Listener {
     private val active = MutableStateFlow<Cue?>(null)
     val cue = active.asStateFlow()
     private var mediaId: String? = null
+    private data class ReturnPoint(val position: Long, val playing: Boolean)
+    private var returnPoint: ReturnPoint? = null
+    private val audition = MutableStateFlow(false)
+    val previewing = audition.asStateFlow()
     private var start = 0L
     private var end = 0L
 
@@ -27,7 +31,22 @@ internal class CueRepeater : Player.Listener {
         next?.addListener(this)
     }
 
-    fun repeat(trackId: Long, line: Cue) {
+    fun repeat(trackId: Long, line: Cue) = playRange(trackId, line, preview = false, loop = true)
+
+    fun preview(trackId: Long, line: Cue, loop: Boolean) = playRange(trackId, line, preview = true, loop = loop)
+
+    fun stopPreview() {
+        val exo = player ?: return
+        val point = returnPoint ?: return
+        val sameItem = exo.currentMediaItem?.mediaId == mediaId
+        clear()
+        if (sameItem) {
+            exo.seekTo(point.position)
+            exo.playWhenReady = point.playing
+        }
+    }
+
+    private fun playRange(trackId: Long, line: Cue, preview: Boolean, loop: Boolean) {
         val exo = player ?: return
         if (exo.currentMediaItem?.mediaId != trackId.toString()) return
         val from = (line.startSeconds * 1000).roundToLong().coerceAtLeast(0)
@@ -37,10 +56,15 @@ internal class CueRepeater : Player.Listener {
         start = from
         end = until
         mediaId = trackId.toString()
-        active.value = line
+        if (preview) {
+            returnPoint = ReturnPoint(exo.currentPosition, exo.playWhenReady)
+            audition.value = true
+        } else active.value = line
         exo.seekTo(from)
         val token = exo.createMessage { _, payload ->
-            if (payload === message && exo.currentMediaItem?.mediaId == mediaId) exo.seekTo(start)
+            if (payload === message && exo.currentMediaItem?.mediaId == mediaId) {
+                if (loop) exo.seekTo(start) else stopPreview()
+            }
         }
         message = token
         token.setPayload(token).setLooper(exo.applicationLooper).setPosition(until - 1).setDeleteAfterDelivery(false).send()
@@ -50,6 +74,8 @@ internal class CueRepeater : Player.Listener {
     fun clear() {
         message?.cancel()
         message = null
+        returnPoint = null
+        audition.value = false
         active.value = null
         mediaId = null
     }

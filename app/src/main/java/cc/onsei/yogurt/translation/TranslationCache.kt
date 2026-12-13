@@ -14,6 +14,7 @@ internal data class Checkpoint(
     var complete: Boolean = false,
     var plan: List<Window>? = null,
     var durationMs: Long = 0,
+    val revision: Long = 0,
 ) {
     fun cues() = windows.entries.sortedBy { it.key.start }.flatMap { it.value }
 }
@@ -48,7 +49,7 @@ internal class TranslationCache(private val path: File) {
             val cues = row.getJSONArray(2)
             checkpoint.windows[Window(row.getInt(0), row.getInt(1))] = List(cues.length()) { n ->
                 val cue = cues.getJSONArray(n)
-                Cue(cue.getDouble(0), cue.getDouble(1), cue.getString(2))
+                Cue(cue.getDouble(0), cue.getDouble(1), cue.getString(2), if (cue.length() > 3) cue.getString(3) else null)
             }
         }
         checkpoint.durationMs = json.optLong("durationMs")
@@ -59,17 +60,22 @@ internal class TranslationCache(private val path: File) {
             }
         }
         checkpoint.complete = json.getBoolean("complete")
-        return checkpoint
+        return checkpoint.copy(revision = json.optLong("revision"))
     }
 
     fun save(checkpoint: Checkpoint) {
         val rows = JSONArray()
         for ((window, cues) in checkpoint.windows) {
             val texts = JSONArray()
-            for (cue in cues) texts.put(JSONArray().put(cue.startSeconds).put(cue.endSeconds).put(cue.text))
+            for (cue in cues) {
+                val item = JSONArray().put(cue.startSeconds).put(cue.endSeconds).put(cue.text)
+                cue.originalText?.let { item.put(it) }
+                texts.put(item)
+            }
             rows.put(JSONArray().put(window.start).put(window.end).put(texts))
         }
         val json = JSONObject().put("windows", rows).put("complete", checkpoint.complete)
+        if (checkpoint.revision > 0) json.put("revision", checkpoint.revision)
         checkpoint.plan?.let { windows ->
             val plan = JSONArray()
             for (window in windows) plan.put(JSONArray().put(window.start).put(window.end))

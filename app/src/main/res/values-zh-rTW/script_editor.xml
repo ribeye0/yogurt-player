@@ -1,0 +1,29 @@
+<resources>
+    <string name="script_actions">台詞操作</string>
+    <string name="script_edit">編輯字幕</string>
+    <string name="script_restore">還原這句原文</string>
+    <string name="script_copy">複製台詞</string>
+    <string name="script_copied">已複製台詞</string>
+    <string name="script_text">字幕文字</string>
+    <string name="script_save">儲存</string>
+    <string name="script_saved">已儲存字幕</string>
+    <string name="script_edited">已編輯</string>
+    <string name="script_preview">試聽這句</string>
+    <string name="script_stop_preview">停止試聽</string>
+    <string name="script_loop">循環</string>
+    <string name="script_private_hint">修改會另存於 Yogurt，保留原始字幕檔。</string>
+    <string name="script_generated_hint">同步更新生成的 VTT，可逐句還原原文。</string>
+    <string name="script_local_only">已儲存於 Yogurt，但無法更新 VTT。請檢查字幕目錄。</string>
+    <string name="script_pause_first">請先暫停這首音軌的字幕生成，再進行編輯。</string>
+    <string name="script_save_error">無法儲存，請重新開啟台本並確認內容。</string>
+    <string name="script_find_replace">尋找與取代</string>
+    <string name="script_find">在這份台本中尋找</string>
+    <string name="script_replace_with">取代為</string>
+    <string name="script_case">區分大小寫</string>
+    <string name="script_matches">找到 %1$d 處，共 %2$d 句</string>
+    <string name="script_replace_one">取代第一處</string>
+    <string name="script_replace_all">全部取代</string>
+    <string name="script_confirm_replace">要取代這份台本中 %1$d 處文字，共 %2$d 句嗎？其他字幕不受影響。</string>
+    <string name="script_empty">取代後會有空白台詞，請調整取代文字。</string>
+    <string name="script_too_large">取代結果過長，請縮小搜尋範圍。</string>
+</resources>

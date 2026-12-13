@@ -90,6 +90,22 @@ class ManualSubtitlesTest {
             attach(b)
             attach(a)
             assertEquals(cc.onsei.yogurt.subtitle.Cue(2.5, 4.0, "第三句"), restored().displayCues!!.single())
+            val result = CompletableDeferred<ScriptSaveResult>()
+            withContext(Dispatchers.Main) {
+                engine.setManualOffset(300)
+                val current = engine.state.value
+                engine.editScript(a, current, current.displayCues!!, mapOf(0 to "修訂"),
+                    { error("Wrong source") }, { error("Wrong source") }) { result.complete(it) }
+            }
+            assertEquals(ScriptSaveResult.SAVED, withTimeout(5000) { result.await() })
+            attach(b)
+            attach(a)
+            val revised = restored().displayCues!!.single()
+            assertEquals("修訂", revised.text)
+            assertEquals("第三句", revised.originalText)
+            assertEquals(2.8, revised.startSeconds, 0.00001)
+            assertTrue(load(vtt))
+            assertEquals("First", engine.state.value.displayCues!!.single().text)
             withContext(Dispatchers.Main) { engine.selectSource(SubtitleSource.HIDDEN) }
             attach(b)
             attach(a)
@@ -98,6 +114,7 @@ class ManualSubtitlesTest {
             scope.coroutineContext.job.cancelAndJoin()
             uris.forEach { resolver.delete(it, null, null) }
             File(app.noBackupFilesDir, "manual-subtitles/$key").delete()
+            cc.onsei.yogurt.data.repository.SubtitleRevisions(app).delete(key)
             app.getSharedPreferences("subtitle-source", 0).edit().remove("$key.manual").remove("$key.source").apply()
             folder.deleteRecursively()
         }

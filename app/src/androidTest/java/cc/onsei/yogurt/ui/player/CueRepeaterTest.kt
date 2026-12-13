@@ -29,6 +29,19 @@ class CueRepeaterTest {
                     player.prepare()
                     withTimeout(10000) { while (player.playbackState != Player.STATE_READY) delay(20) }
                     val cue = Cue(.1, .6, "Line")
+                    player.seekTo(900)
+                    repeat.preview(1, cue, loop = false)
+                    assertTrue(repeat.previewing.value)
+                    withTimeout(5000) { while (repeat.previewing.value) delay(20) }
+                    assertFalse(player.playWhenReady)
+                    assertEquals(900L, player.currentPosition)
+                    repeat.preview(1, cue, loop = true)
+                    delay(1200)
+                    assertTrue(repeat.previewing.value)
+                    assertTrue(player.currentPosition < 800)
+                    repeat.stopPreview()
+                    assertFalse(player.playWhenReady)
+                    assertEquals(900L, player.currentPosition)
                     repeat.repeat(1, cue)
                     var wraps = 0
                     var previous = 0L

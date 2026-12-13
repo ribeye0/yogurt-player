@@ -3,6 +3,8 @@ package cc.onsei.yogurt.translation
 import android.content.Context
 import android.net.Uri
 import cc.onsei.yogurt.data.model.Track
+import cc.onsei.yogurt.subtitle.Cue
+import cc.onsei.yogurt.subtitle.revised
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -17,6 +19,37 @@ internal fun subtitleKey(track: Track): String = MessageDigest.getInstance("SHA-
 internal class TrackSubtitleGenerator(private val context: Context) {
     private val inference = Mutex()
     private val storage = Any()
+    private var generating: Pair<String, SubtitleTask>? = null
+
+    /** Only commit the exact script the user reviewed, never a newer generation. */
+    fun revise(track: Track, task: SubtitleTask, expected: List<Cue>, changes: Map<Int, String>) =
+        synchronized(storage) {
+            check(generating != (subtitleKey(track) to task))
+            val store = storeFor(track, task)
+            val saved = store.restore()
+            check(saved.cues() == expected)
+            val updated = expected.revised(changes)
+            var start = 0
+            for (window in saved.windows.keys.sortedBy { it.start }) {
+                val end = start + saved.windows.getValue(window).size
+                saved.windows[window] = updated.subList(start, end)
+                start = end
+            }
+            val revised = saved.copy(revision = Math.addExact(saved.revision, 1L))
+            require(GeneratedVtt.encode(task, revised).encodeToByteArray().size <= 16 * 1024 * 1024)
+            store.save(revised)
+            updated to store.issue
+        }
+
+    suspend fun recognizeLine(track: Track, task: SubtitleTask, model: File, range: LineRange, original: String) =
+        withContext(Dispatchers.IO) {
+            if (!inference.tryLock()) return@withContext LineResult.Busy
+            try {
+                recognizeClip(context, Uri.parse(track.fileUri), task, model, range, original)
+            } finally {
+                inference.unlock()
+            }
+        }
 
     private fun cacheFor(track: Track, task: SubtitleTask) =
         TranslationCache(File(context.noBackupFilesDir, "${task.cacheDirectory}/${subtitleKey(track)}.json"))
@@ -47,16 +80,22 @@ internal class TrackSubtitleGenerator(private val context: Context) {
     fun restore(cache: GeneratedSubtitleStore) = synchronized(storage) { cache.restore() }
     fun delete(cache: GeneratedSubtitleStore) = synchronized(storage) { cache.delete() }
 
+    private suspend fun <T> duringInference(track: Track, task: SubtitleTask, block: suspend () -> T): T =
+        inference.withLock {
+            synchronized(storage) { generating = subtitleKey(track) to task }
+            try { block() } finally { synchronized(storage) { generating = null } }
+        }
+
     suspend fun generate(
         current: Track, task: SubtitleTask, model: File, positionMs: () -> Long,
         publish: suspend (Checkpoint, TranslationPhase, SubtitleStorageIssue?) -> Unit,
     ) = withContext(Dispatchers.IO) {
-        inference.withLock {
+        duringInference(current, task) {
             val cache = storeFor(current, task)
             val saved = restore(cache)
             if (saved.complete) {
                 publish(saved, TranslationPhase.COMPLETE, cache.issue)
-                return@withLock
+                return@duringInference
             }
             val uri = Uri.parse(current.fileUri)
             val alternate = synchronized(storage) { cacheFor(current, SubtitleTask.entries.single { it != task }).read() }

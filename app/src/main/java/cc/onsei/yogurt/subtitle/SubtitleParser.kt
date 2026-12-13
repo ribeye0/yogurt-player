@@ -10,6 +10,8 @@ data class Cue(
     val startSeconds: Double,
     val endSeconds: Double,
     val text: String,
+    // A null original means this line still has its initial wording.
+    val originalText: String? = null,
 )
 
 /**

@@ -3,6 +3,8 @@ package cc.onsei.yogurt.ui.player
 import cc.onsei.yogurt.ui.theme.AlbumPlaceholder
 
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.FindReplace
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.foundation.combinedClickable
 import android.app.Activity
 import android.view.WindowManager
@@ -365,11 +367,12 @@ fun NowPlayingScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (isReadingMode && !captionsHidden) {
-                            key(track?.id, track?.fileUri, translation.source, translation.task) {
+                            key(track?.id, track?.fileUri, translation.source, translation.task, translation.manual?.fingerprint) {
                                 followTranscript?.let { follow ->
                                     ScriptReaderView(state.cues, state.activeCueIndex, follow,
                                         size = appearance.player,
                                         onFollowChange = { enabled -> scope.launch { preferencesRepo.setFollowTranscript(enabled) } },
+                                        editor = track?.let { rememberScriptEditor(it, playbackManager, repeater, translation, job) },
                                         onLoop = { cue -> track?.let { repeater.repeat(it.id, cue) } },
                                         onCueClick = { cue -> repeater.clear(); playbackManager.seekTo((cue.startSeconds * 1000).roundToLong()) })
                                 }
@@ -1138,6 +1141,7 @@ internal fun ScriptReaderView(
     onFollowChange: (Boolean) -> Unit,
     size: SubtitleTextSize = SubtitleTextSize.STANDARD,
     onLoop: ((Cue) -> Unit)? = null,
+    editor: ScriptEditor? = null,
     onCueClick: (Cue) -> Unit,
 ) {
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -1148,14 +1152,15 @@ internal fun ScriptReaderView(
         })
         return
     }
-    var loopCandidate by remember { mutableStateOf<Cue?>(null) }
-    loopCandidate?.let { line ->
-        androidx.compose.material3.AlertDialog(onDismissRequest = { loopCandidate = null },
-            title = { Text(stringResource(R.string.loop_this_cue)) }, text = { Text(line.text) },
-            confirmButton = { TextButton({ loopCandidate = null; if (line in cues) onLoop?.invoke(line) }) {
-                Text(stringResource(R.string.loop_this_cue))
-            } },
-            dismissButton = { TextButton({ loopCandidate = null }) { Text(stringResource(android.R.string.cancel)) } })
+    var actionKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val actionIndex = actionKey?.let { cues.findRow(it) } ?: -1
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var replacing by rememberSaveable { mutableStateOf(false) }
+    if (actionIndex in cues.indices) {
+        ScriptLineActions(cues, actionIndex, editor, onLoop) { actionKey = null }
+    }
+    if (replacing && editor != null) {
+        FindReplaceDialog(cues, editor) { replacing = false }
     }
     var jumpRequest by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
@@ -1164,13 +1169,17 @@ internal fun ScriptReaderView(
             IconButton(onClick = { searching = true }, enabled = cues.isNotEmpty()) {
                 Icon(Icons.Filled.Search, stringResource(R.string.search_transcript), tint = Color.White)
             }
+            if (editor != null) IconButton(onClick = {
+                if (editor.canEdit(context)) replacing = true
+            }, enabled = cues.isNotEmpty()) {
+                Icon(Icons.Filled.FindReplace, stringResource(R.string.script_find_replace), tint = Color.White)
+            }
             Spacer(Modifier.weight(1f))
             if (!followPlayback && cues.isNotEmpty()) {
-                TextButton(onClick = { jumpRequest++ }, enabled = activeCueIndex in cues.indices,
-                    modifier = Modifier.weight(1f, fill = false),
-                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                        contentColor = Color.White, disabledContentColor = Color.White.copy(alpha = 0.5f))) {
-                    Text(stringResource(R.string.script_current_line), textAlign = TextAlign.Center)
+                val enabled = activeCueIndex in cues.indices
+                IconButton(onClick = { jumpRequest++ }, enabled = enabled) {
+                    Icon(Icons.Filled.MyLocation, stringResource(R.string.script_current_line),
+                        tint = Color.White.copy(alpha = if (enabled) 1f else 0.5f))
                 }
             }
             Surface(
@@ -1192,13 +1201,13 @@ internal fun ScriptReaderView(
                 }
             }
         }
-        ScriptLines(cues, activeCueIndex, followPlayback, jumpRequest, size, onCueClick, if (onLoop != null) { cue -> loopCandidate = cue } else null)
+        ScriptLines(cues, activeCueIndex, followPlayback, jumpRequest, size, onCueClick) { actionKey = cues.rowKey(it) }
     }
 }
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Boolean, jumpRequest: Int, size: SubtitleTextSize, onCueClick: (Cue) -> Unit, onLongClick: ((Cue) -> Unit)?) {
+private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Boolean, jumpRequest: Int, size: SubtitleTextSize, onCueClick: (Cue) -> Unit, onLongClick: (Int) -> Unit) {
     if (cues.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
@@ -1247,13 +1256,14 @@ private fun ScriptLines(cues: List<Cue>, activeCueIndex: Int, followPlayback: Bo
                             .border(BorderStroke(Dp.Hairline, YogurtPrimaryDark.copy(alpha = 0.65f)), RoundedCornerShape(14.dp))
                         else Modifier
                     )
-                    .combinedClickable(onClick = { onCueClick(cue) }, onLongClickLabel = stringResource(R.string.loop_this_cue),
-                        onLongClick = onLongClick?.let { { it(cue) } })
+                    .combinedClickable(onClick = { onCueClick(cue) }, onLongClickLabel = stringResource(R.string.script_actions),
+                        onLongClick = { onLongClick(index) })
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Column {
                     Text(
-                        text = formatTime((cue.startSeconds * 1000).roundToLong()),
+                        text = formatTime((cue.startSeconds * 1000).roundToLong()) +
+                            if (cue.originalText != null) " · " + stringResource(R.string.script_edited) else "",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Normal,
                         color = Color.White.copy(alpha = if (isActive) 0.76f else 0.65f),

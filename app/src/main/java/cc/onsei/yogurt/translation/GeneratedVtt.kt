@@ -4,6 +4,7 @@ import cc.onsei.yogurt.subtitle.SubtitleParser
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.Base64
 import kotlin.math.roundToLong
 
 internal class SubtitleFileConflict : IOException("The subtitle destination contains a different or edited file")
@@ -54,6 +55,17 @@ internal object GeneratedVtt {
             appendLine("${saved.complete} ${saved.durationMs}")
             appendLine(ranges(windows))
             appendLine(saved.plan?.let(::ranges) ?: "?")
+            // Stay inside the existing NOTE so ordinary players only show the revised text.
+            if (saved.revision > 0) {
+                appendLine("revision ${saved.revision}")
+                var index = 0
+                for (window in windows) for (cue in saved.windows.getValue(window)) {
+                    cue.originalText?.let {
+                        appendLine("original $index ${Base64.getEncoder().encodeToString(it.encodeToByteArray())}")
+                    }
+                    index++
+                }
+            }
             for (window in windows) {
                 for (cue in saved.windows.getValue(window)) {
                     appendLine()
@@ -88,9 +100,24 @@ internal object GeneratedVtt {
             }.also { items -> require(items.zipWithNext().all { (a, b) -> a.end <= b.start }) }
             val done = ranges(lines.next())
             val plan = lines.next().takeUnless { it == "?" }?.let(::ranges)
-            val cues = SubtitleParser.parseVtt(text)
+            val cues = SubtitleParser.parseVtt(text).toMutableList()
+            var revision = 0L
+            while (lines.hasNext()) {
+                val line = lines.next()
+                if (line.isBlank()) break
+                if (line.startsWith("revision ")) {
+                    revision = line.substringAfter(' ').toLong()
+                    require(revision > 0)
+                } else if (line.startsWith("original ")) {
+                    val fields = line.split(' ', limit = 3)
+                    val row = fields[1].toInt()
+                    val original = Base64.getDecoder().decode(fields[2]).decodeToString()
+                    require(revision > 0 && original.isNotBlank())
+                    cues[row] = cues[row].copy(originalText = original)
+                }
+            }
             var index = 0
-            val saved = Checkpoint(complete = status.first().toBooleanStrict(), plan = plan, durationMs = status.last().toLong())
+            val saved = Checkpoint(complete = status.first().toBooleanStrict(), plan = plan, durationMs = status.last().toLong(), revision = revision)
             for (window in done) {
                 val start = index
                 while (index < cues.size && cues[index].startSeconds < window.end / 100.0) {

@@ -1,0 +1,17 @@
+<resources>
+    <string name="line_recognize">Re-transcribe this line</string>
+    <string name="line_translate">Re-translate this line</string>
+    <string name="line_current">Current subtitle</string>
+    <string name="line_result">New subtitle</string>
+    <string name="line_model">Model for this line only</string>
+    <string name="line_padding">Extra audio on each side</string>
+    <string name="line_hint">Extra audio stops at adjacent subtitles. Only the text changes when you apply the result.</string>
+    <string name="line_start">Generate</string>
+    <string name="line_running">Generating on this device…</string>
+    <string name="line_same">The result matches the current subtitle. Try a different audio range or model.</string>
+    <string name="line_no_speech">No text was recognized. Try a different audio range.</string>
+    <string name="line_busy">Pause the current subtitle task or wait for it to finish.</string>
+    <string name="line_failed">Could not generate this line. Check the audio and model, then try again.</string>
+    <string name="line_missing_model">Install a matching model in Settings → Downloads and network → Subtitle models.</string>
+    <string name="line_apply">Apply</string>
+</resources>

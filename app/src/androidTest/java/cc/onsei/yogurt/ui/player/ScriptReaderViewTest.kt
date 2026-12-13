@@ -106,7 +106,7 @@ class ScriptReaderViewTest {
             active = cues[120]
         }
         val label = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.script_current_line)
-        compose.onNodeWithText(label).performClick()
+        compose.onNodeWithContentDescription(label).performClick()
         val listCenter = compose.onNode(hasScrollToIndexAction()).fetchSemanticsNode().boundsInRoot.center.y
         val rowCenter = compose.onNodeWithText("Line 120").assertIsDisplayed().fetchSemanticsNode().boundsInRoot.center.y
         assertEquals(listCenter, rowCenter, 2f)

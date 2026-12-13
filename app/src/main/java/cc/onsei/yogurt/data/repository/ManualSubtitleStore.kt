@@ -7,6 +7,7 @@ import cc.onsei.yogurt.subtitle.subtitleExtensions
 import cc.onsei.yogurt.subtitle.BoundedSubtitleInputStream
 import cc.onsei.yogurt.subtitle.withTimingOffset
 import cc.onsei.yogurt.subtitle.Cue
+import cc.onsei.yogurt.subtitle.revised
 import cc.onsei.yogurt.subtitle.readSuppliedSubtitles
 import java.io.File
 import java.io.IOException
@@ -17,6 +18,20 @@ import java.nio.file.StandardCopyOption
 
 data class ManualSubtitle(val name: String, val cues: List<Cue>, val fingerprint: String, val offsetMs: Int = 0) {
     val displayCues: List<Cue> by lazy { cues.withTimingOffset(offsetMs) }
+
+    // Negative offsets may trim entire rows. Keep those rows when editing visible text.
+    internal fun reviseDisplayed(changes: Map<Int, String>): ManualSubtitle {
+        var visible = 0
+        val raw = buildMap {
+            cues.forEachIndexed { index, cue ->
+                if (cue.endSeconds + offsetMs / 1000.0 > 0) {
+                    changes[visible++]?.let { put(index, it) }
+                }
+            }
+        }
+        require(raw.size == changes.size)
+        return copy(cues = cues.revised(raw))
+    }
 }
 
 /** One validated private copy per audio track. The picker only needs a temporary read grant. */

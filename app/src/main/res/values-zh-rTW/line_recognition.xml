@@ -1,0 +1,17 @@
+<resources>
+    <string name="line_recognize">重新識別這句</string>
+    <string name="line_translate">重新翻譯這句</string>
+    <string name="line_current">目前字幕</string>
+    <string name="line_result">新字幕</string>
+    <string name="line_model">只用於這句的模型</string>
+    <string name="line_padding">前後各延伸</string>
+    <string name="line_hint">延伸範圍不會超過相鄰台詞。套用後只會修改這句的文字，時間不變。</string>
+    <string name="line_start">開始生成</string>
+    <string name="line_running">正在手機上生成…</string>
+    <string name="line_same">結果與目前字幕相同，可以調整音訊範圍或改用其他可用模型。</string>
+    <string name="line_no_speech">未識別出文字，請試著調整音訊範圍。</string>
+    <string name="line_busy">請先暫停目前的字幕任務，或等任務完成後再試。</string>
+    <string name="line_failed">無法生成這句字幕，請確認音檔和模型是否可用。</string>
+    <string name="line_missing_model">請先到「設定 → 下載與網路 → 字幕模型」安裝對應的模型。</string>
+    <string name="line_apply">套用修改</string>
+</resources>

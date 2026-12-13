@@ -135,6 +135,14 @@ class DesktopSubtitlesTest {
                 }
             }
             caption("A second")
+            val result = CompletableDeferred<cc.onsei.yogurt.translation.ScriptSaveResult>()
+            withContext(Dispatchers.Main) {
+                val current = manager.playerState.value
+                manager.editScript(current.cues, mapOf(current.activeCueIndex to "Corrected line")) { result.complete(it) }
+            }
+            assertEquals(cc.onsei.yogurt.translation.ScriptSaveResult.SAVED, withTimeout(5000) { result.await() })
+            caption("Corrected line")
+            assertTrue(File(root, "A.lrc").readText().contains("A second"))
             withContext(Dispatchers.Main) { manager.controller!!.seekTo(26_000) }
             caption(null)
             withContext(Dispatchers.Main) { manager.controller!!.seekTo(36_000) }
@@ -197,6 +205,7 @@ class DesktopSubtitlesTest {
             app.preferencesRepository.setDesktopSubtitles(initial)
             withContext(Dispatchers.Main) { manager.controller?.stop() }
             scenario.close()
+            cc.onsei.yogurt.data.repository.SubtitleRevisions(app).delete(cc.onsei.yogurt.translation.subtitleKey(tracks.first()))
             app.libraryRepository.deleteWork(work)
             root.deleteRecursively()
         }

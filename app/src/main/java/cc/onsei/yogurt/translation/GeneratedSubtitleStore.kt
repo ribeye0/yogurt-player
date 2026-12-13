@@ -86,18 +86,28 @@ internal class GeneratedSubtitleStore(
 
     // Two copies may each have translated a different part of the track near its playhead.
     private fun reconcile(local: Checkpoint, portable: Checkpoint): Checkpoint {
-        if (!local.hasProgress || portable.complete) return portable
-        if (local.complete || local == portable) return local
+        if (!local.hasProgress) return portable
+        // An older VTT may still be present after a failed SAF write. Preserve the
+        // more recent wording for common windows, including an explicit restore.
+        if (portable.complete) {
+            if (local.revision <= portable.revision) return portable
+            return portable.copy(windows = portable.windows.mapValuesTo(mutableMapOf()) { (window, lines) ->
+                local.windows[window] ?: lines
+            }, revision = local.revision)
+        }
+        if (local == portable || (local.complete && local.revision >= portable.revision)) return local
         val windows = local.windows.toMutableMap()
         val existing = local.windows.keys.sortedBy { it.start }
         var index = 0
         for ((w, cues) in portable.windows.entries.sortedBy { it.key.start }) {
             while (index < existing.size && existing[index].end <= w.start) index++
-            if (index == existing.size || existing[index].start >= w.end) windows[w] = cues
+            if (index == existing.size || existing[index].start >= w.end ||
+                (w in windows && portable.revision > local.revision)) windows[w] = cues
         }
         val plan = (local.plan ?: portable.plan)?.let { includeCompleted(it, windows.keys) }
         val duration = if (local.plan != null) local.durationMs else portable.durationMs
-        return Checkpoint(windows, plan != null && windows.keys.containsAll(plan), plan, duration)
+        return Checkpoint(windows, local.complete || (plan != null && windows.keys.containsAll(plan)), plan, duration,
+            maxOf(local.revision, portable.revision))
     }
 
     private var pendingExports = 0

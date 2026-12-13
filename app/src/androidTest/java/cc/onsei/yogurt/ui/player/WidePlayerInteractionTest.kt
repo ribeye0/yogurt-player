@@ -53,7 +53,14 @@ class WidePlayerInteractionTest {
             val row = compose.onNodeWithText("First line")
             compose.waitUntil(10000) { compose.onAllNodesWithText("First line").fetchSemanticsNodes().isNotEmpty() }
             assertTrue(row.fetchSemanticsNode().boundsInRoot.right <= right)
+            val original = subtitle.readText()
             row.performSemanticsAction(SemanticsActions.OnLongClick)
+            compose.onNodeWithText(app.getString(R.string.script_edit)).performClick()
+            compose.onNode(hasSetTextAction()).performTextReplacement("Revised line")
+            compose.onNodeWithText(app.getString(R.string.script_save)).performClick()
+            compose.waitUntil(5000) { manager.playerState.value.cues.firstOrNull()?.text == "Revised line" }
+            assertEquals(original, subtitle.readText())
+            compose.onNodeWithText("Revised line").performSemanticsAction(SemanticsActions.OnLongClick)
             compose.onNode(hasText(app.getString(R.string.loop_this_cue)) and hasClickAction()).performClick()
             compose.waitUntil(5000) { app.cueRepeater.cue.value != null }
             compose.onNodeWithText(app.getString(R.string.stop_cue_loop)).performClick()
@@ -64,6 +71,7 @@ class WidePlayerInteractionTest {
             assertEquals(track.id, revealed?.id)
         } finally {
             compose.runOnUiThread { manager.controller?.pause(); manager.controller?.clearMediaItems() }
+            cc.onsei.yogurt.data.repository.SubtitleRevisions(app).delete(cc.onsei.yogurt.translation.subtitleKey(track))
             dir.deleteRecursively()
         }
     }
