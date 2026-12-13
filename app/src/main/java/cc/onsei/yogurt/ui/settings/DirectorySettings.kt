@@ -116,6 +116,14 @@ internal class DirectorySettingsModel : ViewModel() {
         if (lastCheckStarted == previous) checkForNewWorks()
     }
 
+    private suspend fun refreshPlaybackQueue() {
+        val queue = app.playbackManager.playerState.value.tracks
+        if (queue.isNotEmpty()) {
+            val missing = app.libraryRepository.unavailableTracks(queue.map { it.id })
+            app.playbackManager.removeExcludedTracks(missing)
+        }
+    }
+
     fun checkForNewWorks(userRequested: Boolean = false) {
         if (userRequested) refreshingByPull = true
         if (checkingForWorks) {
@@ -137,6 +145,7 @@ internal class DirectorySettingsModel : ViewModel() {
                     retry.copy(scanned = first.scanned + retry.scanned, failed = retry.failed,
                         unreadableRoots = retry.unreadableRoots)
                 } else first
+                if (first.removed > 0 || summary.removed > 0) refreshPlaybackQueue()
                 if (userRequested && summary.failed > 0) {
                     val message = if (summary.unreadableRoots.isEmpty()) summary.message(app)
                     else app.getString(R.string.discovery_folder_unavailable, summary.unreadableRoots.joinToString("\n"))
@@ -175,6 +184,7 @@ internal class DirectorySettingsModel : ViewModel() {
                     val summary = app.libraryRepository.scanRoots(app, roots, directories) {
                         if (add == null) progress.value = it
                     }.let { it.copy(removed = it.removed + cleanup.removed) }
+                    refreshPlaybackQueue()
                     review = cleanup.review
                     result = summary
                     if (add != null) Toast.makeText(app, summary.message(app), Toast.LENGTH_LONG).show()

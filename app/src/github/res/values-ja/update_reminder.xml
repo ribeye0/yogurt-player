@@ -1,0 +1,7 @@
+<resources>
+    <string name="auto_update_check">アップデートを自動確認</string>
+    <string name="auto_update_summary">ライブラリを開いたときに、1 日 1 回まで GitHub で確認します。</string>
+    <string name="update_reminder">新版 %1$s</string>
+    <string name="update_skip">このバージョンをスキップ</string>
+    <string name="update_install_hint">ダウンロード後は「設定 → アプリについて」からアップデートをインストールできます。</string>
+</resources>

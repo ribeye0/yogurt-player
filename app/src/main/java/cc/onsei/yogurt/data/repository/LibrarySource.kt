@@ -51,7 +51,7 @@ internal fun readTree(resolver: ContentResolver, tree: Uri, onNestedWork: ((Fold
         cursor.use {
             if (it.extras.getBoolean(DocumentsContract.EXTRA_LOADING) ||
                 it.extras.containsKey(DocumentsContract.EXTRA_ERROR)) throw IOException("Incomplete folder listing")
-            val modified = if (checkAudioWrites) it.getColumnIndex(Document.COLUMN_LAST_MODIFIED) else -1
+            val modified = it.getColumnIndex(Document.COLUMN_LAST_MODIFIED)
             val size = it.getColumnIndex(Document.COLUMN_SIZE)
             while (it.moveToNext()) {
                 val childId = requireNotNull(it.getString(0))
@@ -63,7 +63,7 @@ internal fun readTree(resolver: ContentResolver, tree: Uri, onNestedWork: ((Fold
                         val file = LibraryFile(path, DocumentsContract.buildDocumentUriUsingTree(tree, childId).toString(),
                             if (size >= 0 && !it.isNull(size)) it.getLong(size) else null)
                         files.add(file)
-                        if (modified >= 0 && file.extension in audioExtensions && !it.isNull(modified)) {
+                        if (checkAudioWrites && modified >= 0 && file.extension in audioExtensions && !it.isNull(modified)) {
                             newestAudioWriteMs = maxOf(newestAudioWriteMs, it.getLong(modified))
                         }
                     }

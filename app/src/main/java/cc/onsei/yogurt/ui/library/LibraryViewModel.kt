@@ -123,9 +123,10 @@ private data class FilterParams(
     val trackSortOrder: TrackSortOrder = TrackSortOrder.WorkAndNumber,
 )
 
-class LibraryViewModel(
+class LibraryViewModel internal constructor(
     private val repository: LibraryRepository = YogurtApplication.instance.libraryRepository,
     private val playbackManager: PlaybackManager = YogurtApplication.instance.playbackManager,
+    private val deletionManager: WorkDeletionManager = YogurtApplication.instance.workDeletionManager,
 ) : ViewModel() {
 
     private val cardMetadata = repository.observeCardNames().map { rows ->
@@ -202,6 +203,16 @@ class LibraryViewModel(
     internal fun selectWorks(ids: Set<String>) { selection.value = ids }
     internal fun toggleWorkSelection(id: String) {
         selection.update { ids -> if (id in ids) ids - id else ids + id }
+    }
+
+    internal val workDeletion = deletionManager.state
+    internal fun askToDelete(works: List<Work>) { deletionManager.ask(works) }
+    internal fun confirmDeletion() { deletionManager.confirm() }
+    internal fun retryDeletion() { deletionManager.recover() }
+    internal fun dismissDeletion() {
+        val removed = (workDeletion.value as? WorkDeletion.Result)?.deleted.orEmpty()
+        selection.update { it - removed }
+        deletionManager.dismiss()
     }
 
     internal fun openCollection(id: Long) {

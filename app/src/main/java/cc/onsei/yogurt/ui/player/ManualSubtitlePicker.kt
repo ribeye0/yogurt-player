@@ -18,17 +18,19 @@ import cc.onsei.yogurt.translation.subtitleKey
 internal fun rememberManualSubtitlePicker(engine: OfflineTranslation): (Track) -> Unit {
     val context = LocalContext.current.applicationContext
     var target by rememberSaveable { mutableStateOf<String?>(null) }
+    var trackId by rememberSaveable { mutableStateOf<Long?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val key = target
         target = null
         if (uri != null && key != null) {
-            engine.importManualSubtitle(key, uri) { success ->
+            engine.importManualSubtitle(key, uri, trackId) { success ->
                 val message = if (success) R.string.manual_subtitle_loaded else R.string.manual_subtitle_error
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }
         }
     }
     return { track ->
+        trackId = track.id
         target = subtitleKey(track)
         // Providers can report SRT/VTT as text/plain or application/octet-stream.
         picker.launch(arrayOf("*/*"))

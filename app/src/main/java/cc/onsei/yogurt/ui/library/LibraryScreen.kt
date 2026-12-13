@@ -122,6 +122,12 @@ import cc.onsei.yogurt.ui.settings.ScanFolderExample
 import cc.onsei.yogurt.ui.settings.DirectorySettingsModel
 import cc.onsei.yogurt.ui.settings.rememberAddScanDirectory
 import cc.onsei.yogurt.YogurtApplication
+import cc.onsei.yogurt.DistributionUpdates
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Velocity
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.data.model.Track
 import cc.onsei.yogurt.data.model.Work
@@ -144,6 +150,9 @@ internal fun LibraryScreen(
     onWorkClick: (String) -> Unit = {},
     viewModel: LibraryViewModel = viewModel(),
     directories: DirectorySettingsModel = viewModel(),
+    visible: Boolean = true,
+    playing: Boolean = false,
+    updates: DistributionUpdates? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val uiState by viewModel.uiState.collectAsState(context = Dispatchers.Main.immediate)
@@ -166,6 +175,24 @@ internal fun LibraryScreen(
         if (selectedIds.isEmpty()) emptySet() else selectedIds.intersect(uiState.filteredWorks.map { it.id }.toSet())
     }
     val selecting = selected.isNotEmpty() && uiState.currentTab == LibraryCategoryTab.Works
+    var scrolling by remember(visible, showingHistory) { mutableStateOf(false) }
+    val scrollObserver = remember(visible, showingHistory) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                scrolling = true
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                scrolling = false
+                return Velocity.Zero
+            }
+        }
+    }
+    val updateBadge = updates?.rememberLibraryBadge(
+        visible = visible && !showingHistory,
+        busy = playing || selecting || scrolling || isSearchActive || directories.refreshingByPull,
+    )
     var choosingTarget by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf(false) }
     fun finishSelection() {
@@ -225,6 +252,7 @@ internal fun LibraryScreen(
             return@LibraryCollectionDrawer
         }
         Scaffold(
+            modifier = if (updates != null) Modifier.nestedScroll(scrollObserver) else Modifier,
             topBar = {
                 if (selecting) {
                     TopAppBar(title = { Text(stringResource(R.string.collection_selected, selected.size)) },
@@ -241,6 +269,7 @@ internal fun LibraryScreen(
                             if (collection != null) IconButton(onClick = { removing = true }) {
                                 Icon(Icons.Default.RemoveCircleOutline, stringResource(R.string.collection_remove))
                             }
+                            WorkDeletionMenu { viewModel.askToDelete(uiState.filteredWorks.filter { it.id in selected }) }
                         })
                 } else if (isSearchActive) {
                     TopAppBar(
@@ -276,12 +305,16 @@ internal fun LibraryScreen(
                         navigationIcon = menuButton,
                         title = {
                             Column {
-                                Text(
-                                    text = stringResource(R.string.nav_library),
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = stringResource(R.string.nav_library),
+                                        modifier = Modifier.weight(1f, fill = false),
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    updateBadge?.invoke()
+                                }
                                 Text(
                                     text = stringResource(R.string.library_summary, uiState.totalWorkCount, uiState.totalTrackCount),
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,

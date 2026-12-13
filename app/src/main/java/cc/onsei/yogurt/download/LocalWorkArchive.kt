@@ -1,6 +1,12 @@
 package cc.onsei.yogurt.download
 
 import android.content.Context
+import cc.onsei.yogurt.R
+import cc.onsei.yogurt.data.model.Work
+import cc.onsei.yogurt.data.repository.WorkDeletionIssue
+import cc.onsei.yogurt.data.repository.isUnderRoot
+import cc.onsei.yogurt.data.repository.workPathForCopy
+import kotlinx.coroutines.NonCancellable
 import android.net.Uri
 import cc.onsei.yogurt.data.repository.LibraryRepository
 import cc.onsei.yogurt.data.repository.documentName
@@ -20,6 +26,23 @@ internal enum class ArchivePhase { Reading, Extracting, Importing }
 internal object LocalWorkArchive {
     private val lock = Mutex()
 
+    private data class Active(val source: Uri, val destination: Uri, val product: String?)
+    private var active: Active? = null
+    private val admission = Mutex()
+
+    internal suspend fun whileDeleting(context: Context, work: Work, action: suspend () -> Unit) = admission.withLock {
+        active?.let { archive ->
+            val location = work.localPath.orEmpty()
+            val folder = File(workPathForCopy(context, location))
+            val source = File(workPathForCopy(context, archive.source.toString()))
+            val readsThisFolder = folder.isAbsolute && source.isAbsolute && source.toPath().startsWith(folder.toPath())
+            if (readsThisFolder || (work.isUnderRoot(context, archive.destination, keepIfUnknown = true) &&
+                    (archive.product == null || archive.product == work.id || archive.product == work.dlsiteWorkId)))
+                throw WorkDeletionIssue(R.string.delete_local_archive_busy)
+        }
+        action()
+    }
+
     fun staging(context: Context, jobId: UUID) =
         File(context.getExternalFilesDir(null) ?: context.filesDir, "work-zip-import/$jobId")
 
@@ -36,6 +59,7 @@ internal object LocalWorkArchive {
             lock.withLock {
                 val scratch = staging(context, jobId)
                 if (!scratch.isDirectory && !scratch.mkdirs()) throw TransferFailure(DownloadIssue.Storage)
+                admission.withLock { active = Active(uri, destination, folderProductId(stem)) }
                 try {
                     val zip = File(scratch, "source.zip")
                     val album = File(scratch, "album")
@@ -74,6 +98,7 @@ internal object LocalWorkArchive {
                     marker.delete()
                     folder
                 } finally {
+                    withContext(NonCancellable) { admission.withLock { active = null } }
                     scratch.deleteRecursively()
                 }
             }

@@ -101,8 +101,12 @@ internal class WorkDirectories(private val context: Context) {
             prefs[removedRootsKey].orEmpty().map(Uri::parse), prefs[downloadKey]?.let(Uri::parse) ?: defaultDownloadTree, approved)
     }
 
+    internal suspend fun withProtectedRoots(action: suspend (Collection<String>) -> Unit) = rootsLock.withLock {
+        action(roots.first() + downloadFolder.first().toString())
+    }
+
     suspend fun resetDownloadFolder() {
-        context.dataStore.edit { it.remove(downloadKey) }
+        rootsLock.withLock { context.dataStore.edit { it.remove(downloadKey) } }
     }
 
     private val defaultLock = Mutex()
@@ -137,7 +141,7 @@ internal class WorkDirectories(private val context: Context) {
         val chosen = if (useMusicDefault && tree.authority == defaultMusicFolder.authority &&
             documentId(tree) == Docs.getDocumentId(defaultMusicFolder)) ensureDefaultFolder(tree) else tree
         if (!writable(chosen)) throw IOException("Directory is not writable")
-        context.dataStore.edit { it[downloadKey] = chosen.toString() }
+        rootsLock.withLock { context.dataStore.edit { it[downloadKey] = chosen.toString() } }
         chosen
     }
 

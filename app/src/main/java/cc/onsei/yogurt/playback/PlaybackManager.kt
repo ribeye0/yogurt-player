@@ -101,7 +101,8 @@ class PlaybackManager(
     private var subtitleLoad: Job? = null
     private val progressWrites = Channel<Pair<Long, Long>>(Channel.UNLIMITED)
     val rememberProgress = preferencesRepo.isRememberProgress.stateIn(scope, SharingStarted.Eagerly, null)
-    private var pendingPlay: (() -> Unit)? = null
+    private var pendingPlay: Pair<String, () -> Unit>? = null
+    private var deletingWork: String? = null
 
     private var timeline = CueTimeline(emptyList())
 
@@ -126,7 +127,7 @@ class PlaybackManager(
         if (controller != null && rememberProgress.value != null) {
             val play = pendingPlay
             pendingPlay = null
-            play?.invoke()
+            play?.second?.invoke()
         }
     }
 
@@ -346,10 +347,10 @@ class PlaybackManager(
         startIndex: Int = 0,
         startPositionMs: Long? = 0L,
     ) {
-        if (tracks.isEmpty()) return
+        if (tracks.isEmpty() || work.id == deletingWork) return
         val mc = controller
         if (mc == null || rememberProgress.value == null) {
-            pendingPlay = { playWork(work, tracks, startIndex, startPositionMs) }
+            pendingPlay = work.id to { playWork(work, tracks, startIndex, startPositionMs) }
             connect()
             return
         }
@@ -382,21 +383,34 @@ class PlaybackManager(
         mc.play()
     }
 
+    /** Called on Main only after the repository has validated the target and its permissions. */
+    internal fun detachDeletingWork(id: String) {
+        deletingWork = id
+        if (pendingPlay?.first == id) pendingPlay = null
+        val state = playerState.value
+        if (state.currentTrack?.workId == id) controller?.pause()
+        removeExcludedTracks(state.tracks.filter { it.workId == id }.mapTo(mutableSetOf()) { it.id })
+    }
+
+    internal fun finishWorkDeletion(id: String) {
+        if (deletingWork == id) deletingWork = null
+    }
+
     internal fun removeExcludedTracks(ids: Set<Long>) {
         if (ids.isEmpty()) return
-        val mc = controller ?: return
+        val mc = controller
         val before = _playerState.value
         val kept = before.tracks.filterNot { it.id in ids }
         if (kept.size == before.tracks.size) return
         if (kept.isEmpty()) {
-            mc.clearMediaItems()
+            mc?.clearMediaItems()
             _playerState.value = _playerState.value.copy(currentWork = null, currentTrack = null,
                 currentTrackIndex = -1, tracks = emptyList())
             loadSubtitles(null)
         } else {
             _playerState.value = before.copy(tracks = kept, currentTrackIndex = kept.indexOfFirst { it.id == before.currentTrack?.id })
-            for (index in mc.mediaItemCount - 1 downTo 0) {
-                if (mc.getMediaItemAt(index).mediaId.toLongOrNull() in ids) mc.removeMediaItem(index)
+            for (index in (mc?.mediaItemCount ?: 0) - 1 downTo 0) {
+                if (mc != null && mc.getMediaItemAt(index).mediaId.toLongOrNull() in ids) mc.removeMediaItem(index)
             }
         }
     }

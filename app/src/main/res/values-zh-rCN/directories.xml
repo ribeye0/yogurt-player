@@ -42,4 +42,24 @@
     <string name="work_zip_extracting">正在解压文件…</string>
     <string name="work_zip_publishing">正在将作品添加到作品库…</string>
     <string name="discovery_folder_unavailable">无法读取 %1$s。如果访问权限已失效，请在设置中重新选择文件夹。</string>
+    <string name="delete_local_more">更多作品操作</string>
+    <string name="delete_local_action">删除本地作品…</string>
+    <string name="delete_local_confirm">删除这 %1$d 部作品的本地文件？</string>
+    <string name="delete_local_warning">以下文件夹内的所有文件都将永久删除，包括音轨、字幕和特典。已删除的作品也会从作品库、收藏库和播放队列移除。</string>
+    <string name="delete_local_files">删除本地文件</string>
+    <string name="delete_local_progress">正在删除第 %1$d 部，共 %2$d 部</string>
+    <string name="delete_local_result">已删除 %1$d 部，未完成 %2$d 部</string>
+    <string name="delete_local_unsafe">无法确认这是可单独删除的本地作品目录。</string>
+    <string name="delete_local_access">无法删除此目录，请到设置中检查目录权限。</string>
+    <string name="delete_local_busy">这部作品有下载或字幕任务，请先完成或取消。</string>
+    <string name="delete_local_changed">作品或位置已更改，请重新选择。</string>
+    <string name="delete_local_failed">删除未完成，请先确认目录内容再重试。</string>
+    <string name="delete_local_retry">检查并重试</string>
+    <string name="delete_local_stop">停止播放并删除</string>
+    <string name="delete_local_interrupted">继续上次的删除操作前，请确认以下尚未完成的目录。</string>
+    <string name="delete_local_journal_error">无法读取或保存删除记录，请确认设备存储空间后重试。</string>
+    <string name="delete_local_regrant">重新授权目录</string>
+    <string name="delete_local_wrong_folder">请选择包含这部作品的扫描或下载目录。</string>
+    <string name="delete_local_access_restored">已重新授权，请检查并重试删除。</string>
+    <string name="delete_local_archive_busy">正在从 ZIP 导入这部作品，请等导入完成后再试。</string>
 </resources>

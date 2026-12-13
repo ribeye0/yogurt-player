@@ -21,6 +21,21 @@ class GitHubReleaseTest {
         assertNull(GitHubRelease.parse(metadata.put("prerelease", false).put("draft", true), "0.1.0"))
     }
 
+    @Test fun notesAreLocalizedAndSurviveRestart() {
+        val notes = "- **New** controls\r\n\r\n---\r\n\r\n- `新增`控制項"
+        val update = requireNotNull(GitHubRelease.parse(metadata.put("body", notes), "0.1.0"))
+        assertEquals("• New controls", update.highlights("en"))
+        assertEquals("• New controls", update.highlights("ja"))
+        assertEquals("• 新增控制項", update.highlights("zh"))
+        assertEquals(update, UpdateRelease.decode(update.encode()))
+        assertEquals("One section", update.copy(notes = "One section").highlights("zh"))
+    }
+
+    @Test fun pendingDownloadsFromBeforeRemindersStillDecode() {
+        val old = JSONObject(release.encode()).apply { remove("notes") }
+        assertEquals(release, UpdateRelease.decode(old.toString()))
+    }
+
     @Test fun rejectsIncompleteOrUnexpectedDownloads() {
         asset.put("state", "starter")
         assertThrows(NoSuchElementException::class.java) { GitHubRelease.parse(metadata, "0.1.0") }

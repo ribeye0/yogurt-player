@@ -91,6 +91,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cc.onsei.yogurt.YogurtApplication
+import cc.onsei.yogurt.distributionUpdates
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.data.repository.SeekIntervals
 import cc.onsei.yogurt.ui.dlsiteplay.DLsitePlayScreen
@@ -98,6 +99,8 @@ import cc.onsei.yogurt.ui.dlsiteplay.DLsiteWebManager
 import cc.onsei.yogurt.ui.downloads.DownloadsScreen
 import cc.onsei.yogurt.ui.library.LibraryViewModel
 import cc.onsei.yogurt.ui.library.LibraryScreen
+import cc.onsei.yogurt.ui.library.WorkDeletion
+import cc.onsei.yogurt.ui.library.WorkDeletionDialog
 import cc.onsei.yogurt.ui.library.WorkDetailScreen
 import cc.onsei.yogurt.data.repository.MiniPlayerAction
 import cc.onsei.yogurt.ui.player.MiniPlayer
@@ -357,6 +360,15 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                 ) {
                     composable(TopDestination.Library.route) {
                         val libraryViewModel: LibraryViewModel = viewModel()
+                        val deletion by libraryViewModel.workDeletion.collectAsState()
+                        WorkDeletionDialog(deletion, libraryViewModel::confirmDeletion, libraryViewModel::retryDeletion) {
+                            val removed = (deletion as? WorkDeletion.Result)?.deleted.orEmpty()
+                            if (selectedWorkId in removed) {
+                                selectedWorkId = null
+                                revealTrackId = null
+                            }
+                            libraryViewModel.dismissDeletion()
+                        }
                         val libraryState = rememberSaveableStateHolder()
                         AnimatedContent(
                             targetState = selectedWorkId,
@@ -368,6 +380,7 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                             if (workId != null) {
                                 WorkDetailScreen(
                                     workId = workId,
+                                    onDeleteLocal = { libraryViewModel.askToDelete(listOf(it)) },
                                     revealTrackId = revealTrackId.takeIf { workId == selectedWorkId },
                                     onTrackRevealed = { id -> if (revealTrackId == id) revealTrackId = null },
                                     handleDirectoryBack = !isNowPlayingExpanded,
@@ -383,7 +396,9 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                                 )
                             } else {
                                 libraryState.SaveableStateProvider("library") {
-                                    LibraryScreen(onWorkClick = { id -> selectedWorkId = id }, viewModel = libraryViewModel, directories = directories)
+                                    LibraryScreen(onWorkClick = { id -> selectedWorkId = id }, viewModel = libraryViewModel,
+                                        directories = directories, visible = libraryVisible, playing = presence.playing,
+                                        updates = distributionUpdates)
                                 }
                             }
                         }

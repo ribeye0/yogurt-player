@@ -21,6 +21,10 @@ internal class TrackSubtitleGenerator(private val context: Context) {
     private fun cacheFor(track: Track, task: SubtitleTask) =
         TranslationCache(File(context.noBackupFilesDir, "${task.cacheDirectory}/${subtitleKey(track)}.json"))
 
+    fun discardPrivateCaches(tracks: List<Track>) = synchronized(storage) {
+        for (track in tracks) for (task in SubtitleTask.entries) cacheFor(track, task).delete()
+    }
+
     fun storeFor(track: Track, task: SubtitleTask): GeneratedSubtitleStore {
         val audio = Uri.parse(track.fileUri)
         return GeneratedSubtitleStore(cacheFor(track, task), task, subtitleDirectory(context, audio, task),

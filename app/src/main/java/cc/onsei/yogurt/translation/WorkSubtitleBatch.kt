@@ -1,5 +1,7 @@
 package cc.onsei.yogurt.translation
 
+import cc.onsei.yogurt.R
+import cc.onsei.yogurt.data.repository.WorkDeletionIssue
 import cc.onsei.yogurt.data.db.*
 import cc.onsei.yogurt.data.model.Track
 import cc.onsei.yogurt.data.model.Work
@@ -75,6 +77,12 @@ class WorkSubtitleBatch internal constructor(
         }
     }
 
+    internal suspend fun whileDeletingLocalWork(id: String, delete: suspend () -> Unit) = commands.withLock {
+        if (dao.load()?.record?.workId == id)
+            throw WorkDeletionIssue(R.string.delete_local_busy)
+        delete()
+    }
+
     private fun snapshot(saved: SavedBatch, phase: BatchPhase): SubtitleBatchStatus {
         val rows = saved.tracks
         val next = rows.firstOrNull { it.outcome == BatchOutcome.PENDING } ?: rows.firstOrNull()
@@ -92,6 +100,7 @@ class WorkSubtitleBatch internal constructor(
     fun start(work: Work, tracks: List<Track>, task: SubtitleTask, waitingFor: SubtitleModelSpec? = null,
         onReserved: () -> Unit = {}) = command {
         if (batchId != null || !canStart() || (waitingFor == null && !modelReady(task))) return@command
+        if (database.workDao().getWorkById(work.id) == null) return@command
         val selected = tracks.filter { it.workId == work.id }.distinctBy { it.id }.sortedBy { it.trackNumber }
         if (selected.isEmpty()) return@command
         val record = BatchRecord(UUID.randomUUID().toString(), work.id, work.title, task.name, waitingFor?.name)

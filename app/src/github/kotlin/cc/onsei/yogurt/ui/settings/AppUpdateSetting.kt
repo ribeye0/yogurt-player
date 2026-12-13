@@ -11,6 +11,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -24,6 +27,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun AppUpdateSetting(updater: AppUpdater) {
+    val automatic by updater.automaticChecks.collectAsStateWithLifecycle()
     val state by updater.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -48,6 +52,9 @@ internal fun AppUpdateSetting(updater: AppUpdater) {
         else -> stringResource(R.string.update_installed, updater.installedVersion)
     }
     Column {
+        SaltSwitchSettingItem(Icons.Outlined.Update, stringResource(R.string.auto_update_check),
+            stringResource(R.string.auto_update_summary), automatic, updater::setAutomaticChecks)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
         SaltActionSettingItem(Icons.Outlined.SystemUpdate, title, subtitle,
             enabled = current !is UpdateState.Downloading && current != UpdateState.Checking && current != UpdateState.Verifying) {
             when (current) {
@@ -65,6 +72,11 @@ internal fun AppUpdateSetting(updater: AppUpdater) {
                     }
                 }
                 else -> updater.check()
+            }
+        }
+        if (current is UpdateState.Available) {
+            TextButton(onClick = updater::check, modifier = Modifier.padding(horizontal = 8.dp)) {
+                Text(stringResource(R.string.update_check))
             }
         }
         if (current is UpdateState.Downloading) LinearProgressIndicator(

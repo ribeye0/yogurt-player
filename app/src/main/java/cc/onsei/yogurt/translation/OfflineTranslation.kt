@@ -55,7 +55,7 @@ data class TranslationStatus(
 class OfflineTranslation(
     private val context: Context,
     private val scope: CoroutineScope,
-    database: YogurtDatabase,
+    private val database: YogurtDatabase,
     private val playhead: (() -> Long)? = null,
     private val display: (List<Cue>?) -> Unit = {},
 ) {
@@ -116,10 +116,36 @@ class OfflineTranslation(
     private val manualLock = Mutex()
     private var manualRead: Job? = null
 
-    internal fun importManualSubtitle(targetKey: String, uri: Uri, onResult: (Boolean) -> Unit) {
+    internal suspend fun detachDeletingWork(workId: String) {
+        if (track?.workId != workId) return
+        if (state.value.running || state.value.phase == TranslationPhase.DELETING)
+            throw cc.onsei.yogurt.data.repository.WorkDeletionIssue(cc.onsei.yogurt.R.string.delete_local_busy)
+        val loading = job
+        attach(null)
+        loading?.join()
+    }
+
+    // The original picked document can belong to another work. Only touch our own private copies.
+    internal suspend fun discardLocalCopies(tracks: List<Track>) = manualLock.withLock {
+        withContext(Dispatchers.IO) {
+            generator.discardPrivateCaches(tracks)
+            val keys = tracks.mapTo(mutableSetOf(), ::subtitleKey)
+            keys.forEach(manualStore::deleteCopy)
+            val edit = selections.edit()
+            selections.all.keys.filter { it.substringBefore('.') in keys }.forEach(edit::remove)
+            if (!edit.commit()) throw java.io.IOException("Could not clear subtitle preferences")
+        }
+    }
+
+    internal fun importManualSubtitle(targetKey: String, uri: Uri, trackId: Long? = null, onResult: (Boolean) -> Unit) {
         scope.launch {
             val imported = try {
                 manualLock.withLock {
+                    if (trackId != null) {
+                        val owner = database.trackDao().getTrackById(trackId)
+                        if (owner == null || subtitleKey(owner) != targetKey || database.workDeletionDao().pending(owner.workId))
+                            return@withLock false
+                    }
                     val subtitle = withContext(Dispatchers.IO) { manualStore.import(targetKey, uri) }.withOffset(targetKey)
                     selections.edit().putString("$targetKey.manual", subtitle.name)
                         .putString("$targetKey.source", SubtitleSource.MANUAL.name).apply()
@@ -128,8 +154,8 @@ class OfflineTranslation(
                             manual = subtitle, manualReadFailed = false)
                         display(subtitle.displayCues)
                     }
+                    true
                 }
-                true
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

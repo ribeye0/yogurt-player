@@ -27,29 +27,87 @@ internal class AppUpdater(
     private val preferences: UserPreferencesRepository,
     private val lookup: (String) -> UpdateRelease? = GitHubRelease()::newerThan,
     private val store: UpdateDownload = UpdateDownload(context),
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     val installedVersion: String = requireNotNull(context.packageManager.getPackageInfo(context.packageName, 0).versionName)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mutable = MutableStateFlow<UpdateState>(UpdateState.Checking)
     val state = mutable.asStateFlow()
 
+    private val prefs = context.getSharedPreferences("update_reminders", Context.MODE_PRIVATE)
+    private val automatic = MutableStateFlow(prefs.getBoolean("automatic", true))
+    val automaticChecks = automatic.asStateFlow()
+    private val seen = MutableStateFlow(prefs.getString("seen", null))
+    val seenVersion = seen.asStateFlow()
+    private var backgroundCheck: Job? = null
+
+    fun setAutomaticChecks(enabled: Boolean) {
+        prefs.edit().putBoolean("automatic", enabled).apply()
+        automatic.value = enabled
+        if (!enabled) backgroundCheck?.cancel()
+    }
+
+    fun acknowledge(version: String) {
+        // Keep the release the user opened stable while they read its notes.
+        backgroundCheck?.cancel()
+        prefs.edit().putString("seen", version).apply()
+        seen.value = version
+    }
+
+    private fun cache(release: UpdateRelease?) {
+        prefs.edit().putString("available", release?.encode()).putLong("last_check", now()).apply()
+    }
+
+    private fun cachedRelease(): UpdateRelease? {
+        val json = prefs.getString("available", null) ?: return null
+        val release = runCatching { UpdateRelease.decode(json) }.getOrNull() ?: return null
+        return release.takeIf { versionRank(it.version) > versionRank(installedVersion) }
+    }
+
     private var job: Job = scope.launch {
         runTask(UpdateState.Error.DOWNLOAD) {
             val saved = withContext(Dispatchers.IO) { store.pending() }
-            if (saved != null && versionRank(saved.version) > versionRank(installedVersion)) monitor(saved)
-            else {
+            if (saved != null && versionRank(saved.version) > versionRank(installedVersion)) {
+                mutable.value = UpdateState.Downloading(saved, 0)
+                monitor(saved)
+            } else {
                 if (saved != null) withContext(Dispatchers.IO) { store.clear(saved) }
-                mutable.value = UpdateState.Idle
+                mutable.value = cachedRelease()?.let(UpdateState::Available) ?: UpdateState.Idle
             }
+        }
+    }
+
+    // A silent lookup never takes ownership of the download job or surfaces network errors.
+    fun checkWhenDue() {
+        if (!automatic.value || backgroundCheck?.isActive == true) return
+        backgroundCheck = scope.launch {
+            val current = state.first { it != UpdateState.Checking }
+            if (current is UpdateState.Downloading || current == UpdateState.Verifying ||
+                current is UpdateState.Ready) return@launch
+            val last = prefs.getLong("last_check", 0L)
+            val time = now()
+            if (last > 0 && time - last in 0 until 86_400_000L) return@launch
+            prefs.edit().putLong("last_check", time).apply()
+            val latest = try {
+                withContext(Dispatchers.IO) { lookup(installedVersion) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@launch
+            }
+            cache(latest)
+            mutable.value = latest?.let(UpdateState::Available) ?: UpdateState.Idle
         }
     }
 
     fun check() {
         if (job.isActive || state.value is UpdateState.Ready) return
+        backgroundCheck?.cancel()
         mutable.value = UpdateState.Checking
         job = scope.launch {
             runTask(UpdateState.Error.CHECK) {
                 val latest = withContext(Dispatchers.IO) { lookup(installedVersion) }
+                cache(latest)
                 mutable.value = latest?.let(UpdateState::Available) ?: UpdateState.Current
             }
         }
@@ -57,6 +115,7 @@ internal class AppUpdater(
 
     fun download() {
         val release = (state.value as? UpdateState.Available)?.release ?: return
+        acknowledge(release.version)
         mutable.value = UpdateState.Downloading(release, 0)
         job = scope.launch {
             runTask(UpdateState.Error.DOWNLOAD) {

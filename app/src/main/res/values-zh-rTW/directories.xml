@@ -42,4 +42,24 @@
     <string name="work_zip_extracting">正在解壓縮檔案…</string>
     <string name="work_zip_publishing">正在將作品加入作品庫…</string>
     <string name="discovery_folder_unavailable">無法讀取 %1$s。若存取權已失效，請在設定中重新選取資料夾。</string>
+    <string name="delete_local_more">更多作品操作</string>
+    <string name="delete_local_action">刪除本機作品…</string>
+    <string name="delete_local_confirm">刪除這 %1$d 部作品的本機檔案？</string>
+    <string name="delete_local_warning">以下資料夾內的所有檔案都會永久刪除，包括音軌、字幕和特典。刪除的作品也會從作品庫、收藏庫和播放佇列移除。</string>
+    <string name="delete_local_files">刪除本機檔案</string>
+    <string name="delete_local_progress">正在刪除第 %1$d 部，共 %2$d 部</string>
+    <string name="delete_local_result">已刪除 %1$d 部，未完成 %2$d 部</string>
+    <string name="delete_local_unsafe">無法確認這是可單獨刪除的本機作品目錄。</string>
+    <string name="delete_local_access">無法刪除此目錄，請到設定檢查目錄權限。</string>
+    <string name="delete_local_busy">這部作品有下載或字幕任務，請先完成或取消。</string>
+    <string name="delete_local_changed">作品或位置已變更，請重新選取。</string>
+    <string name="delete_local_failed">刪除未完成，請先確認目錄內容再重試。</string>
+    <string name="delete_local_retry">檢查並重試</string>
+    <string name="delete_local_stop">停止播放並刪除</string>
+    <string name="delete_local_interrupted">繼續上次的刪除操作前，請確認以下尚未完成的目錄。</string>
+    <string name="delete_local_journal_error">無法讀取或儲存刪除紀錄，請確認裝置儲存空間後重試。</string>
+    <string name="delete_local_regrant">重新授權目錄</string>
+    <string name="delete_local_wrong_folder">請選擇包含這部作品的掃描或下載目錄。</string>
+    <string name="delete_local_access_restored">已重新授權，請檢查並重試刪除。</string>
+    <string name="delete_local_archive_busy">正在從 ZIP 匯入這部作品，請等匯入完成後再試。</string>
 </resources>

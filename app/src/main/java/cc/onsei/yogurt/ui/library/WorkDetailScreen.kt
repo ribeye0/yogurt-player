@@ -96,6 +96,7 @@ internal fun WorkDetailScreen(
     handleDirectoryBack: Boolean = true,
     revealTrackId: Long? = null,
     onTrackRevealed: (Long) -> Unit = {},
+    onDeleteLocal: ((cc.onsei.yogurt.data.model.Work) -> Unit)? = null,
 ) {
     val details by remember(repository, workId) { repository.observeDetails(workId) }.collectAsState(initial = null)
     val currentDetails = details?.takeIf { it.work.id == workId }
@@ -171,6 +172,7 @@ internal fun WorkDetailScreen(
                     if (currentWork != null) IconButton(onClick = { choosingCollections = true }) {
                         Icon(Icons.Default.FavoriteBorder, stringResource(R.string.collection_add))
                     }
+                    if (currentWork != null && onDeleteLocal != null) WorkDeletionMenu { onDeleteLocal(currentWork) }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

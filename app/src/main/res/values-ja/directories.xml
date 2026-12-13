@@ -42,4 +42,24 @@
     <string name="work_zip_extracting">ファイルを展開中…</string>
     <string name="work_zip_publishing">ライブラリに作品を追加中…</string>
     <string name="discovery_folder_unavailable">%1$s を読み込めません。アクセス権が取り消された場合は、設定でフォルダを選び直してください。</string>
+    <string name="delete_local_more">その他の作品操作</string>
+    <string name="delete_local_action">端末内の作品を削除…</string>
+    <string name="delete_local_confirm">選択した作品（%1$d 件）のファイルを削除しますか？</string>
+    <string name="delete_local_warning">以下のフォルダ内にある音声、字幕、特典など、すべてのファイルを完全に削除します。削除した作品はライブラリ、お気に入り、再生キューからも取り除かれます。</string>
+    <string name="delete_local_files">端末内のファイルを削除</string>
+    <string name="delete_local_progress">削除中（%1$d / %2$d 件）</string>
+    <string name="delete_local_result">削除 %1$d 件・未完了 %2$d 件</string>
+    <string name="delete_local_unsafe">単独で削除できる端末内の作品フォルダであることを確認できません。</string>
+    <string name="delete_local_access">削除できません。設定でフォルダへのアクセス権を確認してください。</string>
+    <string name="delete_local_busy">ダウンロードまたは字幕のタスクを完了するか、キャンセルしてください。</string>
+    <string name="delete_local_changed">作品または保存先が変更されています。もう一度選択してください。</string>
+    <string name="delete_local_failed">削除が完了しませんでした。フォルダの内容を確認してから再試行してください。</string>
+    <string name="delete_local_retry">確認して再試行</string>
+    <string name="delete_local_stop">再生を停止して削除</string>
+    <string name="delete_local_interrupted">前回の削除を続ける前に、残りのフォルダを確認してください。</string>
+    <string name="delete_local_journal_error">削除の記録を読み書きできません。端末の空き容量を確認して再試行してください。</string>
+    <string name="delete_local_regrant">フォルダへのアクセスを再許可</string>
+    <string name="delete_local_wrong_folder">作品を含むスキャン先またはダウンロード先のフォルダを選んでください。</string>
+    <string name="delete_local_access_restored">アクセスを再許可しました。確認して削除を再試行してください。</string>
+    <string name="delete_local_archive_busy">この作品の ZIP をインポートしています。完了してから再試行してください。</string>
 </resources>

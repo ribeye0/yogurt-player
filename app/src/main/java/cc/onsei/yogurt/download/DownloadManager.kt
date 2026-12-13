@@ -1,5 +1,7 @@
 package cc.onsei.yogurt.download
 
+import cc.onsei.yogurt.R
+import cc.onsei.yogurt.data.repository.WorkDeletionIssue
 import java.nio.file.StandardCopyOption
 import java.nio.file.Files
 import cc.onsei.yogurt.dlsite.ArchivePartial
@@ -170,6 +172,17 @@ class DownloadManager internal constructor(
         if (!row.publishing || row.conflictingSource != expected) return@command
         jobs[id]?.join()
         start(id, row.title, row.copy(conflictingSource = null, approvedSource = expected))
+    }
+
+    internal suspend fun whileDeletingLocalWork(id: String, delete: suspend () -> Unit) {
+        restore()
+        locks.getOrPut(id) { Mutex() }.withLock {
+            val row = dao.get(id)
+            if (row != null && (row.phase != "Completed" || jobs[id]?.isActive == true))
+                throw WorkDeletionIssue(R.string.delete_local_busy)
+            delete()
+            if (row != null) state.update { tasks -> tasks.filterNot { it.workId == id } }
+        }
     }
 
     fun cancel(workId: String) = command(workId) { id ->

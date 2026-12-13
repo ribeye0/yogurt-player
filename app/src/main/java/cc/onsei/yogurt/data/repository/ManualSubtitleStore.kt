@@ -23,6 +23,8 @@ data class ManualSubtitle(val name: String, val cues: List<Cue>, val fingerprint
 internal class ManualSubtitleStore(private val context: Context) {
     private val directory get() = File(context.noBackupFilesDir, "manual-subtitles")
 
+    fun deleteCopy(key: String) { Files.deleteIfExists(File(directory, key).toPath()) }
+
     fun read(key: String, name: String): ManualSubtitle = parse(File(directory, key), name)
 
     private fun parse(file: File, name: String): ManualSubtitle {

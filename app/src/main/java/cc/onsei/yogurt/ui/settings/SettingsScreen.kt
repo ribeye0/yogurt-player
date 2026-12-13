@@ -622,7 +622,7 @@ private fun SaltSettingsGroup(
 }
 
 @Composable
-private fun SaltSwitchSettingItem(
+internal fun SaltSwitchSettingItem(
     icon: ImageVector,
     title: String,
     subtitle: String,

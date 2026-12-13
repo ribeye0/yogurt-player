@@ -1,0 +1,7 @@
+<resources>
+    <string name="auto_update_check">自动检查更新</string>
+    <string name="auto_update_summary">打开作品库时检查 GitHub，每日一次。</string>
+    <string name="update_reminder">新版 %1$s</string>
+    <string name="update_skip">跳过此版本</string>
+    <string name="update_install_hint">下载完成后，请到“设置 → 关于”安装更新。</string>
+</resources>

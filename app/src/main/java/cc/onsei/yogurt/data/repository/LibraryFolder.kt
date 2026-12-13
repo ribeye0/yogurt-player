@@ -88,16 +88,23 @@ private fun storageVolumeDirectory(context: Context, volume: String): File? {
         .firstOrNull { it.uuid.equals(volume, ignoreCase = true) }?.directory
 }
 
-/** Only ExternalStorageProvider document IDs define a volume and relative filesystem path. */
+internal const val downloadsAuthority = "com.android.providers.downloads.documents"
+
+/** These local providers define paths for specific ID forms. Preserve other document IDs verbatim. */
 internal fun workPathForCopy(context: Context, location: String): String {
     if (File(location).isAbsolute) return location
     val uri = Uri.parse(location)
     if (uri.scheme == "file") return uri.path ?: location
-    if (uri.scheme != "content" || uri.authority != defaultMusicFolder.authority) return location
+    if (uri.scheme != "content" || uri.authority !in setOf(defaultMusicFolder.authority, downloadsAuthority)) return location
     val id = try {
         if (Docs.isTreeUri(uri)) documentId(uri) else Docs.getDocumentId(uri)
     } catch (_: IllegalArgumentException) {
         return location
+    }
+    if (uri.authority == downloadsAuthority) return when {
+        id == "downloads" -> Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).path
+        id.startsWith("raw:/") -> id.removePrefix("raw:")
+        else -> location
     }
     if (':' !in id) return location
     val root = storageVolumeDirectory(context, id.substringBefore(':')) ?: return location

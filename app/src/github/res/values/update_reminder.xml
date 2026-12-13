@@ -1,0 +1,7 @@
+<resources>
+    <string name="auto_update_check">Check for updates automatically</string>
+    <string name="auto_update_summary">Check GitHub once a day when you open the library.</string>
+    <string name="update_reminder">New %1$s</string>
+    <string name="update_skip">Skip this version</string>
+    <string name="update_install_hint">After downloading, go to Settings → About to install the update.</string>
+</resources>

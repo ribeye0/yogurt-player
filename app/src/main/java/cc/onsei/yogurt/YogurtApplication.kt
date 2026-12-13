@@ -63,6 +63,10 @@ open class YogurtApplication : Application() {
 
     internal val workDirectories by lazy { cc.onsei.yogurt.data.repository.WorkDirectories(this) }
 
+    internal val workDeletionManager by lazy {
+        cc.onsei.yogurt.ui.library.WorkDeletionManager(this, libraryRepository, playbackManager)
+    }
+
     internal val archiveImports by lazy { cc.onsei.yogurt.download.ArchiveImports(this) }
 
     val subtitleNotifications by lazy { TranslationNotifications(this) }

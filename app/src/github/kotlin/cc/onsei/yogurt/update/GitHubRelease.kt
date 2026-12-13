@@ -16,7 +16,7 @@ internal fun versionRank(version: String): Int {
 // v0.1.0 and v0.1.1 also use this asset name to find direct upgrades.
 private fun apkFilename(version: String) = "Yogurt-v$version.apk"
 
-internal data class UpdateRelease(val version: String, val size: Long, val sha256: String) {
+internal data class UpdateRelease(val version: String, val size: Long, val sha256: String, val notes: String = "") {
     init {
         versionRank(version)
         require(size > 0 && sha256.matches(Regex("[0-9a-f]{64}")))
@@ -24,11 +24,12 @@ internal data class UpdateRelease(val version: String, val size: Long, val sha25
     val filename get() = apkFilename(version)
     val url get() = "https://github.com/ribeye0/yogurt-player/releases/download/v$version/$filename"
 
-    fun encode(): String = JSONObject().put("version", version).put("size", size).put("sha256", sha256).toString()
+    fun encode(): String = JSONObject().put("version", version).put("size", size).put("sha256", sha256)
+        .put("notes", notes).toString()
 
     companion object {
         fun decode(json: String): UpdateRelease = JSONObject(json).run {
-            UpdateRelease(getString("version"), getLong("size"), getString("sha256"))
+            UpdateRelease(getString("version"), getLong("size"), getString("sha256"), optString("notes"))
         }
     }
 }
@@ -60,9 +61,18 @@ internal class GitHubRelease {
             }
             val digest = asset.getString("digest")
             require(digest.startsWith("sha256:"))
-            return UpdateRelease(version, asset.getLong("size"), digest.removePrefix("sha256:")).also {
+            return UpdateRelease(version, asset.getLong("size"), digest.removePrefix("sha256:"),
+                json.optString("body").take(16_384)).also {
                 require(asset.getString("browser_download_url") == it.url)
             }
         }
     }
+}
+
+// Yogurt releases put English first and Traditional Chinese after a horizontal rule.
+internal fun UpdateRelease.highlights(language: String): String {
+    val sections = notes.replace("\r\n", "\n").split(Regex("(?m)^---[ \t]*$"), limit = 2)
+    val text = if (language == "zh") sections.getOrNull(1)?.takeIf { it.isNotBlank() } ?: sections.first()
+        else sections.first()
+    return text.trim().replace("**", "").replace("`", "").replace(Regex("(?m)^- "), "• ")
 }

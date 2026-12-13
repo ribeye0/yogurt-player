@@ -24,7 +24,7 @@
     <string name="scan_reconciling">Checking library entries…</string>
     <string name="scan_current_root">Folder %1$d of %2$d · %3$s</string>
     <string name="scan_folder_count">Checked %1$d of %2$d entries in this folder</string>
-    <string name="scan_removed_count">Removed %1$d works.</string>
+    <string name="scan_removed_count">Works removed: %1$d.</string>
     <string name="scan_hide">Hide</string>
     <string name="scan_review">Review works outside selected folders (%1$d)</string>
     <string name="scan_review_hint">Select any works from folders you previously removed. Their files will stay on your device.</string>
@@ -42,4 +42,24 @@
     <string name="work_zip_extracting">Extracting files…</string>
     <string name="work_zip_publishing">Adding work to the library…</string>
     <string name="discovery_folder_unavailable">Cannot read %1$s. If access was revoked, select the folder again in Settings.</string>
+    <string name="delete_local_more">More work actions</string>
+    <string name="delete_local_action">Delete local works…</string>
+    <string name="delete_local_confirm">Delete local files for %1$d selected?</string>
+    <string name="delete_local_warning">All files inside each folder shown below will be permanently deleted, including audio, subtitles and extras. Deleted works are also removed from your library, favorites and playback queue.</string>
+    <string name="delete_local_files">Delete local files</string>
+    <string name="delete_local_progress">Deleting %1$d of %2$d</string>
+    <string name="delete_local_result">Deleted %1$d · Unfinished %2$d</string>
+    <string name="delete_local_unsafe">This folder cannot be safely deleted as a separate local work.</string>
+    <string name="delete_local_access">Cannot delete this folder. Check folder access in Settings.</string>
+    <string name="delete_local_busy">This work has a download or subtitle task. Finish or cancel it first.</string>
+    <string name="delete_local_changed">The work or its location has changed. Select it again.</string>
+    <string name="delete_local_failed">Deletion did not finish. Check the folder before retrying.</string>
+    <string name="delete_local_retry">Review and retry</string>
+    <string name="delete_local_stop">Stop playback and delete</string>
+    <string name="delete_local_interrupted">Review the remaining folders before continuing the previous deletion.</string>
+    <string name="delete_local_journal_error">Cannot read or save the deletion request. Check device storage and try again.</string>
+    <string name="delete_local_regrant">Restore folder access</string>
+    <string name="delete_local_wrong_folder">Select the scan or download folder containing this work.</string>
+    <string name="delete_local_access_restored">Folder access restored. Review and retry the deletion.</string>
+    <string name="delete_local_archive_busy">This work is being imported from a ZIP. Wait for the import to finish.</string>
 </resources>
