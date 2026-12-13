@@ -90,6 +90,7 @@ class OfflineTranslation(
         modelReady = { modelFor(it).state.value.ready },
         startService = { SubtitleBatchService.start(context, it) },
         canStart = { !state.value.running && state.value.phase != TranslationPhase.DELETING },
+        exitReason = { pid, since -> interruptedProcess(context, pid, since) },
         awaitInstalled = { spec -> modelFor(spec).state.first { it.ready } },
         process = { target, task, progress ->
             modelFor(task).withModelFile { file ->

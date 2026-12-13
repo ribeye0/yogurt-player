@@ -32,6 +32,8 @@ data class SubtitleBatchStatus(
     val needsModel: Boolean = true,
     val waitingModel: String? = null,
     val currentTrackId: Long? = null,
+    val interruption: SubtitleInterruption? = null,
+    val showRecovery: Boolean = false,
 ) {
     val running get() = phase == BatchPhase.RUNNING
     fun covers(track: Track, language: SubtitleTask) = running && workId == track.workId && task == language && track.id in trackIds
@@ -45,6 +47,7 @@ class WorkSubtitleBatch internal constructor(
     private val startService: (Long) -> Unit,
     private val canStart: () -> Boolean,
     private val awaitInstalled: suspend (SubtitleModelSpec) -> Unit = {},
+    private val exitReason: suspend (Int, Long) -> SubtitleInterruption = { _, _ -> SubtitleInterruption.UNKNOWN },
     private val process: suspend (Track, SubtitleTask, (Int, Int, SubtitleStorageIssue?) -> Unit) -> Unit,
 ) {
     private val dao = database.subtitleBatchDao()
@@ -63,8 +66,18 @@ class WorkSubtitleBatch internal constructor(
             else {
                 batchId = saved.record.id
                 val done = saved.tracks.all { it.outcome == BatchOutcome.DONE }
-                if (done) clearRecord()
+                val record = saved.record
+                // A legacy queue, a manual pause and a model download have no active attempt.
+                val interrupted = !done && record.waitingModel == null &&
+                    record.attemptPid != null && record.attemptStarted != null
+                val reason = when {
+                    done -> { clearRecord(); null }
+                    interrupted -> exitReason(requireNotNull(record.attemptPid), requireNotNull(record.attemptStarted))
+                        .also { dao.endAttempt(record.id, it.name) }
+                    else -> SubtitleInterruption.entries.firstOrNull { it.name == record.interruption }
+                }
                 status.value = snapshot(saved, if (done) BatchPhase.FINISHED else BatchPhase.PAUSED)
+                    .copy(interruption = reason, showRecovery = interrupted || (!done && record.recoveryPending))
                 if (!done && saved.record.waitingModel != null) waitForModel(saved)
             }
         }
@@ -114,7 +127,7 @@ class WorkSubtitleBatch internal constructor(
         if (waitingFor != null && isCurrent(attempt)) {
             status.value = snapshot(saved, BatchPhase.PAUSED)
             waitForModel(saved)
-        } else if (isCurrent(attempt)) startService(attempt)
+        } else if (isCurrent(attempt)) launchAttempt(record.id, attempt)
         else status.value = snapshot(saved, BatchPhase.PAUSED)
     }
 
@@ -135,9 +148,18 @@ class WorkSubtitleBatch internal constructor(
         val overview = snapshot(saved, BatchPhase.RUNNING)
         if (!canStart() || (overview.needsModel && !modelReady(overview.task))) return
         batchId = saved.record.id
-        dao.finishWaiting(saved.record.id)
         status.value = overview.copy(waitingModel = null)
-        startService(++request)
+        launchAttempt(saved.record.id, ++request)
+    }
+
+    private suspend fun launchAttempt(batch: String, attempt: Long) {
+        dao.beginAttempt(batch, android.os.Process.myPid(), System.currentTimeMillis())
+        if (!isCurrent(attempt)) return
+        try {
+            startService(attempt)
+        } catch (e: CancellationException) { throw e }
+        catch (_: IllegalStateException) { startFailed(attempt) }
+        catch (_: SecurityException) { startFailed(attempt) }
     }
 
     private suspend fun clearRecord() {
@@ -154,18 +176,34 @@ class WorkSubtitleBatch internal constructor(
         }
     }
 
-    fun pause() {
+    fun dismissRecovery() {
+        if (!state.value.showRecovery) return
+        status.value = state.value.copy(showRecovery = false)
+        command { batchId?.let { dao.acknowledge(it) } }
+    }
+
+    fun pause() = stopAttempt(null)
+
+    internal fun interrupted(id: Long, reason: SubtitleInterruption) {
+        if (isCurrent(id)) stopAttempt(reason)
+    }
+
+    private fun stopAttempt(reason: SubtitleInterruption?) {
         if (!state.value.running) return
         request++
         worker?.cancel()
         worker = null
-        status.value = state.value.copy(phase = BatchPhase.PAUSED, resumable = batchId != null)
+        status.value = state.value.copy(
+            phase = if (reason == SubtitleInterruption.START_DENIED) BatchPhase.START_FAILED else BatchPhase.PAUSED,
+            resumable = batchId != null, interruption = reason, showRecovery = reason != null)
+        // Serialize the durable pause with any pending reservation or immediate resume.
+        command { batchId?.let { dao.endAttempt(it, reason?.name) } }
     }
 
     internal fun isCurrent(id: Long) = request == id && state.value.running
 
     internal fun startFailed(id: Long) {
-        if (isCurrent(id)) status.value = state.value.copy(phase = BatchPhase.START_FAILED, resumable = true)
+        interrupted(id, SubtitleInterruption.START_DENIED)
     }
 
     internal suspend fun run(id: Long) {
@@ -208,6 +246,7 @@ class WorkSubtitleBatch internal constructor(
                 commands.withLock {
                     if (isCurrent(id)) {
                         if (rows.all { it.outcome == BatchOutcome.DONE }) clearRecord()
+                        else dao.endAttempt(saved.record.id, null)
                         if (request == id || batchId == null) {
                             status.value = snapshot(SavedBatch(saved.record, rows), BatchPhase.FINISHED)
                         }
@@ -215,7 +254,7 @@ class WorkSubtitleBatch internal constructor(
                 }
             }
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { startFailed(id) }
+        catch (_: Exception) { interrupted(id, SubtitleInterruption.UNKNOWN) }
         finally { if (request == id) worker = null }
     }
 }

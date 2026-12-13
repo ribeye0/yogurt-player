@@ -3,7 +3,9 @@ package cc.onsei.yogurt.data.db
 import androidx.room.*
 
 @Entity(tableName = "subtitle_batches")
-internal data class BatchRecord(@PrimaryKey val id: String, val workId: String, val title: String, val language: String, val waitingModel: String? = null)
+internal data class BatchRecord(@PrimaryKey val id: String, val workId: String, val title: String, val language: String, val waitingModel: String? = null,
+    val attemptPid: Int? = null, val attemptStarted: Long? = null, val interruption: String? = null,
+    @ColumnInfo(defaultValue = "0") val recoveryPending: Boolean = false)
 
 internal enum class BatchOutcome { PENDING, DONE, FAILED, EXPORT_PENDING }
 
@@ -34,8 +36,15 @@ internal abstract class SubtitleBatchDao {
     @Query("UPDATE subtitle_batch_tracks SET outcome = :outcome WHERE batchId = :batch AND trackId = :track")
     abstract suspend fun finishTrack(batch: String, track: Long, outcome: BatchOutcome)
 
-    @Query("UPDATE subtitle_batches SET waitingModel = NULL WHERE id = :id")
-    abstract suspend fun finishWaiting(id: String)
+    @Query("""UPDATE subtitle_batches SET waitingModel = NULL, attemptPid = :pid, attemptStarted = :started,
+        interruption = NULL, recoveryPending = 0 WHERE id = :id""")
+    abstract suspend fun beginAttempt(id: String, pid: Int, started: Long)
+
+    @Query("UPDATE subtitle_batches SET attemptPid = NULL, attemptStarted = NULL, interruption = :reason, recoveryPending = (:reason IS NOT NULL) WHERE id = :id")
+    abstract suspend fun endAttempt(id: String, reason: String?)
+
+    @Query("UPDATE subtitle_batches SET recoveryPending = 0 WHERE id = :id")
+    abstract suspend fun acknowledge(id: String)
 
     @Query("DELETE FROM subtitle_batches WHERE id = :id")
     abstract suspend fun remove(id: String)

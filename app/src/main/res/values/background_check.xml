@@ -1,0 +1,33 @@
+<resources>
+    <string name="bg_check">Background activity check</string>
+    <string name="bg_summary">Check battery restrictions and subtitle notifications</string>
+    <string name="bg_start_denied">The subtitle service could not start. Resume with Yogurt open.</string>
+    <string name="bg_timeout">Android stopped the service at its time limit.</string>
+    <string name="bg_stopped">The subtitle service stopped before the task finished.</string>
+    <string name="bg_memory">Android stopped Yogurt because memory was low. Try closing other apps or using a smaller model.</string>
+    <string name="bg_crash">Yogurt crashed while generating subtitles.</string>
+    <string name="bg_anr">Android stopped Yogurt because it was not responding.</string>
+    <string name="bg_user_stop">Android reported a request to stop Yogurt.</string>
+    <string name="bg_resource">Android stopped Yogurt for excessive resource use.</string>
+    <string name="bg_changed">An app update or a change to app settings or permissions interrupted the task.</string>
+    <string name="bg_unknown">Subtitle generation was interrupted. Android did not provide a clear reason.</string>
+    <string name="bg_dismiss">Dismiss reminder</string>
+    <string name="bg_not_started">The subtitle task could not start.</string>
+    <string name="bg_interrupted">Subtitle generation was interrupted.</string>
+    <string name="bg_unavailable">Unavailable</string>
+    <string name="bg_restricted">Restricted. Allow background activity in app battery settings.</string>
+    <string name="bg_not_restricted">Android reports no restriction</string>
+    <string name="bg_exempt">Exempt from battery optimization</string>
+    <string name="bg_optimized">Subject to battery optimization (normal)</string>
+    <string name="bg_enabled">On</string>
+    <string name="bg_disabled">Off</string>
+    <string name="bg_activity">Background activity</string>
+    <string name="bg_optimization">Battery optimization</string>
+    <string name="bg_saver">Battery saver</string>
+    <string name="bg_notifications">Subtitle task notifications</string>
+    <string name="bg_advice">Tap a row for system settings. If tasks keep stopping, check any extra battery limits set by your phone manufacturer. Allowing unrestricted use may drain the battery faster. Hidden notifications do not mean a task has stopped.</string>
+    <string name="bg_copy">Copy diagnostic info</string>
+    <string name="bg_copied">Diagnostic info copied</string>
+    <string name="bg_open_failed">Could not open system settings</string>
+    <string name="bg_hint">Background activity is restricted. Check battery settings before generating subtitles.</string>
+</resources>

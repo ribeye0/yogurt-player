@@ -1,0 +1,33 @@
+<resources>
+    <string name="bg_check">バックグラウンド動作の確認</string>
+    <string name="bg_summary">バッテリー制限と字幕の通知を確認</string>
+    <string name="bg_start_denied">字幕サービスを開始できませんでした。Yogurt を開いたまま再開してください。</string>
+    <string name="bg_timeout">字幕サービスが Android の実行時間の上限に達しました。</string>
+    <string name="bg_stopped">字幕の生成が完了する前にサービスが停止しました。</string>
+    <string name="bg_memory">メモリ不足で Android が Yogurt を終了しました。他のアプリを閉じるか、小さいモデルをお試しください。</string>
+    <string name="bg_crash">字幕の生成中に Yogurt がクラッシュしました。</string>
+    <string name="bg_anr">Yogurt が応答しなくなったため、Android が終了しました。</string>
+    <string name="bg_user_stop">Android によると、Yogurt の停止が要求されました。</string>
+    <string name="bg_resource">リソースの使用量が多いため Android が Yogurt を終了しました。</string>
+    <string name="bg_changed">アプリの更新、設定または権限の変更により中断されました。</string>
+    <string name="bg_unknown">字幕の生成が中断されました。Android から明確な理由を取得できませんでした。</string>
+    <string name="bg_dismiss">通知を閉じる</string>
+    <string name="bg_not_started">字幕の生成を開始できませんでした。</string>
+    <string name="bg_interrupted">前回の字幕生成が中断されました。</string>
+    <string name="bg_unavailable">取得できません</string>
+    <string name="bg_restricted">制限されています。アプリのバッテリー設定でバックグラウンド動作を許可してください。</string>
+    <string name="bg_not_restricted">Android による制限は検出されませんでした</string>
+    <string name="bg_exempt">最適化の対象外</string>
+    <string name="bg_optimized">最適化の対象（通常）</string>
+    <string name="bg_enabled">オン</string>
+    <string name="bg_disabled">オフ</string>
+    <string name="bg_activity">バックグラウンド動作</string>
+    <string name="bg_optimization">バッテリーの最適化</string>
+    <string name="bg_saver">バッテリーセーバー</string>
+    <string name="bg_notifications">字幕タスクの通知</string>
+    <string name="bg_advice">各項目をタップするとシステム設定が開きます。中断が続く場合は端末メーカー独自の省電力設定も確認してください。制限を解除すると電池の消費量が増えることがあります。通知がなくても処理が続いている場合があります。</string>
+    <string name="bg_copy">診断情報をコピー</string>
+    <string name="bg_copied">診断情報をコピーしました</string>
+    <string name="bg_open_failed">システム設定を開けませんでした</string>
+    <string name="bg_hint">バックグラウンド動作が制限されています。字幕の生成前にバッテリー設定を確認してください。</string>
+</resources>

@@ -21,6 +21,8 @@ import cc.onsei.yogurt.data.model.Track
 import cc.onsei.yogurt.data.model.Work
 import cc.onsei.yogurt.translation.SubtitleModelSpec
 import cc.onsei.yogurt.R
+import cc.onsei.yogurt.ui.settings.messageId
+import cc.onsei.yogurt.ui.settings.BackgroundRestrictionHint
 import cc.onsei.yogurt.translation.OfflineTranslation
 import androidx.compose.runtime.saveable.rememberSaveable
 import cc.onsei.yogurt.translation.SavedSubtitleProgress
@@ -113,8 +115,12 @@ internal fun TranslationSheet(translation: OfflineTranslation, notifications: Tr
                 }
             }
             if (showAppearance) SubtitleAppearanceDialog(previewCue) { showAppearance = false }
-            if (work != null && setupTask == null && track.subtitleUri == null && state.manual == null &&
-                !busy && !state.canDelete && otherProgress == SavedSubtitleProgress.NONE && !batch.running && !batch.resumable && batch.ready) {
+            val quickActions = work != null && setupTask == null && track.subtitleUri == null && state.manual == null &&
+                !busy && !state.canDelete && otherProgress == SavedSubtitleProgress.NONE && !batch.running && !batch.resumable && batch.ready
+            if (quickActions || setupTask != null || track.id in batch.trackIds && (batch.running || batch.resumable)) {
+                BackgroundRestrictionHint()
+            }
+            if (quickActions) {
                 QuickSubtitleActions(translation, work, track) { setupTask = it }
             }
             Text(stringResource(R.string.subtitle_source), style = MaterialTheme.typography.titleSmall)
@@ -163,6 +169,7 @@ internal fun TranslationSheet(translation: OfflineTranslation, notifications: Tr
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             if (batch.resumable && track.id in batch.trackIds && batch.workId == track.workId) {
+                batch.interruption?.let { Text(stringResource(it.messageId())) }
                 val spec = batch.waitingModel?.let { SubtitleModelSpec.valueOf(it) }
                 if (spec != null) {
                     Text(stringResource(R.string.subtitle_after_download))

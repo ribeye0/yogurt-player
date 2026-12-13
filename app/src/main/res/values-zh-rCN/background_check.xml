@@ -1,0 +1,33 @@
+<resources>
+    <string name="bg_check">后台运行检查</string>
+    <string name="bg_summary">检查电池限制与字幕任务通知</string>
+    <string name="bg_start_denied">字幕服务无法启动，请保持 Yogurt 在前台再点继续。</string>
+    <string name="bg_timeout">字幕服务已达到 Android 的运行时限。</string>
+    <string name="bg_stopped">字幕任务尚未完成，服务就已停止。</string>
+    <string name="bg_memory">Android 因内存不足而关闭了 Yogurt。可以尝试关闭其他应用或使用更小的模型。</string>
+    <string name="bg_crash">Yogurt 在生成字幕时发生崩溃。</string>
+    <string name="bg_anr">Android 因 Yogurt 无响应而将其关闭。</string>
+    <string name="bg_user_stop">Android 报告 Yogurt 收到停止请求。</string>
+    <string name="bg_resource">Android 因资源占用过高而关闭了 Yogurt。</string>
+    <string name="bg_changed">应用更新、设置或权限变更中断了任务。</string>
+    <string name="bg_unknown">字幕任务中断，Android 未提供明确原因。</string>
+    <string name="bg_dismiss">关闭提醒</string>
+    <string name="bg_not_started">字幕任务未能启动。</string>
+    <string name="bg_interrupted">上次的字幕任务中断了。</string>
+    <string name="bg_unavailable">无法获取</string>
+    <string name="bg_restricted">受到限制，请在应用的电池设置中允许后台运行。</string>
+    <string name="bg_not_restricted">Android 未报告限制</string>
+    <string name="bg_exempt">已忽略电池优化</string>
+    <string name="bg_optimized">适用电池优化（正常状态）</string>
+    <string name="bg_enabled">已开启</string>
+    <string name="bg_disabled">已关闭</string>
+    <string name="bg_activity">后台运行</string>
+    <string name="bg_optimization">电池优化</string>
+    <string name="bg_saver">省电模式</string>
+    <string name="bg_notifications">字幕任务通知</string>
+    <string name="bg_advice">点按各项可打开系统设置。如果任务仍经常中断，请检查手机厂商的额外省电设置。解除限制可能增加耗电量。看不到通知不代表任务已停止。</string>
+    <string name="bg_copy">复制诊断信息</string>
+    <string name="bg_copied">已复制诊断信息</string>
+    <string name="bg_open_failed">无法打开系统设置</string>
+    <string name="bg_hint">后台运行受限，点此检查电池设置，以免字幕生成中断。</string>
+</resources>

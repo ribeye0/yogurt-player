@@ -21,6 +21,8 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cc.onsei.yogurt.R
+import cc.onsei.yogurt.ui.settings.messageId
+import cc.onsei.yogurt.ui.settings.BackgroundRestrictionHint
 import cc.onsei.yogurt.ui.player.JapaneseModelPicker
 import cc.onsei.yogurt.ui.player.subtitleModelFor
 import cc.onsei.yogurt.ui.downloads.SubtitleModelSetup
@@ -55,6 +57,7 @@ internal fun WorkSubtitlePanel(work: Work, files: List<AudioFileEntry>, engine: 
             if (busy) Text(stringResource(R.string.batch_single_busy))
         }
         if (status.resumable) {
+            BackgroundRestrictionHint()
             if (!own) Text(status.workTitle)
             if (status.needsModel && status.task == SubtitleTask.JAPANESE) JapaneseModelPicker(engine)
             val activeModel = subtitleModelFor(status.task, engine)
@@ -79,9 +82,10 @@ internal fun WorkSubtitlePanel(work: Work, files: List<AudioFileEntry>, engine: 
                 BatchPhase.PAUSED -> Text(stringResource(R.string.batch_paused, language, status.processed, status.total))
                 BatchPhase.FINISHED -> Text(stringResource(R.string.batch_finished, language,
                     status.processed - status.failures.size, status.total))
-                BatchPhase.START_FAILED -> Text(stringResource(R.string.batch_start_error))
+                BatchPhase.START_FAILED -> if (status.interruption == null) Text(stringResource(R.string.batch_start_error))
                 BatchPhase.IDLE -> Unit
             }
+            status.interruption?.let { Text(stringResource(it.messageId())) }
             if (status.failures.isNotEmpty()) Text(stringResource(R.string.batch_failures, status.failures.joinToString("、")))
             if (status.exportPending.isNotEmpty()) Text(stringResource(R.string.batch_export_pending, status.exportPending.joinToString("、")))
         } else if (status.running) Text(stringResource(R.string.batch_other_work, status.workTitle))
@@ -128,6 +132,7 @@ private fun BatchTrackPicker(
         text = {
             LazyColumn(Modifier.fillMaxWidth()) {
                 item {
+                    BackgroundRestrictionHint()
                     for (option in SubtitleTask.entries) {
                         FilterChip(selected = task == option, onClick = { changeTask(option) }, label = {
                             Text(stringResource(if (option == SubtitleTask.JAPANESE) R.string.batch_japanese else R.string.batch_chinese))

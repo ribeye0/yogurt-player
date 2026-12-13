@@ -267,6 +267,14 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
 
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
+                snackbarHost = {
+                    cc.onsei.yogurt.ui.downloads.SubtitleRecoveryNotice(
+                        engine = YogurtApplication.instance.subtitles,
+                        visible = libraryVisible,
+                        viewingJobs = currentDestination?.route == TopDestination.Downloads.route,
+                        openJobs = { navigateToDestination(TopDestination.Downloads) },
+                    )
+                },
                 bottomBar = {
                     // Dock MiniPlayer directly above NavigationBar in Column
                     // Scaffold automatically calculates innerPadding to include BOTH!

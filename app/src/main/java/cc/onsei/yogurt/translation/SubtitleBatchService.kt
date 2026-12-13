@@ -86,12 +86,12 @@ class SubtitleBatchService : Service() {
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
-        if (batch.isCurrent(activeRequest)) batch.pause()
+        batch.interrupted(activeRequest, SubtitleInterruption.TIME_LIMIT)
         stopSelf()
     }
 
     override fun onDestroy() {
-        if (batch.isCurrent(activeRequest)) batch.pause()
+        batch.interrupted(activeRequest, SubtitleInterruption.SERVICE_STOPPED)
         scope.cancel()
         super.onDestroy()
     }

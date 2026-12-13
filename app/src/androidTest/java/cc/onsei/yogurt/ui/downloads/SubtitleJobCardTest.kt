@@ -32,6 +32,27 @@ class SubtitleJobCardTest {
         at(.25f).assertIsDisplayed()
     }
 
+    @Test fun interruptedJobOpensDiagnosticsAndKeepsWorkNamesPrivate() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as YogurtApplication
+        val interrupted = SubtitleBatchStatus(phase = BatchPhase.PAUSED, workId = "private-id",
+            workTitle = "private-title", currentTitle = "private-audio", total = 1, resumable = true,
+            interruption = SubtitleInterruption.MEMORY)
+        compose.setContent { BatchJobCard(app.subtitles, interrupted) { _, _ -> } }
+        compose.onNodeWithText(app.getString(R.string.bg_memory)).assertIsDisplayed()
+        compose.onNodeWithText(app.getString(R.string.bg_check)).performClick()
+        for (field in listOf(R.string.bg_activity, R.string.bg_optimization, R.string.bg_saver, R.string.bg_notifications)) {
+            compose.onNodeWithText(app.getString(field)).assertExists()
+        }
+        compose.onNodeWithText(app.getString(R.string.bg_copy)).performScrollTo().performClick()
+        compose.runOnIdle {
+            val report = app.getSystemService(android.content.ClipboardManager::class.java)
+                .primaryClip!!.getItemAt(0).text.toString()
+            assertTrue(report.contains("Yogurt "))
+            assertTrue(report.contains(app.getString(R.string.bg_memory)))
+            assertFalse(report.contains("private-"))
+        }
+    }
+
     @Test fun waitingTaskOpensItsOriginalDirectoryAndCanBeDiscarded() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as YogurtApplication
         val batch = app.subtitles.batch

@@ -391,6 +391,8 @@ internal fun SettingsScreen(directories: DirectorySettingsModel) {
                             SaltActionSettingItem(Icons.Outlined.Download, stringResource(R.string.model_downloads),
                                 stringResource(R.string.model_downloads_hint), onClick = { showModels = true })
                             DirectoryDivider()
+                            BackgroundCheckSetting()
+                            DirectoryDivider()
                             DownloadFolderSetting()
                             DirectoryDivider()
                             DownloadRateSetting(preferencesRepo)
