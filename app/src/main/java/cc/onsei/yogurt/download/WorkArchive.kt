@@ -41,7 +41,7 @@ private fun openArchive(source: File, charset: Charset): ZipFile {
 }
 
 /** Read the central directory first and verify each fully written entry before publication. */
-internal suspend fun unpackArchive(source: File, directory: File) {
+internal suspend fun unpackArchive(source: File, directory: File, progress: () -> Unit = {}) {
     val zip = try {
         openArchive(source, Charsets.UTF_8)
     } catch (e: Exception) {
@@ -78,6 +78,7 @@ internal suspend fun unpackArchive(source: File, directory: File) {
                         count += n
                         if (count > entry.size) throw TransferFailure(DownloadIssue.Archive)
                         output.write(buffer, 0, n)
+                        progress()
                         crc.update(buffer, 0, n)
                     }
                 }

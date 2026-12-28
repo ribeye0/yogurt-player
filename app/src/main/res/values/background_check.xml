@@ -2,6 +2,7 @@
     <string name="bg_check">Background activity check</string>
     <string name="bg_summary">Check battery restrictions and subtitle notifications</string>
     <string name="bg_start_denied">The subtitle service could not start. Resume with Yogurt open.</string>
+    <string name="bg_stalled">Subtitle generation paused after 15 minutes without progress. You can resume the task.</string>
     <string name="bg_timeout">Android stopped the service at its time limit.</string>
     <string name="bg_stopped">The subtitle service stopped before the task finished.</string>
     <string name="bg_memory">Android stopped Yogurt because memory was low. Try closing other apps or using a smaller model.</string>

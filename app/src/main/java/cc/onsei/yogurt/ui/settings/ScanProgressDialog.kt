@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,7 +39,7 @@ internal fun ScanProgressDialog(model: DirectorySettingsModel) {
                         Text(stringResource(R.string.scan_current_root, current.rootIndex, current.rootCount, current.rootName))
                         if (current.total > 0) {
                             LinearProgressIndicator(progress = { current.completed.toFloat() / current.total }, modifier = Modifier.fillMaxWidth())
-                            Text(stringResource(R.string.scan_folder_count, current.completed, current.total))
+                            Text(pluralStringResource(R.plurals.scan_folder_count, current.total, current.completed, current.total))
                             current.workName?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                         } else LinearProgressIndicator(Modifier.fillMaxWidth())
                     }

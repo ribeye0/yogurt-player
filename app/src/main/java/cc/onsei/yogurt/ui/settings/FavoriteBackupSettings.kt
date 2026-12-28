@@ -50,7 +50,7 @@ internal class FavoriteBackupModel : ViewModel() {
                 }
                 skipped = result?.skipped.orEmpty()
                 message = if (result == null) app.getString(R.string.favorite_backup_saved)
-                    else app.getString(R.string.favorite_backup_result, result.matched, skipped.size)
+                    else app.resources.getQuantityString(R.plurals.favorite_backup_result, result.matched, result.matched, skipped.size)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { message = app.getString(R.string.favorite_backup_error) }
             finally { busy = false }

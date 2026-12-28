@@ -12,7 +12,9 @@
     <string name="favorite_backup_hint">换手机时请先扫描作品目录。恢复时会合并同名收藏库，并应用备份中的默认收藏库。</string>
     <string name="favorite_backup_export">导出收藏</string>
     <string name="favorite_backup_restore">恢复收藏</string>
-    <string name="favorite_backup_result">已匹配 %1$d 部作品，跳过 %2$d 部找不到或无法确定的作品。</string>
+    <plurals name="favorite_backup_result">
+        <item quantity="other">已匹配 %1$d 部作品，跳过 %2$d 部找不到或无法确定的作品。</item>
+    </plurals>
     <string name="favorite_backup_saved">已导出收藏。</string>
     <string name="favorite_backup_error">无法读写备份，请检查文件后重试。</string>
     <string name="subtitle_jobs">字幕任务</string>

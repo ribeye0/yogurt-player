@@ -15,7 +15,9 @@
     <string name="translation_url">手動輸入下載網址</string>
     <string name="translation_download">下載模型</string>
     <string name="translation_preparing">正在解碼音訊並偵測語音…</string>
-    <string name="translation_progress">已完成 %1$d / %2$d 段</string>
+    <plurals name="translation_progress">
+        <item quantity="other">已完成 %1$d / %2$d 段</item>
+    </plurals>
     <string name="translation_silent">已完成，這條音軌沒有產生字幕。</string>
     <string name="translation_saved">字幕已存到音檔旁的 sub 目錄。</string>
     <string name="translation_error">字幕生成中斷。請確認音檔可讀、儲存空間足夠，再重試。</string>
@@ -55,9 +57,15 @@
     <string name="batch_select_all">全選</string>
     <string name="batch_selected">已選 %1$d 軌</string>
     <string name="batch_track_complete">已完成</string>
-    <string name="batch_progress">%1$s · 已處理 %2$d/%3$d 軌 · %4$s</string>
-    <string name="batch_paused">%1$s已暫停 · 已處理 %2$d/%3$d 軌</string>
-    <string name="batch_finished">%1$s · %2$d/%3$d 軌字幕已就緒</string>
+    <plurals name="batch_progress">
+        <item quantity="other">%1$s · 已處理 %2$d/%3$d 軌 · %4$s</item>
+    </plurals>
+    <plurals name="batch_paused">
+        <item quantity="other">%1$s已暫停 · 已處理 %2$d/%3$d 軌</item>
+    </plurals>
+    <plurals name="batch_finished">
+        <item quantity="other">%1$s · %2$d/%3$d 軌字幕已就緒</item>
+    </plurals>
     <string name="batch_failures">生成失敗：%1$s</string>
     <string name="batch_export_pending">已存於 Yogurt，尚待匯出：%1$s</string>
     <string name="batch_other_work">「%1$s」正在批量生成字幕</string>

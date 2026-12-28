@@ -23,7 +23,9 @@
     <string name="directory_remove_failed">変更を保存できませんでした。もう一度お試しください。</string>
     <string name="scan_reconciling">ライブラリの登録内容を確認中…</string>
     <string name="scan_current_root">フォルダ %1$d／%2$d · %3$s</string>
-    <string name="scan_folder_count">このフォルダの %1$d／%2$d 件を確認済み</string>
+    <plurals name="scan_folder_count">
+        <item quantity="other">このフォルダの %1$d／%2$d 件を確認済み</item>
+    </plurals>
     <string name="scan_removed_count">作品を %1$d 件削除しました。</string>
     <string name="scan_hide">閉じる</string>
     <string name="scan_review">対象フォルダ外の作品を確認（%1$d 件）</string>

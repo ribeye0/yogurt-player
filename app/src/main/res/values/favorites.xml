@@ -17,7 +17,10 @@
     <string name="collection_add">Add to collection</string>
     <string name="collection_copy">Copy to another collection</string>
     <string name="collection_remove">Remove from this collection</string>
-    <string name="collection_remove_hint">Remove %1$d selected works from “%2$s”?</string>
+    <plurals name="collection_remove_hint">
+        <item quantity="one">Remove %1$d selected work from “%2$s”?</item>
+        <item quantity="other">Remove %1$d selected works from “%2$s”?</item>
+    </plurals>
     <string name="collection_selected">%1$d selected</string>
     <string name="collection_included">Already added</string>
     <string name="collection_heart_add">Add to default collection</string>

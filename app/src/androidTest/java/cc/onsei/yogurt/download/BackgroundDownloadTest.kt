@@ -2,19 +2,72 @@ package cc.onsei.yogurt.download
 
 import android.app.Notification
 import android.app.NotificationManager
+import androidx.activity.ComponentActivity
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import cc.onsei.yogurt.MainActivity
 import cc.onsei.yogurt.YogurtApplication
+import cc.onsei.yogurt.data.db.DownloadRecord
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Assume.assumeNotNull
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class BackgroundDownloadTest {
+    /** Resume two fully received ZIPs through the real service without a DLsite login. */
+    @Test fun concurrentArchiveImportsReleaseTheSharedLease() = runBlocking {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as YogurtApplication
+        assumeTrue(app.packageName.endsWith(".benchmark"))
+        val manager = app.downloadManager
+        val dao = app.database.downloadDao()
+        val root = checkNotNull(app.getExternalFilesDir(null))
+        val records = listOf("RJ99999991", "RJ99999992").map { id ->
+            check(dao.get(id) == null && !root.resolve("library/$id").exists())
+            DownloadRecord(id, id, "Paused", UUID.randomUUID().toString())
+        }
+        try {
+            for (record in records) {
+                dao.put(record)
+                val dir = root.resolve(".yogurt-downloads/${record.attempt}")
+                check(dir.mkdirs())
+                ZipOutputStream(dir.resolve("received.zip").outputStream()).use { zip ->
+                    zip.putNextEntry(ZipEntry("01.wav"))
+                    val block = ByteArray(65536)
+                    repeat(if (record == records.first()) 16 else 512) { zip.write(block) }
+                }
+            }
+            ActivityScenario.launch(ComponentActivity::class.java).use { screen ->
+                screen.onActivity { activity ->
+                    records.forEach { DownloadService.start(activity, it.workId) }
+                    activity.moveTaskToBack(true)
+                }
+                withTimeout(30_000) {
+                    manager.tasks.first { tasks ->
+                        records.all { row ->
+                            tasks.any { it.workId == row.workId && it.status == DownloadStatus.Completed }
+                        }
+                    }
+                    while (manager.onProgress != null) delay(50)
+                }
+                for (row in records) assertTrue(root.resolve("library/${row.workId}/01.wav").isFile)
+            }
+        } finally {
+            for (row in records) {
+                manager.cancel(row.workId).join()
+                app.libraryRepository.findByProduct(row.workId)?.let { app.libraryRepository.deleteWork(it) }
+                root.resolve("library/${row.workId}").deleteRecursively()
+            }
+        }
+        Unit
+    }
+
     /** Opt in with a signed-in emulator, an owned work and notification permission granted. */
     @Test fun downloadAdvancesAndImportsAfterLeavingActivity() = runBlocking {
         val work = InstrumentationRegistry.getArguments().getString("backgroundDownloadWork")

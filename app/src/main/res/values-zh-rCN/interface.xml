@@ -14,7 +14,6 @@
     <string name="sort_tracks">音轨数量 (多到少)</string>
     <string name="sort_recent">最近播放优先</string>
     <string name="sort_by">排序方式</string>
-    <string name="shuffle">随机播放</string>
     <string name="library_summary">共 %1$d 部作品 · %2$d 首音轨</string>
     <string name="track_count">共 %1$d 首音轨</string>
     <string name="no_matching_works">没有匹配的作品</string>
@@ -24,13 +23,7 @@
     <string name="unknown_work">未知作品</string>
     <string name="unknown_circle">未分类社团</string>
     <string name="local_storage">本地存储</string>
-    <string name="library_import_hint">扫描本地文件夹和已解压的作品，自动匹配字幕。</string>
     <string name="loading">加载中…</string>
-    <string name="import_scanning">正在扫描与导入文件夹…</string>
-    <string name="import_success">导入成功：%1$s</string>
-    <string name="import_no_audio">此文件夹中没有支持的音频文件。</string>
-    <string name="import_access_denied">无法访问此文件夹。请重新选择文件夹并授予访问权限。</string>
-    <string name="import_failed">无法导入文件夹，请确认音频文件与访问权限。</string>
     <string name="back_to_exit">再按一次返回以退出应用</string>
     <string name="dlsite_options">DLsite Play 选项</string>
     <string name="dlsite_options_hint">管理在后台运行的网页播放器</string>
@@ -38,6 +31,7 @@
     <string name="dlsite_stop">中止并回到首页</string>
     <string name="dlsite_stop_hint">暂停所有网页音频播放并重设至 play.dlsite.com</string>
     <string name="dlsite_reloading">正在刷新 DLsite Play 页面…</string>
+    <string name="dlsite_page_closed">DLsite Play 页面意外关闭了。</string>
     <string name="dlsite_reload">刷新页面</string>
     <string name="dlsite_reload_hint">重新加载当前网页内容。</string>
     <string name="dl_done">下载完成</string>
@@ -92,7 +86,6 @@
     <string name="timer_duration_hint">设置睡眠定时器的默认时长。</string>
     <string name="timer_wait_track">播完当前曲目后停止</string>
     <string name="timer_wait_hint">定时器倒计时结束时，等待当前语音章节播放完整再静音停止</string>
-    <string name="library_manage">作品库管理</string>
     <string name="filter_off">不过滤</string>
     <string name="filter_short">过滤极短音频</string>
     <string name="filter_short_hint">导入时忽略短于指定时长的音频文件。</string>
@@ -121,7 +114,6 @@
     <string name="player_forward_seconds">快进 %1$d 秒</string>
     <string name="player_track_index">第 %1$d 首，共 %2$d 首</string>
     <string name="search_close">关闭搜索</string>
-    <string name="favorite">收藏作品</string>
     <string name="navigate_back">返回</string>
     <string name="back_to_library">返回作品库</string>
     <string name="recent_works_empty">播放过的作品会显示在这里。</string>
@@ -129,7 +121,9 @@
     <string name="search_exclude_condition">排除 %1$s</string>
     <string name="search_remove_condition">移除 %1$s</string>
     <string name="script_current_line">回到当前台词</string>
-    <string name="library_more_tags">再显示 %1$d 个分类标签</string>
+    <plurals name="library_more_tags">
+        <item quantity="other">再显示 %1$d 个分类标签</item>
+    </plurals>
     <string name="library_fewer_tags">收起</string>
     <string name="subtitle_notification_shortcut">在播放通知中显示桌面字幕开关</string>
     <string name="subtitle_notification_hint">播放时可从媒体通知打开或隐藏桌面字幕。</string>
@@ -150,7 +144,6 @@
     <string name="subtitle_background_transparency">背景透明度</string>
     <string name="subtitle_preview">字幕会像这样显示。</string>
     <plurals name="tag_row_count">
-        <item quantity="one">%d 行</item>
         <item quantity="other">%d 行</item>
     </plurals>
     <string name="privacy_policy">隐私政策</string>

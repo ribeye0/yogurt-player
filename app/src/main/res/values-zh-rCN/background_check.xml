@@ -2,6 +2,7 @@
     <string name="bg_check">后台运行检查</string>
     <string name="bg_summary">检查电池限制与字幕任务通知</string>
     <string name="bg_start_denied">字幕服务无法启动，请保持 Yogurt 在前台再点继续。</string>
+    <string name="bg_stalled">字幕生成已连续 15 分钟没有进展，任务已暂停，可继续。</string>
     <string name="bg_timeout">字幕服务已达到 Android 的运行时限。</string>
     <string name="bg_stopped">字幕任务尚未完成，服务就已停止。</string>
     <string name="bg_memory">Android 因内存不足而关闭了 Yogurt。可以尝试关闭其他应用或使用更小的模型。</string>

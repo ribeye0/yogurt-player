@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import cc.onsei.yogurt.dlsite.WorkIdParser
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -146,7 +147,7 @@ internal fun GenreChips(
         ContextualFlowRow(itemCount = tags.size, maxLines = rowLimit, horizontalArrangement = horizontal,
             verticalArrangement = vertical, overflow = ContextualFlowRowOverflow.expandIndicator {
                 val remaining = totalItemCount - shownItemCount
-                TagDisclosure("+$remaining", stringResource(R.string.library_more_tags, remaining), labelStyle,
+                TagDisclosure("+$remaining", pluralStringResource(R.plurals.library_more_tags, remaining, remaining), labelStyle,
                     if (onClick == null) null else ({ expanded = true }))
             }) { index -> tagChip(tags[index]) }
     } else {

@@ -8,7 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
-import android.os.PowerManager
+import cc.onsei.yogurt.ProgressWakeLock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import cc.onsei.yogurt.MainActivity
@@ -22,7 +22,7 @@ class ModelDownloadService : Service() {
     private val models get() = (application as YogurtApplication).subtitles
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
     private val wake by lazy {
-        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Yogurt:ModelDownload")
+        ProgressWakeLock(this, "Yogurt:ModelDownload")
     }
     private var latestStart = 0
     private var foreground = false
@@ -51,7 +51,7 @@ class ModelDownloadService : Service() {
                 return START_NOT_STICKY
             }
             foreground = true
-            wake.acquire()
+            wake.start(scope) { stopSelf() }
             scope.launch {
                 var last = emptyList<Pair<SubtitleModelSpec, ModelStatus>>()
                 while (isActive) {
@@ -64,7 +64,7 @@ class ModelDownloadService : Service() {
         }
         if (spec !in active) {
             val job = scope.launch(start = CoroutineStart.LAZY) {
-                try { models.modelFor(spec).receive() }
+                try { models.modelFor(spec).receive(wake::progress) }
                 finally {
                     active.remove(spec)
                     if (active.isEmpty()) stopSelfResult(latestStart)
@@ -100,7 +100,7 @@ class ModelDownloadService : Service() {
     override fun onDestroy() {
         scope.cancel()
         if (foreground) {
-            if (wake.isHeld) wake.release()
+            wake.close()
             stopForeground(STOP_FOREGROUND_REMOVE)
         }
         super.onDestroy()

@@ -12,7 +12,9 @@
     <string name="favorite_backup_hint">換手機時請先掃描作品目錄。還原會合併同名收藏庫，並套用備份中的預設收藏庫。</string>
     <string name="favorite_backup_export">匯出收藏</string>
     <string name="favorite_backup_restore">還原收藏</string>
-    <string name="favorite_backup_result">已配對 %1$d 部作品，略過 %2$d 部找不到或無法確定的作品。</string>
+    <plurals name="favorite_backup_result">
+        <item quantity="other">已配對 %1$d 部作品，略過 %2$d 部找不到或無法確定的作品。</item>
+    </plurals>
     <string name="favorite_backup_saved">已匯出收藏。</string>
     <string name="favorite_backup_error">無法讀寫備份，請確認檔案後再試一次。</string>
     <string name="subtitle_jobs">字幕任務</string>

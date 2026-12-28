@@ -15,7 +15,9 @@
     <string name="translation_url">ダウンロード URL を入力</string>
     <string name="translation_download">モデルをダウンロード</string>
     <string name="translation_preparing">音声を読み込み、発話区間を検出しています…</string>
-    <string name="translation_progress">%2$d 区間のうち %1$d 区間が完了</string>
+    <plurals name="translation_progress">
+        <item quantity="other">%2$d 区間のうち %1$d 区間が完了</item>
+    </plurals>
     <string name="translation_silent">完了しました。字幕は生成されませんでした。</string>
     <string name="translation_saved">音声ファイルと同じ場所の sub フォルダに字幕を保存しました。</string>
     <string name="translation_error">字幕生成を中断しました。音声ファイルと空き容量を確認して再試行してください。</string>
@@ -55,9 +57,15 @@
     <string name="batch_select_all">すべて選択</string>
     <string name="batch_selected">%1$d 件選択中</string>
     <string name="batch_track_complete">完了</string>
-    <string name="batch_progress">%1$s · %2$d/%3$d 処理済み · %4$s</string>
-    <string name="batch_paused">%1$s を一時停止 · %2$d/%3$d 処理済み</string>
-    <string name="batch_finished">%1$s · %2$d/%3$d トラックの字幕が完成</string>
+    <plurals name="batch_progress">
+        <item quantity="other">%1$s · %2$d/%3$d 処理済み · %4$s</item>
+    </plurals>
+    <plurals name="batch_paused">
+        <item quantity="other">%1$s を一時停止 · %2$d/%3$d 処理済み</item>
+    </plurals>
+    <plurals name="batch_finished">
+        <item quantity="other">%1$s · %2$d/%3$d トラックの字幕が完成</item>
+    </plurals>
     <string name="batch_failures">失敗したトラック：%1$s</string>
     <string name="batch_export_pending">アプリ内に保存済み・書き出し待ち：%1$s</string>
     <string name="batch_other_work">「%1$s」の字幕を一括生成中</string>

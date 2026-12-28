@@ -52,7 +52,7 @@ class TranslationNotifications(private val context: Context) {
         val preparing = status.phase == TranslationPhase.PREPARING
         val message = if (preparing) context.getString(R.string.translation_timeline_preparing)
             else if (status.total == 0) context.getString(R.string.translation_generating)
-            else context.getString(R.string.translation_progress, status.completed, status.total)
+            else context.resources.getQuantityString(R.plurals.translation_progress, status.total, status.completed, status.total)
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_translation_progress)

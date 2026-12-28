@@ -51,6 +51,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.widget.FrameLayout
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.viewinterop.AndroidView
 import cc.onsei.yogurt.YogurtApplication
 import cc.onsei.yogurt.R
@@ -61,8 +64,8 @@ import kotlinx.coroutines.launch
 /**
  * DLsite Play integration screen.
  *
- * Preserves the WebView instance across tab switches via [DLsiteWebManager] so web playback,
- * login session, and navigation are never lost when the user checks their library or downloads.
+ * Retains playback and navigation on short tab switches. After a renderer exit,
+ * let the user retry explicitly to avoid repeatedly loading a broken page.
  *
  * Displays rich work metadata in the top download bar including the DLsite RJ ID and archive file size.
  */
@@ -70,12 +73,16 @@ import kotlinx.coroutines.launch
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun DLsitePlayScreen(onExit: () -> Unit) {
-    val navigateBack = { DLsiteWebManager.handleBack(onAtHome = onExit) }
+    val web = YogurtApplication.instance.dlsiteWeb
+    val losses by web.rendererLosses.collectAsState()
+    var acknowledged by remember { mutableLongStateOf(losses) }
+    val retry = { acknowledged = losses }
+    val navigateBack = { web.handleBack(onAtHome = onExit) }
     BackHandler(onBack = navigateBack)
 
-    val currentWorkId by DLsiteWebManager.currentWorkId.collectAsState()
-    val currentTitle by DLsiteWebManager.currentTitle.collectAsState()
-    val detectedSize by DLsiteWebManager.detectedSize.collectAsState()
+    val currentWorkId by web.currentWorkId.collectAsState()
+    val currentTitle by web.currentTitle.collectAsState()
+    val detectedSize by web.detectedSize.collectAsState()
 
     val downloadManager = YogurtApplication.instance.downloadManager
     val startDownload = rememberStartDownload()
@@ -196,7 +203,7 @@ fun DLsitePlayScreen(onExit: () -> Unit) {
                     // Abort / Stop button
                     IconButton(
                         onClick = {
-                            DLsiteWebManager.stopAndReset()
+                            web.stopAndReset()
                             scope.launch {
                                 snackbarHostState.showSnackbar(stoppedMessage)
                             }
@@ -209,7 +216,7 @@ fun DLsitePlayScreen(onExit: () -> Unit) {
                         )
                     }
                     // Reload button
-                    IconButton(onClick = { DLsiteWebManager.reload() }) {
+                    IconButton(onClick = { if (losses != acknowledged) retry() else web.reload() }) {
                         Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.dlsite_reload))
                     }
                 },
@@ -225,12 +232,18 @@ fun DLsitePlayScreen(onExit: () -> Unit) {
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            AndroidView(
-                factory = { ctx ->
-                    DLsiteWebManager.getOrCreateWebView(ctx)
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (losses != acknowledged) {
+                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.dlsite_page_closed))
+                    FilledTonalButton(onClick = retry) { Text(stringResource(R.string.dl_retry)) }
+                }
+            } else key(losses) {
+                AndroidView(
+                    factory = { FrameLayout(it).also(web::attach) },
+                    onRelease = web::detach,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }

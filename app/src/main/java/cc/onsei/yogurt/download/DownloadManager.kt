@@ -41,6 +41,9 @@ class DownloadManager internal constructor(
     private val state = MutableStateFlow<List<DownloadTask>>(emptyList())
     val tasks = state.asStateFlow()
     private val locks = ConcurrentHashMap<String, Mutex>()
+    @Volatile internal var onProgress: (() -> Unit)? = null
+    private fun progress() { onProgress?.invoke() }
+
     private val jobs = mutableMapOf<String, Job>()
     private val sizes = ConcurrentHashMap<String, Long>()
     private fun storage() = context.getExternalFilesDir(null) ?: throw TransferFailure(DownloadIssue.Storage)
@@ -221,7 +224,7 @@ class DownloadManager internal constructor(
                 withContext(Dispatchers.IO) {
                     val album = directory.resolve("album")
                     if (album.exists() && !album.deleteRecursively()) throw TransferFailure(DownloadIssue.Storage)
-                    unpackArchive(zip, album)
+                    unpackArchive(zip, album, ::progress)
                 }
             }
             currentCoroutineContext().ensureActive()
@@ -270,6 +273,7 @@ class DownloadManager internal constructor(
         var lastBytes = 0L
         withDownloadNetwork(policy) { network ->
             source.download(id, network, partial) { bytes, expected ->
+                if (bytes > lastBytes) progress()
                 val now = SystemClock.elapsedRealtime()
                 if (lastTime == 0L || now - lastTime >= 500) {
                     val speed = if (lastTime > 0 && bytes >= lastBytes) String.format(java.util.Locale.getDefault(),
@@ -294,7 +298,7 @@ class DownloadManager internal constructor(
             // Tasks queued before shared download folders were introduced finish at their original location.
             publishWork(context, repository, storage(), directory.resolve("album"), row.workId, row.title, row.approvedSource)
         } else {
-            publishTreeWork(context, repository, directory.resolve("album"), row)
+            publishTreeWork(context, repository, directory.resolve("album"), row, ::progress)
         }
         persist(row.copy(phase = "Completed", publishing = false, issue = null, conflictingSource = null, approvedSource = null))
         withContext(Dispatchers.IO) { directory.deleteRecursively() }

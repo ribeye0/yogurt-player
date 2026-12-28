@@ -15,7 +15,10 @@
     <string name="translation_url">Enter a download URL</string>
     <string name="translation_download">Download model</string>
     <string name="translation_preparing">Decoding audio and finding speech…</string>
-    <string name="translation_progress">Completed %1$d of %2$d passages</string>
+    <plurals name="translation_progress">
+        <item quantity="one">Completed %1$d of %2$d passage</item>
+        <item quantity="other">Completed %1$d of %2$d passages</item>
+    </plurals>
     <string name="translation_silent">Finished. No subtitle lines were produced.</string>
     <string name="translation_saved">Subtitles saved in the sub folder beside the audio file.</string>
     <string name="translation_error">Subtitle generation stopped. Check the audio file and available storage, then retry.</string>
@@ -58,9 +61,18 @@
     <string name="batch_select_all">Select all</string>
     <string name="batch_selected">%1$d selected</string>
     <string name="batch_track_complete">Complete</string>
-    <string name="batch_progress">%1$s · %2$d/%3$d tracks processed · %4$s</string>
-    <string name="batch_paused">%1$s paused · %2$d/%3$d tracks processed</string>
-    <string name="batch_finished">%1$s · %2$d/%3$d tracks ready</string>
+    <plurals name="batch_progress">
+        <item quantity="one">%1$s · %2$d/%3$d track processed · %4$s</item>
+        <item quantity="other">%1$s · %2$d/%3$d tracks processed · %4$s</item>
+    </plurals>
+    <plurals name="batch_paused">
+        <item quantity="one">%1$s paused · %2$d/%3$d track processed</item>
+        <item quantity="other">%1$s paused · %2$d/%3$d tracks processed</item>
+    </plurals>
+    <plurals name="batch_finished">
+        <item quantity="one">%1$s · %2$d/%3$d track ready</item>
+        <item quantity="other">%1$s · %2$d/%3$d tracks ready</item>
+    </plurals>
     <string name="batch_failures">Failed tracks: %1$s</string>
     <string name="batch_export_pending">Saved in Yogurt, pending export: %1$s</string>
     <string name="batch_other_work">Batch subtitles in progress for %1$s</string>

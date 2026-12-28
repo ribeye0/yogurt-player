@@ -23,7 +23,9 @@
     <string name="directory_remove_failed">无法保存更改，请重试。</string>
     <string name="scan_reconciling">正在核对作品库记录…</string>
     <string name="scan_current_root">目录 %1$d／%2$d · %3$s</string>
-    <string name="scan_folder_count">本目录已检查 %1$d／%2$d 项</string>
+    <plurals name="scan_folder_count">
+        <item quantity="other">本目录已检查 %1$d／%2$d 项</item>
+    </plurals>
     <string name="scan_removed_count">已移除 %1$d 部作品。</string>
     <string name="scan_hide">收起</string>
     <string name="scan_review">查看不在已选目录内的作品（%1$d）</string>

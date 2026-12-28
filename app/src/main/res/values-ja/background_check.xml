@@ -2,6 +2,7 @@
     <string name="bg_check">バックグラウンド動作の確認</string>
     <string name="bg_summary">バッテリー制限と字幕の通知を確認</string>
     <string name="bg_start_denied">字幕サービスを開始できませんでした。Yogurt を開いたまま再開してください。</string>
+    <string name="bg_stalled">字幕の生成が15分間進まなかったため一時停止しました。タスクを再開できます。</string>
     <string name="bg_timeout">字幕サービスが Android の実行時間の上限に達しました。</string>
     <string name="bg_stopped">字幕の生成が完了する前にサービスが停止しました。</string>
     <string name="bg_memory">メモリ不足で Android が Yogurt を終了しました。他のアプリを閉じるか、小さいモデルをお試しください。</string>

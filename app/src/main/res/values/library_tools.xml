@@ -12,7 +12,10 @@
     <string name="favorite_backup_hint">On a new device, scan your work folders first. Restore merges collections by name and applies the default collection from the backup.</string>
     <string name="favorite_backup_export">Export favorites</string>
     <string name="favorite_backup_restore">Restore favorites</string>
-    <string name="favorite_backup_result">Matched %1$d works. Skipped %2$d unmatched or ambiguous works.</string>
+    <plurals name="favorite_backup_result">
+        <item quantity="one">Matched %1$d work. Skipped %2$d without a unique match.</item>
+        <item quantity="other">Matched %1$d works. Skipped %2$d without a unique match.</item>
+    </plurals>
     <string name="favorite_backup_saved">Favorites exported.</string>
     <string name="favorite_backup_error">Could not read or write the backup. Please check the file and try again.</string>
     <string name="subtitle_jobs">Subtitle tasks</string>

@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cc.onsei.yogurt.data.model.Track
@@ -164,8 +165,9 @@ internal fun TranslationSheet(translation: OfflineTranslation, notifications: Tr
             HorizontalDivider()
             Text(stringResource(R.string.subtitle_generation), style = MaterialTheme.typography.titleSmall)
             if (batch.covers(track, state.task)) {
-                Text(stringResource(if (batch.windowsTotal > 0) R.string.translation_progress else R.string.translation_generating,
-                    batch.windowsDone, batch.windowsTotal))
+                Text(if (batch.windowsTotal > 0) {
+                    pluralStringResource(R.plurals.translation_progress, batch.windowsTotal, batch.windowsDone, batch.windowsTotal)
+                } else stringResource(R.string.translation_generating))
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             if (batch.resumable && track.id in batch.trackIds && batch.workId == track.workId) {
@@ -235,7 +237,7 @@ internal fun TranslationSheet(translation: OfflineTranslation, notifications: Tr
                     TranslationPhase.TRANSLATING -> {
                         if (state.total > 0) {
                             LinearProgressIndicator(progress = { state.completed.toFloat() / state.total }, modifier = Modifier.fillMaxWidth())
-                            Text(stringResource(R.string.translation_progress, state.completed, state.total))
+                            Text(pluralStringResource(R.plurals.translation_progress, state.total, state.completed, state.total))
                         } else {
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                             Text(stringResource(R.string.translation_generating))

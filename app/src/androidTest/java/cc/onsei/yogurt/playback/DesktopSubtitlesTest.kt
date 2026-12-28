@@ -195,7 +195,7 @@ class DesktopSubtitlesTest {
             caption(null)
             app.preferencesRepository.setDesktopSubtitles(true)
             caption("B opening")
-            shell("am start -n cc.onsei.yogurt/.MainActivity")
+            shell("am start -n ${app.packageName}/${MainActivity::class.java.name}")
             caption(null)
             assertTrue(manager.playerState.value.isPlaying)
         } finally {

@@ -14,7 +14,6 @@
     <string name="sort_tracks">Most tracks first</string>
     <string name="sort_recent">Last played</string>
     <string name="sort_by">Sort by</string>
-    <string name="shuffle">Shuffle</string>
     <string name="library_summary">Works: %1$d · Tracks: %2$d</string>
     <string name="track_count">Tracks: %1$d</string>
     <string name="no_matching_works">No matching works</string>
@@ -24,13 +23,7 @@
     <string name="unknown_work">Unknown work</string>
     <string name="unknown_circle">Unknown circle</string>
     <string name="local_storage">Local storage</string>
-    <string name="library_import_hint">Scan local folders and extracted works to match audio with subtitles.</string>
     <string name="loading">Loading…</string>
-    <string name="import_scanning">Scanning and importing folder…</string>
-    <string name="import_success">Imported %1$s</string>
-    <string name="import_no_audio">No supported audio files were found in this folder.</string>
-    <string name="import_access_denied">Folder access was denied. Select the folder again to grant access.</string>
-    <string name="import_failed">Could not import the folder. Check its audio files and access permissions.</string>
     <string name="back_to_exit">Press back again to exit</string>
     <string name="dlsite_options">DLsite Play options</string>
     <string name="dlsite_options_hint">Manage the web player running in the background.</string>
@@ -38,6 +31,7 @@
     <string name="dlsite_stop">Stop and return home</string>
     <string name="dlsite_stop_hint">Stop web audio and return to play.dlsite.com.</string>
     <string name="dlsite_reloading">Reloading DLsite Play…</string>
+    <string name="dlsite_page_closed">The DLsite Play page closed unexpectedly.</string>
     <string name="dlsite_reload">Reload page</string>
     <string name="dlsite_reload_hint">Reload the current page.</string>
     <string name="dl_done">Download complete</string>
@@ -92,7 +86,6 @@
     <string name="timer_duration_hint">Set the default countdown for the sleep timer.</string>
     <string name="timer_wait_track">Finish the current track</string>
     <string name="timer_wait_hint">When the timer ends, finish the current track before stopping.</string>
-    <string name="library_manage">Library management</string>
     <string name="filter_off">No filter</string>
     <string name="filter_short">Filter short audio files</string>
     <string name="filter_short_hint">Ignore audio shorter than the selected duration when importing.</string>
@@ -123,7 +116,6 @@
     <string name="player_forward_seconds">Forward %1$d sec</string>
     <string name="player_track_index">Track %1$d of %2$d</string>
     <string name="search_close">Close search</string>
-    <string name="favorite">Favorite</string>
     <string name="navigate_back">Back</string>
     <string name="back_to_library">Back to library</string>
     <string name="recent_works_empty">Works you play will appear here.</string>
@@ -131,7 +123,10 @@
     <string name="search_exclude_condition">Exclude %1$s</string>
     <string name="search_remove_condition">Remove %1$s</string>
     <string name="script_current_line">Return to current line</string>
-    <string name="library_more_tags">Show %1$d more tags</string>
+    <plurals name="library_more_tags">
+        <item quantity="one">Show %1$d more tag</item>
+        <item quantity="other">Show %1$d more tags</item>
+    </plurals>
     <string name="library_fewer_tags">Show less</string>
     <string name="subtitle_notification_shortcut">Desktop subtitles in playback notification</string>
     <string name="subtitle_notification_hint">Add a shortcut to show or hide desktop subtitles during playback.</string>

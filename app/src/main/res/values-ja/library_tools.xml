@@ -12,7 +12,9 @@
     <string name="favorite_backup_hint">新しい端末では先に作品フォルダをスキャンしてください。復元すると同名のコレクションが統合され、バックアップ内の既定のコレクションが適用されます。</string>
     <string name="favorite_backup_export">お気に入りを書き出す</string>
     <string name="favorite_backup_restore">お気に入りを復元</string>
-    <string name="favorite_backup_result">%1$d 作品が一致しました。特定できなかった %2$d 作品をスキップしました。</string>
+    <plurals name="favorite_backup_result">
+        <item quantity="other">%1$d 作品が一致しました。特定できなかった %2$d 作品をスキップしました。</item>
+    </plurals>
     <string name="favorite_backup_saved">お気に入りを書き出しました。</string>
     <string name="favorite_backup_error">バックアップを読み書きできません。ファイルを確認してください。</string>
     <string name="subtitle_jobs">字幕タスク</string>

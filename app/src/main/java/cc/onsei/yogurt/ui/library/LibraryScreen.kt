@@ -111,6 +111,7 @@ import cc.onsei.yogurt.dlsite.productLocale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -211,7 +212,7 @@ internal fun LibraryScreen(
     }
     if (selecting && removing && collection != null) {
         AlertDialog(onDismissRequest = { removing = false }, title = { Text(stringResource(R.string.collection_remove)) },
-            text = { Text(stringResource(R.string.collection_remove_hint, selected.size,
+            text = { Text(pluralStringResource(R.plurals.collection_remove_hint, selected.size, selected.size,
                 collection.collection.name ?: stringResource(R.string.collection_original))) },
             confirmButton = { TextButton(onClick = {
                 scope.launch {

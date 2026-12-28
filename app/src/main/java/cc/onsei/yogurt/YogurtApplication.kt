@@ -1,6 +1,8 @@
 package cc.onsei.yogurt
 
 import android.app.Application
+import android.content.ComponentCallbacks2
+import cc.onsei.yogurt.ui.dlsiteplay.DLsiteWebManager
 import cc.onsei.yogurt.data.db.YogurtDatabase
 import cc.onsei.yogurt.data.repository.GenreUpdates
 import cc.onsei.yogurt.data.repository.LibraryRepository
@@ -23,6 +25,17 @@ import kotlinx.coroutines.flow.SharingStarted
 import cc.onsei.yogurt.download.DownloadRateLimiter
 
 open class YogurtApplication : Application() {
+
+    internal val dlsiteWeb by lazy { DLsiteWebManager() }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+        ) dlsiteWeb.releaseIfIdle()
+    }
 
     val database: YogurtDatabase by lazy {
         YogurtDatabase.open(applicationContext, "yogurt.db")

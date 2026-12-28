@@ -14,7 +14,6 @@
     <string name="sort_tracks">トラック数（多い順）</string>
     <string name="sort_recent">最近再生した順</string>
     <string name="sort_by">並べ替え</string>
-    <string name="shuffle">シャッフル再生</string>
     <string name="library_summary">%1$d 作品 · %2$d トラック</string>
     <string name="track_count">全 %1$d トラック</string>
     <string name="no_matching_works">該当する作品はありません</string>
@@ -24,13 +23,7 @@
     <string name="unknown_work">不明な作品</string>
     <string name="unknown_circle">サークル未設定</string>
     <string name="local_storage">端末ストレージ</string>
-    <string name="library_import_hint">端末内のフォルダや展開済みの作品をスキャンし、音声と字幕を対応付けます。</string>
     <string name="loading">読み込み中…</string>
-    <string name="import_scanning">フォルダをスキャンして取り込み中…</string>
-    <string name="import_success">「%1$s」を取り込みました</string>
-    <string name="import_no_audio">このフォルダには対応する音声ファイルがありません。</string>
-    <string name="import_access_denied">フォルダへのアクセスが許可されていません。フォルダを選び直してアクセスを許可してください。</string>
-    <string name="import_failed">フォルダを取り込めません。音声ファイルとアクセス権限を確認してください。</string>
     <string name="back_to_exit">もう一度戻ると終了します</string>
     <string name="dlsite_options">DLsite Play のオプション</string>
     <string name="dlsite_options_hint">バックグラウンドのウェブプレイヤーを操作します。</string>
@@ -38,6 +31,7 @@
     <string name="dlsite_stop">停止してホームに戻る</string>
     <string name="dlsite_stop_hint">ウェブで再生中の音声を停止し、play.dlsite.com に戻ります。</string>
     <string name="dlsite_reloading">DLsite Play を再読み込み中…</string>
+    <string name="dlsite_page_closed">DLsite Play のページが予期せず閉じました。</string>
     <string name="dlsite_reload">ページを再読み込み</string>
     <string name="dlsite_reload_hint">現在のページを再読み込みします。</string>
     <string name="dl_done">ダウンロード完了</string>
@@ -92,7 +86,6 @@
     <string name="timer_duration_hint">スリープタイマーの初期時間を選びます。</string>
     <string name="timer_wait_track">トラックの最後まで再生</string>
     <string name="timer_wait_hint">タイマー終了後も現在のトラックの最後まで再生します。</string>
-    <string name="library_manage">ライブラリ管理</string>
     <string name="filter_off">絞り込みなし</string>
     <string name="filter_short">短い音声を除外</string>
     <string name="filter_short_hint">取り込み時に指定した秒数より短い音声を除外します。</string>
@@ -121,7 +114,6 @@
     <string name="player_forward_seconds">%1$d 秒進む</string>
     <string name="player_track_index">%2$d トラック中 %1$d 曲目</string>
     <string name="search_close">検索を閉じる</string>
-    <string name="favorite">お気に入り</string>
     <string name="navigate_back">戻る</string>
     <string name="back_to_library">ライブラリに戻る</string>
     <string name="recent_works_empty">再生した作品がここに表示されます。</string>
@@ -129,7 +121,9 @@
     <string name="search_exclude_condition">%1$s を除外</string>
     <string name="search_remove_condition">%1$s を削除</string>
     <string name="script_current_line">現在の台詞に戻る</string>
-    <string name="library_more_tags">残り%1$d件のタグを表示</string>
+    <plurals name="library_more_tags">
+        <item quantity="other">残り%1$d件のタグを表示</item>
+    </plurals>
     <string name="library_fewer_tags">折りたたむ</string>
     <string name="subtitle_notification_shortcut">再生通知にデスクトップ字幕ボタンを表示</string>
     <string name="subtitle_notification_hint">再生中に通知からデスクトップ字幕の表示を切り替えられます。</string>
@@ -150,7 +144,6 @@
     <string name="subtitle_background_transparency">背景の透明度</string>
     <string name="subtitle_preview">字幕はこのように表示されます。</string>
     <plurals name="tag_row_count">
-        <item quantity="one">%d 行</item>
         <item quantity="other">%d 行</item>
     </plurals>
     <string name="privacy_policy">プライバシーポリシー</string>

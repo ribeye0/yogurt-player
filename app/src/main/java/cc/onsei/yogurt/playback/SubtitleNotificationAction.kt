@@ -1,6 +1,8 @@
 package cc.onsei.yogurt.playback
 
 import android.os.Bundle
+import android.os.Process
+import androidx.media3.common.Player
 import android.provider.Settings
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
@@ -32,8 +34,19 @@ internal class SubtitleNotificationAction(
     private var buttons = emptyList<CommandButton>()
 
     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+        val own = controller.uid == Process.myUid()
+        val notification = own && session.isMediaNotificationController(controller)
+        if (!own && !controller.isTrusted) return MediaSession.ConnectionResult.reject()
+
         val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-        if (session.isMediaNotificationController(controller)) {
+        if (!own) {
+            // System transports can control playback, but cannot supply URIs or edit the queue.
+            result.setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
+                .remove(Player.COMMAND_SET_MEDIA_ITEM)
+                .remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+                .build())
+        }
+        if (notification) {
             result.setAvailableSessionCommands(commands).setMediaButtonPreferences(buttons)
         }
         return result.build()
@@ -58,7 +71,7 @@ internal class SubtitleNotificationAction(
 
     override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo,
         customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
-        if (!session.isMediaNotificationController(controller) || (customCommand != show && customCommand != hide)) {
+        if (controller.uid != Process.myUid() || !session.isMediaNotificationController(controller) || (customCommand != show && customCommand != hide)) {
             return super.onCustomCommand(session, controller, customCommand, args)
         }
         val enabled = customCommand == show

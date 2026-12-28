@@ -1,7 +1,7 @@
 package cc.onsei.yogurt.ui.settings
 
 import android.content.Context
-import cc.onsei.yogurt.ui.dlsiteplay.DLsiteWebManager
+import cc.onsei.yogurt.YogurtApplication
 import coil.imageLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,6 +12,6 @@ internal suspend fun clearMediaCaches(context: Context) {
     withContext(Dispatchers.IO) { images.diskCache?.clear() }
     withContext(Dispatchers.Main.immediate) {
         images.memoryCache?.clear()
-        DLsiteWebManager.clearResourceCache(context)
+        YogurtApplication.instance.dlsiteWeb.clearResourceCache(context)
     }
 }

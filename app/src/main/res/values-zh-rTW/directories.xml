@@ -23,7 +23,9 @@
     <string name="directory_remove_failed">無法儲存變更，請重試。</string>
     <string name="scan_reconciling">正在核對作品庫紀錄…</string>
     <string name="scan_current_root">目錄 %1$d／%2$d · %3$s</string>
-    <string name="scan_folder_count">本目錄已檢查 %1$d／%2$d 項</string>
+    <plurals name="scan_folder_count">
+        <item quantity="other">本目錄已檢查 %1$d／%2$d 項</item>
+    </plurals>
     <string name="scan_removed_count">已移除 %1$d 部作品。</string>
     <string name="scan_hide">收起</string>
     <string name="scan_review">檢視不在已選目錄內的作品（%1$d）</string>

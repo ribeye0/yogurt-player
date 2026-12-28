@@ -1,0 +1,21 @@
+<resources>
+    <string name="update_check">アップデートを確認</string>
+    <string name="update_checking">確認中…</string>
+    <string name="update_current">利用可能な新しいバージョンはありません。</string>
+    <string name="update_installed">インストール済み · %1$s</string>
+    <string name="update_download_version">Yogurt %1$s をダウンロード</string>
+    <string name="update_available">%1$s · GitHub Releases からダウンロード</string>
+    <string name="update_progress">%1$s をダウンロード中 · %2$d%%</string>
+    <string name="update_background">ダウンロード中も Yogurt を使用できます。</string>
+    <string name="update_paused">ダウンロードの再開を待っています。</string>
+    <string name="update_verifying">アップデートを検証中…</string>
+    <string name="update_ready">バージョン %1$s をインストールできます。</string>
+    <string name="update_install">アップデートをインストール</string>
+    <string name="update_discard">ダウンロードした更新を削除</string>
+    <string name="update_check_failed">GitHub Releases を確認できませんでした。タップして再試行してください。</string>
+    <string name="update_download_failed">ダウンロードできませんでした。接続と空き容量を確認して再試行してください。</string>
+    <string name="update_invalid">APK を検証できませんでした。タップして再確認してください。</string>
+    <string name="update_signer">署名が異なります。インストール元で対応する更新を確認してください。</string>
+    <string name="update_permission">Yogurt からのインストールを許可し、戻ってもう一度インストールをタップしてください。</string>
+    <string name="update_no_installer">システムのインストーラを開けませんでした。</string>
+</resources>

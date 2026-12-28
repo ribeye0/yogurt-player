@@ -34,7 +34,7 @@ class CardTagsTest {
             if (node.isDisplayed()) node.fetchSemanticsNode().boundsInRoot.top else null
         }
         assertEquals(4, visible.distinct().size)
-        val more = app.getString(R.string.library_more_tags, tags.size - visible.size)
+        val more = app.resources.getQuantityString(R.plurals.library_more_tags, tags.size - visible.size, tags.size - visible.size)
         compose.onNodeWithContentDescription(more).assertIsDisplayed().performClick()
         compose.onNodeWithText(tags.last().name).performClick()
         assertEquals(tags.last(), selected)

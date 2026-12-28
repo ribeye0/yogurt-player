@@ -14,7 +14,6 @@
     <string name="sort_tracks">音軌數量 (多到少)</string>
     <string name="sort_recent">最近播放優先</string>
     <string name="sort_by">排序方式</string>
-    <string name="shuffle">隨機播放</string>
     <string name="library_summary">共 %1$d 部作品 · %2$d 首音軌</string>
     <string name="track_count">共 %1$d 首音軌</string>
     <string name="no_matching_works">無相符作品</string>
@@ -24,13 +23,7 @@
     <string name="unknown_work">未知作品</string>
     <string name="unknown_circle">未分類社團</string>
     <string name="local_storage">本機儲存</string>
-    <string name="library_import_hint">支援掃描本機資料夾、解壓縮作品與自動配對台本字幕</string>
     <string name="loading">載入中…</string>
-    <string name="import_scanning">正在掃描與匯入資料夾…</string>
-    <string name="import_success">匯入成功：%1$s</string>
-    <string name="import_no_audio">這個資料夾裡沒有支援的音訊檔。</string>
-    <string name="import_access_denied">無法存取這個資料夾。請重新選取資料夾並授予存取權限。</string>
-    <string name="import_failed">無法匯入資料夾，請確認音檔與存取權限。</string>
     <string name="back_to_exit">再按一次返回退出應用程式</string>
     <string name="dlsite_options">DLsite Play 選項</string>
     <string name="dlsite_options_hint">管理背景保留的網頁播放器狀態與連線</string>
@@ -38,6 +31,7 @@
     <string name="dlsite_stop">中止並回到首頁</string>
     <string name="dlsite_stop_hint">暫停所有網頁音訊播放並重設至 play.dlsite.com</string>
     <string name="dlsite_reloading">正在重新整理 DLsite Play 頁面…</string>
+    <string name="dlsite_page_closed">DLsite Play 頁面意外關閉了。</string>
     <string name="dlsite_reload">重新整理頁面</string>
     <string name="dlsite_reload_hint">保留當前頁面網址並重新載入網頁內容</string>
     <string name="dl_done">下載完成</string>
@@ -92,7 +86,6 @@
     <string name="timer_duration_hint">開啟睡眠定時面板時的預設倒數時長</string>
     <string name="timer_wait_track">播完當前曲目後停止</string>
     <string name="timer_wait_hint">定時器倒數結束時，等待當前語音章節播放完整再靜音停止</string>
-    <string name="library_manage">作品庫管理</string>
     <string name="filter_off">不過濾</string>
     <string name="filter_short">過濾極短音訊</string>
     <string name="filter_short_hint">自動忽略短於指定秒數的音訊檔案（有效過濾提示音與系統雜檔）</string>
@@ -121,7 +114,6 @@
     <string name="player_forward_seconds">快進 %1$d 秒</string>
     <string name="player_track_index">第 %1$d 首，共 %2$d 首</string>
     <string name="search_close">關閉搜尋</string>
-    <string name="favorite">收藏作品</string>
     <string name="navigate_back">返回</string>
     <string name="back_to_library">返回作品庫</string>
     <string name="recent_works_empty">播放過的作品會顯示在這裡。</string>
@@ -129,7 +121,9 @@
     <string name="search_exclude_condition">排除 %1$s</string>
     <string name="search_remove_condition">移除 %1$s</string>
     <string name="script_current_line">回到目前台詞</string>
-    <string name="library_more_tags">再顯示 %1$d 個分類標籤</string>
+    <plurals name="library_more_tags">
+        <item quantity="other">再顯示 %1$d 個分類標籤</item>
+    </plurals>
     <string name="library_fewer_tags">收合</string>
     <string name="subtitle_notification_shortcut">在播放通知顯示桌面字幕開關</string>
     <string name="subtitle_notification_hint">播放時可從媒體通知開啟或隱藏桌面字幕。</string>
@@ -150,7 +144,6 @@
     <string name="subtitle_background_transparency">底色透明度</string>
     <string name="subtitle_preview">字幕會像這樣顯示。</string>
     <plurals name="tag_row_count">
-        <item quantity="one">%d 列</item>
         <item quantity="other">%d 列</item>
     </plurals>
     <string name="privacy_policy">隱私權政策</string>

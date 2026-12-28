@@ -69,7 +69,8 @@ internal suspend fun receiveModel(
 
 private val RANGE = Regex("""bytes (\d+)-(\d+)/(\d+)""")
 
-internal suspend fun publishVerifiedModel(partial: File, destination: File, size: Long, sha256: String) {
+internal suspend fun publishVerifiedModel(partial: File, destination: File, size: Long, sha256: String,
+    progress: () -> Unit = {}) {
     val digest = MessageDigest.getInstance("SHA-256")
     partial.inputStream().buffered().use { input ->
         val buffer = ByteArray(256 * 1024)
@@ -78,6 +79,7 @@ internal suspend fun publishVerifiedModel(partial: File, destination: File, size
             val count = input.read(buffer)
             if (count < 0) break
             digest.update(buffer, 0, count)
+            progress()
         }
     }
     commitModel(partial, destination, size, sha256, digest)

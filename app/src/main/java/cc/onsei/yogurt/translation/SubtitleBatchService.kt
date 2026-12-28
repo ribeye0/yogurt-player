@@ -7,7 +7,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.os.PowerManager
+import cc.onsei.yogurt.ProgressWakeLock
+import kotlinx.coroutines.flow.onEach
 import androidx.core.app.NotificationCompat
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.YogurtApplication
@@ -38,20 +39,19 @@ class SubtitleBatchService : Service() {
         }
         activeRequest = id
         scope.launch {
-            val wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
-                "Yogurt:SubtitleBatch")
+            val wake = ProgressWakeLock(this@SubtitleBatchService, "Yogurt:SubtitleBatch")
             val updates = launch {
                 val preferences = (application as YogurtApplication).preferencesRepository
-                combine(batch.state, preferences.isPrivacyMode, ::notification).collect { updated ->
+                combine(batch.state.onEach { wake.progress() }, preferences.isPrivacyMode, ::notification).collect { updated ->
                     if (batch.isCurrent(id)) getSystemService(NotificationManager::class.java).notify(ID, updated)
                 }
             }
             try {
-                wake.acquire()
+                wake.start(this) { batch.interrupted(id, SubtitleInterruption.STALLED) }
                 batch.run(id)
             } finally {
+                wake.close()
                 updates.cancel()
-                if (wake.isHeld) wake.release()
                 stopSelfResult(startId)
             }
         }
@@ -67,7 +67,7 @@ class SubtitleBatchService : Service() {
         val progress = buildString {
             append("${state.processed}/${state.total}")
             if (!privateMode && state.currentTitle.isNotBlank()) append(" · ${state.currentTitle}")
-            if (state.windowsTotal > 0) append(" · " + getString(R.string.translation_progress, state.windowsDone, state.windowsTotal))
+            if (state.windowsTotal > 0) append(" · " + resources.getQuantityString(R.plurals.translation_progress, state.windowsTotal, state.windowsDone, state.windowsTotal))
         }
         val launch = packageManager.getLaunchIntentForPackage(packageName)
         return NotificationCompat.Builder(this, TranslationNotifications.CHANNEL)

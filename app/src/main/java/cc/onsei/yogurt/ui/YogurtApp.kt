@@ -95,7 +95,6 @@ import cc.onsei.yogurt.distributionUpdates
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.data.repository.SeekIntervals
 import cc.onsei.yogurt.ui.dlsiteplay.DLsitePlayScreen
-import cc.onsei.yogurt.ui.dlsiteplay.DLsiteWebManager
 import cc.onsei.yogurt.ui.downloads.DownloadsScreen
 import cc.onsei.yogurt.ui.library.LibraryViewModel
 import cc.onsei.yogurt.ui.library.LibraryScreen
@@ -212,7 +211,7 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
         // Auto-pause DLsite web playback when local playback starts
         LaunchedEffect(presence.playing) {
             if (presence.playing && !isDLsitePlay) {
-                DLsiteWebManager.pauseMedia()
+                YogurtApplication.instance.dlsiteWeb.pauseMedia()
             }
         }
 
@@ -492,7 +491,7 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                         Surface(
                             onClick = {
                                 showDLsiteOptions = false
-                                DLsiteWebManager.stopAndReset()
+                                YogurtApplication.instance.dlsiteWeb.stopAndReset()
                                 Toast.makeText(context, R.string.dlsite_stopped, Toast.LENGTH_SHORT).show()
                             },
                             shape = RoundedCornerShape(16.dp),
@@ -545,7 +544,7 @@ fun YogurtApp(openDownloads: Boolean, onDownloadsOpened: () -> Unit) {
                         Surface(
                             onClick = {
                                 showDLsiteOptions = false
-                                DLsiteWebManager.reload()
+                                YogurtApplication.instance.dlsiteWeb.reload()
                                 Toast.makeText(context, R.string.dlsite_reloading, Toast.LENGTH_SHORT).show()
                             },
                             shape = RoundedCornerShape(16.dp),

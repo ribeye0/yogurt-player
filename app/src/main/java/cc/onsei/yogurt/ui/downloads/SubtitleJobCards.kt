@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cc.onsei.yogurt.R
@@ -33,10 +34,10 @@ internal fun BatchJobCard(engine: OfflineTranslation, job: SubtitleBatchStatus, 
             Text(job.workTitle, style = MaterialTheme.typography.titleMedium)
             Text(when {
                 job.waitingModel != null -> stringResource(R.string.subtitle_after_download) + " · " + language + " · " + job.currentTitle
-                job.running -> stringResource(R.string.batch_progress, language, job.processed, job.total, job.currentTitle)
-                job.phase == BatchPhase.FINISHED -> stringResource(R.string.batch_finished, language, job.processed - job.failures.size, job.total)
+                job.running -> pluralStringResource(R.plurals.batch_progress, job.total, language, job.processed, job.total, job.currentTitle)
+                job.phase == BatchPhase.FINISHED -> pluralStringResource(R.plurals.batch_finished, job.total, language, job.processed - job.failures.size, job.total)
                 job.phase == BatchPhase.START_FAILED && job.interruption == null -> stringResource(R.string.batch_start_error)
-                else -> stringResource(R.string.batch_paused, language, job.processed, job.total)
+                else -> pluralStringResource(R.plurals.batch_paused, job.total, language, job.processed, job.total)
             })
             job.interruption?.let { Text(stringResource(it.messageId())) }
             val showWindows = job.waitingModel == null && (job.running || job.phase == BatchPhase.PAUSED)
@@ -45,7 +46,7 @@ internal fun BatchJobCard(engine: OfflineTranslation, job: SubtitleBatchStatus, 
                 JobProgress(count, job.total, running = false)
             }
             if (showWindows) {
-                if (job.windowsTotal > 0) Text(stringResource(R.string.translation_progress, job.windowsDone, job.windowsTotal))
+                if (job.windowsTotal > 0) Text(pluralStringResource(R.plurals.translation_progress, job.windowsTotal, job.windowsDone, job.windowsTotal))
                 JobProgress(job.windowsDone, job.windowsTotal, job.running)
             }
             if (job.failures.isNotEmpty()) Text(stringResource(R.string.batch_failures, job.failures.joinToString()))

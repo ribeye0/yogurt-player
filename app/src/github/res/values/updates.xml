@@ -1,0 +1,21 @@
+<resources>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_current">You have the latest available version.</string>
+    <string name="update_installed">Installed version · %1$s</string>
+    <string name="update_download_version">Download Yogurt %1$s</string>
+    <string name="update_available">%1$s · Download from GitHub Releases</string>
+    <string name="update_progress">Downloading %1$s · %2$d%%</string>
+    <string name="update_background">You can keep using Yogurt while the update downloads.</string>
+    <string name="update_paused">Waiting to resume the download.</string>
+    <string name="update_verifying">Verifying update…</string>
+    <string name="update_ready">Version %1$s is ready to install.</string>
+    <string name="update_install">Install update</string>
+    <string name="update_discard">Discard downloaded update</string>
+    <string name="update_check_failed">Could not check GitHub Releases. Tap to retry.</string>
+    <string name="update_download_failed">Download failed. Check your connection and free space, then try again.</string>
+    <string name="update_invalid">The APK could not be verified. Tap to check again.</string>
+    <string name="update_signer">This release uses a different signing key. Check for updates from the source of your installed copy.</string>
+    <string name="update_permission">Allow installs from Yogurt, then return and tap Install update.</string>
+    <string name="update_no_installer">The system installer could not be opened.</string>
+</resources>

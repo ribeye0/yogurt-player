@@ -15,12 +15,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Copy privately staged files under a temporary name. Only a complete folder gets the work ID. */
-internal suspend fun publishTreeWork(context: Context, repo: LibraryRepository, staged: File, row: DownloadRecord) =
+internal suspend fun publishTreeWork(context: Context, repo: LibraryRepository, staged: File, row: DownloadRecord,
+    progress: () -> Unit = {}) =
     publishTreeWork(context, repo, staged, Uri.parse(requireNotNull(row.destination)), row.workId, row.title,
-        row.attempt, staged.parentFile!!.resolve("publication-uri"), row.approvedSource)
+        row.attempt, staged.parentFile!!.resolve("publication-uri"), row.approvedSource, progress)
 
 internal suspend fun publishTreeWork(context: Context, repo: LibraryRepository, staged: File, destination: Uri,
-    folderName: String, title: String, attempt: String, marker: File, approvedSource: String? = null) =
+    folderName: String, title: String, attempt: String, marker: File, approvedSource: String? = null,
+    progress: () -> Unit = {}) =
     withContext(Dispatchers.IO) {
         val parent = treeDocument(destination)
         val resolver = context.contentResolver
@@ -38,7 +40,7 @@ internal suspend fun publishTreeWork(context: Context, repo: LibraryRepository, 
                 for (file in files) {
                     val uri = existing[file.path]?.uri ?: throw TransferFailure(DownloadIssue.Conflict)
                     val content = resolver.openInputStream(Uri.parse(uri)) ?: throw IOException("Cannot read target")
-                    if (!content.digest().contentEquals(staged.resolve(file.path).inputStream().digest()))
+                    if (!content.digest(progress).contentEquals(staged.resolve(file.path).inputStream().digest(progress)))
                         throw TransferFailure(DownloadIssue.Conflict)
                 }
                 return@publishTreeAndImport target.uri
@@ -75,7 +77,17 @@ internal suspend fun publishTreeWork(context: Context, repo: LibraryRepository, 
                             ?: "application/octet-stream"
                         val child = create(folder, mime, entry.name)
                         val output = resolver.openOutputStream(child) ?: throw IOException("Cannot write document")
-                        output.use { out -> entry.inputStream().use { it.copyTo(out, 64 * 1024) } }
+                        output.use { out ->
+                            entry.inputStream().use { input ->
+                                val buffer = ByteArray(64 * 1024)
+                                while (true) {
+                                    val n = input.read(buffer)
+                                    if (n < 0) break
+                                    out.write(buffer, 0, n)
+                                    progress()
+                                }
+                            }
+                        }
                     }
                 }
                 val published = Docs.renameDocument(resolver, temp, folderName) ?: throw IOException("Cannot publish folder")
@@ -96,13 +108,14 @@ internal suspend fun publishTreeWork(context: Context, repo: LibraryRepository, 
         Unit
     }
 
-private fun InputStream.digest(): ByteArray = use { input ->
+private fun InputStream.digest(progress: () -> Unit): ByteArray = use { input ->
     val hash = MessageDigest.getInstance("SHA-256")
     val buffer = ByteArray(65536)
     while (true) {
         val n = input.read(buffer)
         if (n < 0) break
         hash.update(buffer, 0, n)
+        progress()
     }
     hash.digest()
 }

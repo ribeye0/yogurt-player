@@ -9,7 +9,7 @@ import kotlinx.coroutines.withContext
 
 enum class SubtitleInterruption {
     START_DENIED, TIME_LIMIT, SERVICE_STOPPED, MEMORY, CRASH, NOT_RESPONDING,
-    USER_STOP, RESOURCE_LIMIT, APP_CHANGED, UNKNOWN
+    USER_STOP, RESOURCE_LIMIT, APP_CHANGED, UNKNOWN, STALLED
 }
 
 // The exit history can include unrelated launches and helper processes. Never infer

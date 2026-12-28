@@ -197,10 +197,10 @@ internal class DirectorySettingsModel : ViewModel() {
 }
 
 internal fun RescanResult.message(context: Context): String {
-    val summary = context.getString(R.string.library_rescan_result, scanned, failed)
+    val summary = context.resources.getQuantityString(R.plurals.library_rescan_result, scanned, scanned, failed)
     return listOfNotNull(summary,
         context.getString(R.string.scan_removed_count, removed).takeIf { removed > 0 },
-        context.getString(R.string.library_skipped_sources, skippedSources).takeIf { skippedSources > 0 }).joinToString(" ")
+        context.resources.getQuantityString(R.plurals.library_skipped_sources, skippedSources, skippedSources).takeIf { skippedSources > 0 }).joinToString(" ")
 }
 
 @Composable

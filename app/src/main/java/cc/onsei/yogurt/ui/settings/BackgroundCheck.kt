@@ -33,6 +33,7 @@ import cc.onsei.yogurt.translation.TranslationNotifications
 @StringRes
 internal fun SubtitleInterruption.messageId() = when (this) {
     SubtitleInterruption.START_DENIED -> R.string.bg_start_denied
+    SubtitleInterruption.STALLED -> R.string.bg_stalled
     SubtitleInterruption.TIME_LIMIT -> R.string.bg_timeout
     SubtitleInterruption.SERVICE_STOPPED -> R.string.bg_stopped
     SubtitleInterruption.MEMORY -> R.string.bg_memory

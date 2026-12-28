@@ -2,7 +2,12 @@ package cc.onsei.yogurt.ui.dlsiteplay
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.media.AudioManager
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.webkit.RenderProcessGoneDetail
+import android.widget.FrameLayout
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.content.pm.ApplicationInfo
@@ -96,9 +101,52 @@ internal fun playPageMessage(origin: Uri, mainFrame: Boolean, currentUrl: String
  * Keeps web navigation, DOM state, login sessions, and audio players alive.
  * Provides APIs to stop/abort, reload, or destroy on demand.
  */
-object DLsiteWebManager {
+internal class DLsiteWebManager {
+    private val handler = Handler(Looper.getMainLooper())
+    private val idleCheck = Runnable { releaseIfIdle() }
+    private var generation = 0L
+    private val losses = MutableStateFlow(0L)
+    val rendererLosses = losses.asStateFlow()
     private var pageUrl: String? = null
-    private var webViewInstance: WebView? = null
+    internal var webViewInstance: WebView? = null
+        private set
+
+    fun attach(host: FrameLayout) {
+        generation++
+        handler.removeCallbacks(idleCheck)
+        host.addView(getOrCreateWebView(host.context))
+    }
+
+    fun detach(host: FrameLayout) {
+        val view = webViewInstance ?: return
+        if (view.parent !== host) return
+        host.removeView(view)
+        scheduleIdleCheck()
+    }
+
+    private fun scheduleIdleCheck() {
+        handler.removeCallbacks(idleCheck)
+        handler.postDelayed(idleCheck, 5 * 60_000L)
+    }
+
+    // Never evict a visible tab. A delayed JS callback may arrive after a round trip
+    // through the tab, even when the same WebView is detached again.
+    fun releaseIfIdle() {
+        val view = webViewInstance ?: return
+        if (view.parent != null) return
+        val check = ++generation
+        scheduleIdleCheck()
+        view.evaluateJavascript(
+            """(!navigator.mediaSession || navigator.mediaSession.playbackState !== 'playing') &&
+                !Array.from(document.querySelectorAll('audio, video')).some(m => !m.paused && !m.ended)"""
+        ) { idle ->
+            if (generation != check || view !== webViewInstance || view.parent != null) return@evaluateJavascript
+            // Web Audio and cross-origin players may not have a media element in this DOM.
+            if (idle == "true" && !view.context.getSystemService(AudioManager::class.java).isMusicActive) {
+                destroy(view)
+            }
+        }
+    }
 
     private val _currentWorkId = MutableStateFlow<String?>(null)
     val currentWorkId: StateFlow<String?> = _currentWorkId.asStateFlow()
@@ -116,7 +164,7 @@ object DLsiteWebManager {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    fun getOrCreateWebView(context: Context): WebView {
+    private fun getOrCreateWebView(context: Context): WebView {
         if (webViewInstance == null) {
             webViewInstance = WebView(context.applicationContext).apply {
                 layoutParams = ViewGroup.LayoutParams(
@@ -143,7 +191,7 @@ object DLsiteWebManager {
                 if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
                     WebViewCompat.addWebMessageListener(this, "YogurtBridge", setOf("https://play.dlsite.com")) {
                         view, message, origin, mainFrame, _ ->
-                        if (message.type == androidx.webkit.WebMessageCompat.TYPE_STRING) {
+                        if (view === webViewInstance && message.type == androidx.webkit.WebMessageCompat.TYPE_STRING) {
                             playPageMessage(origin, mainFrame, view.url, message.data)?.let { page ->
                                 updatePage(view.url, page.optString("title"), page.optString("size").takeIf { !page.isNull("size") })
                             }
@@ -152,6 +200,15 @@ object DLsiteWebManager {
                 }
 
                 webViewClient = object : WebViewClient() {
+                    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                        if (view === webViewInstance) {
+                            val visible = view.parent != null
+                            destroy(view)
+                            if (visible) losses.value++
+                        }
+                        return true
+                    }
+
                     override fun shouldOverrideUrlLoading(
                         view: WebView?,
                         request: WebResourceRequest?
@@ -161,16 +218,17 @@ object DLsiteWebManager {
                     }
 
                     override fun onPageStarted(view: WebView?, url: String?, icon: android.graphics.Bitmap?) {
+                        if (view !== webViewInstance) return
                         updatePage(url, null, null)
                         if (url != null && !isAllowedNavigation(Uri.parse(url))) view?.stopLoading()
                     }
 
                     override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
-                        updatePage(url, view?.title, null)
+                        if (view === webViewInstance) updatePage(url, view?.title, null)
                     }
 
                     override fun onPageFinished(view: WebView?, url: String?) {
-                        if (view?.url != url) return
+                        if (view !== webViewInstance || view?.url != url) return
                         updatePage(url, view?.title, null)
                         if (isPlayOrigin(url?.let(Uri::parse))) view?.evaluateJavascript(SPA_OBSERVER_JS, null)
                     }
@@ -298,6 +356,7 @@ object DLsiteWebManager {
         """.trimIndent()
 
         wv.evaluateJavascript(js) { result ->
+            if (webViewInstance !== wv) return@evaluateJavascript
             val cleanResult = result?.replace("\"", "") ?: "NONE"
             if (cleanResult == "NONE" || cleanResult.startsWith("ERROR")) {
                 // If nothing in-page handled it, reset to DLsite Play collection home
@@ -338,13 +397,12 @@ object DLsiteWebManager {
         )
     }
 
-    fun destroy() {
-        webViewInstance?.stopLoading()
-        (webViewInstance?.parent as? ViewGroup)?.removeView(webViewInstance)
-        webViewInstance?.destroy()
+    private fun destroy(view: WebView) {
+        generation++
+        handler.removeCallbacks(idleCheck)
         webViewInstance = null
-        _currentWorkId.value = null
-        _currentTitle.value = null
-        _detectedSize.value = null
+        updatePage(null, null, null)
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.destroy()
     }
 }

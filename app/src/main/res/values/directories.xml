@@ -23,7 +23,10 @@
     <string name="directory_remove_failed">Could not save the change. Try again.</string>
     <string name="scan_reconciling">Checking library entries…</string>
     <string name="scan_current_root">Folder %1$d of %2$d · %3$s</string>
-    <string name="scan_folder_count">Checked %1$d of %2$d entries in this folder</string>
+    <plurals name="scan_folder_count">
+        <item quantity="one">Checked %1$d of %2$d entry in this folder</item>
+        <item quantity="other">Checked %1$d of %2$d entries in this folder</item>
+    </plurals>
     <string name="scan_removed_count">Works removed: %1$d.</string>
     <string name="scan_hide">Hide</string>
     <string name="scan_review">Review works outside selected folders (%1$d)</string>

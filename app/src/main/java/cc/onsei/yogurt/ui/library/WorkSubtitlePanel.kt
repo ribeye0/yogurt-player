@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cc.onsei.yogurt.R
@@ -74,13 +75,13 @@ internal fun WorkSubtitlePanel(work: Work, files: List<AudioFileEntry>, engine: 
             val language = stringResource(if (status.task == SubtitleTask.JAPANESE) R.string.subtitle_japanese else R.string.subtitle_chinese)
             when (status.phase) {
                 BatchPhase.RUNNING -> {
-                    Text(stringResource(R.string.batch_progress, language, status.processed, status.total, status.currentTitle))
+                    Text(pluralStringResource(R.plurals.batch_progress, status.total, language, status.processed, status.total, status.currentTitle))
                     LinearProgressIndicator(progress = { status.processed.toFloat() / status.total }, modifier = Modifier.fillMaxWidth())
-                    if (status.windowsTotal > 0) Text(stringResource(R.string.translation_progress, status.windowsDone, status.windowsTotal))
+                    if (status.windowsTotal > 0) Text(pluralStringResource(R.plurals.translation_progress, status.windowsTotal, status.windowsDone, status.windowsTotal))
                     TextButton(onClick = batch::pause) { Text(stringResource(R.string.translation_stop)) }
                 }
-                BatchPhase.PAUSED -> Text(stringResource(R.string.batch_paused, language, status.processed, status.total))
-                BatchPhase.FINISHED -> Text(stringResource(R.string.batch_finished, language,
+                BatchPhase.PAUSED -> Text(pluralStringResource(R.plurals.batch_paused, status.total, language, status.processed, status.total))
+                BatchPhase.FINISHED -> Text(pluralStringResource(R.plurals.batch_finished, status.total, language,
                     status.processed - status.failures.size, status.total))
                 BatchPhase.START_FAILED -> if (status.interruption == null) Text(stringResource(R.string.batch_start_error))
                 BatchPhase.IDLE -> Unit

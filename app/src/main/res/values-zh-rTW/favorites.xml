@@ -17,7 +17,9 @@
     <string name="collection_add">加入收藏庫</string>
     <string name="collection_copy">複製到其他收藏庫</string>
     <string name="collection_remove">從這個收藏庫移除</string>
-    <string name="collection_remove_hint">從「%2$s」移除選取的 %1$d 部作品？</string>
+    <plurals name="collection_remove_hint">
+        <item quantity="other">從「%2$s」移除選取的 %1$d 部作品？</item>
+    </plurals>
     <string name="collection_selected">已選取 %1$d 部</string>
     <string name="collection_included">已加入</string>
     <string name="collection_heart_add">加入預設收藏庫</string>

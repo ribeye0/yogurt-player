@@ -151,7 +151,7 @@ class TranslationModel(private val context: Context, private val scope: Coroutin
         if (status.value.download == ModelDownloadPhase.Queued) status.value = stopped(error = true)
     }
 
-    internal suspend fun receive() {
+    internal suspend fun receive(progress: () -> Unit = {}) {
         if (status.value.download != ModelDownloadPhase.Queued || transfer != null) return
         transfer = currentCoroutineContext()[Job]
         val app = context.applicationContext as YogurtApplication
@@ -165,12 +165,13 @@ class TranslationModel(private val context: Context, private val scope: Coroutin
                         .dns(object : Dns { override fun lookup(hostname: String): List<InetAddress> = network.getAllByName(hostname).toList() })
                         .build()
                     receiveModel(client, url, partial, spec.bytes, app.downloadLimiter::consume) { bytes ->
+                        progress()
                         val value = percent(bytes)
                         if (status.value.percent != value) status.update { it.copy(percent = value) }
                     }
                 }
                 status.value = ModelStatus(false, 100, download = ModelDownloadPhase.Verifying)
-                publishVerifiedModel(partial, file, spec.bytes, spec.sha256)
+                publishVerifiedModel(partial, file, spec.bytes, spec.sha256, progress)
             }
         } catch (e: CancellationException) {
             status.value = stopped()

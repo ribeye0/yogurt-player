@@ -9,7 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
-import android.os.PowerManager
+import cc.onsei.yogurt.ProgressWakeLock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import cc.onsei.yogurt.MainActivity
@@ -27,7 +27,7 @@ class DownloadService : Service() {
     private val downloads get() = (application as YogurtApplication).downloadManager
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
     private val wake by lazy {
-        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Yogurt:DlsiteDownload")
+        ProgressWakeLock(this, "Yogurt:DlsiteDownload")
     }
     private val requests = mutableMapOf<Int, String>()
     private var latestStartId = 0
@@ -63,7 +63,8 @@ class DownloadService : Service() {
                 return START_NOT_STICKY
             }
             foreground = true
-            wake.acquire()
+            downloads.onProgress = wake::progress
+            wake.start(scope) { stopSelf() }
         }
         val command = when (intent.action) {
             START -> intent.getStringExtra(SOURCE)?.let { downloads.approveSource(id, it) }
@@ -77,11 +78,14 @@ class DownloadService : Service() {
         }
         requests[startId] = id
         scope.launch {
-            command.join()
-            if (transfer) downloads.awaitTransfer(id)
-            requests.remove(startId)
-            // Older commands can finish last. Keep protection until every writer has closed.
-            if (requests.isEmpty()) stopSelfResult(latestStartId)
+            try {
+                command.join()
+                if (transfer) downloads.awaitTransfer(id)
+            } finally {
+                requests.remove(startId)
+                // Older commands can finish last. Wait for every writer.
+                if (requests.isEmpty()) stopSelfResult(latestStartId)
+            }
         }
         return START_NOT_STICKY
     }
@@ -121,10 +125,11 @@ class DownloadService : Service() {
     }
 
     override fun onDestroy() {
+        downloads.onProgress = null
         requests.values.toSet().forEach { downloads.pause(it) }
         scope.cancel()
         if (foreground) {
-            if (wake.isHeld) wake.release()
+            wake.close()
             stopForeground(STOP_FOREGROUND_REMOVE)
         }
         super.onDestroy()

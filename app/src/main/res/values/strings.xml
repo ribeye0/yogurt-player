@@ -13,32 +13,24 @@
     <string name="search">Search</string>
     <string name="import_work">Import</string>
     <string name="empty_library_title">Your library is empty</string>
-    <string name="empty_library_message">Import voice works from local files or download from DLsite Play.</string>
 
     <!-- Downloads -->
     <string name="no_downloads">No downloads</string>
     <string name="no_downloads_message">Download works from DLsite Play or subtitle models from Settings.</string>
-    <string name="download_to_yogurt">Download to Yogurt</string>
 
     <!-- Settings -->
-    <string name="settings_storage">Storage</string>
-    <string name="settings_library_folder">Library folder</string>
-    <string name="settings_library_folder_desc">Choose where downloaded works are stored.</string>
-    <string name="settings_playback">Playback</string>
     <string name="settings_privacy_mode">Privacy mode</string>
     <string name="settings_privacy_mode_desc">Hide work titles, circles, and cover art on lock screen, system notifications, and Bluetooth devices.</string>
-    <string name="settings_background_playback">Background playback</string>
-    <string name="settings_background_playback_desc">Continue playing audio when the app is in the background.</string>
-    <string name="settings_downloads">Downloads</string>
     <string name="settings_wifi_only">Wi-Fi only</string>
     <string name="settings_wifi_only_desc">Download works, models, and app updates over Wi-Fi only.</string>
     <string name="settings_about">About</string>
-    <string name="settings_onsei_desc">Open-source voice work tools by onsei.cc.</string>
     <string name="script_follow_playback">Follow playback</string>
     <string name="player_open_script">Open transcript</string>
     <string name="library_rescan">Rescan library</string>
-    <string name="library_rescan_desc">Refresh tracks, images and videos in imported folders and downloaded works.</string>
-    <string name="library_rescan_result">Scanned %1$d folders. Failed: %2$d.</string>
+    <plurals name="library_rescan_result">
+        <item quantity="one">Scanned %1$d folder. %2$d failed.</item>
+        <item quantity="other">Scanned %1$d folders. %2$d failed.</item>
+    </plurals>
     <string name="dl_notification_title">DLsite downloads</string>
     <string name="dl_notification_multiple">Downloading %1$d works</string>
     <string name="dl_notification_progress">%1$d%% of %2$s</string>
@@ -95,7 +87,10 @@
     <string name="play_regrant">Grant folder access</string>
     <string name="play_rescan">Rescan and retry</string>
     <string name="play_open_recovery">Playback failed · Open player for options</string>
-    <string name="library_skipped_sources">Skipped %1$d alternate sources.</string>
+    <plurals name="library_skipped_sources">
+        <item quantity="one">Skipped %1$d alternate source.</item>
+        <item quantity="other">Skipped %1$d alternate sources.</item>
+    </plurals>
     <string name="track_sort_work">Work title and track order</string>
     <string name="track_sort_asc">Track title (A–Z)</string>
     <string name="track_sort_desc">Track title (Z–A)</string>
@@ -103,26 +98,7 @@
     <string name="no_video_app">No app available to play this video</string>
     <string name="cannot_open_video">Cannot open this video</string>
     <string name="cannot_show_image">Unable to display this image</string>
-    <string name="update_check">Check for updates</string>
-    <string name="update_checking">Checking…</string>
-    <string name="update_current">You have the latest available version.</string>
-    <string name="update_installed">Installed version · %1$s</string>
-    <string name="update_download_version">Download Yogurt %1$s</string>
-    <string name="update_available">%1$s · Download from GitHub Releases</string>
-    <string name="update_progress">Downloading %1$s · %2$d%%</string>
-    <string name="update_background">You can keep using Yogurt while the update downloads.</string>
-    <string name="update_paused">Waiting to resume the download.</string>
-    <string name="update_verifying">Verifying update…</string>
-    <string name="update_ready">Version %1$s is ready to install.</string>
-    <string name="update_install">Install update</string>
     <string name="update_cancel">Cancel download</string>
-    <string name="update_discard">Discard downloaded update</string>
-    <string name="update_check_failed">Could not check GitHub Releases. Tap to retry.</string>
-    <string name="update_download_failed">Download failed. Check your connection and free space, then try again.</string>
-    <string name="update_invalid">The APK could not be verified. Tap to check again.</string>
-    <string name="update_signer">This release uses a different signing key. Check for updates from the source of your installed copy.</string>
-    <string name="update_permission">Allow installs from Yogurt, then return and tap Install update.</string>
-    <string name="update_no_installer">The system installer could not be opened.</string>
     <string name="model_downloads">Subtitle models</string>
     <string name="model_downloads_hint">Download models for Japanese transcription and Chinese translation.</string>
     <string name="model_installed">Installed</string>
