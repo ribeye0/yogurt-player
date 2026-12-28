@@ -4,7 +4,7 @@ import cc.onsei.yogurt.R
 import cc.onsei.yogurt.data.repository.WorkDeletionIssue
 import java.nio.file.StandardCopyOption
 import java.nio.file.Files
-import cc.onsei.yogurt.dlsite.ArchivePartial
+import cc.onsei.yogurt.dlsite.downloadProgress
 import android.content.Context
 import android.os.SystemClock
 import cc.onsei.yogurt.data.db.DownloadDao
@@ -96,7 +96,7 @@ class DownloadManager internal constructor(
         val complete = status == DownloadStatus.Completed
         val partial = if (status in setOf(DownloadStatus.Paused, DownloadStatus.Failed, DownloadStatus.Queued))
             withContext(Dispatchers.IO) { context.getExternalFilesDir(null)?.let { root ->
-                ArchivePartial.read(root.resolve(".yogurt-downloads/${row.attempt}/work.zip"))
+                downloadProgress(root.resolve(".yogurt-downloads/${row.attempt}/work.zip"))
             } } else null
         val task = DownloadTask(row.workId, row.title, status,
             if (complete) 1f else partial?.let { it.size.toFloat() / it.total } ?: 0f,
@@ -214,12 +214,13 @@ class DownloadManager internal constructor(
             if (!row.publishing) {
                 val directory = staging(row)
                 val zip = directory.resolve("received.zip")
-                if (!withContext(Dispatchers.IO) { zip.isFile }) {
+                if (!withContext(Dispatchers.IO) { zip.exists() }) {
                     row = row.copy(phase = "Downloading")
                     persist(row)
                     receiveArchive(row.workId, directory, zip)
                 }
-                row = row.copy(phase = "Unpacking", total = zip.length())
+                val size = withContext(Dispatchers.IO) { zip.archiveParts().sumOf { it.length() } }
+                row = row.copy(phase = "Unpacking", total = size)
                 persist(row)
                 withContext(Dispatchers.IO) {
                     val album = directory.resolve("album")
@@ -234,7 +235,7 @@ class DownloadManager internal constructor(
                     persist(publishing)
                     row = publishing
                 }
-                withContext(Dispatchers.IO) { staging(row).resolve("received.zip").delete() }
+                withContext(Dispatchers.IO) { staging(row).resolve("received.zip").deleteRecursively() }
                 finishPublication(row)
             }
         } catch (e: CancellationException) { throw e }
@@ -257,8 +258,8 @@ class DownloadManager internal constructor(
             if (!row.publishing) withContext(NonCancellable + Dispatchers.IO) {
                 val dir = context.getExternalFilesDir(null)?.resolve(".yogurt-downloads/${row.attempt}")
                 if (dir != null) {
-                    val invalid = row.issue in setOf(DownloadIssue.Archive.name, DownloadIssue.Conflict.name)
-                    if (invalid || (!dir.resolve("received.zip").exists() && ArchivePartial.read(dir.resolve("work.zip")) == null)) {
+                    val invalid = row.issue in setOf(DownloadIssue.Archive.name, DownloadIssue.Conflict.name, DownloadIssue.Split.name)
+                    if (invalid || (!dir.resolve("received.zip").exists() && downloadProgress(dir.resolve("work.zip")) == null)) {
                         dir.deleteRecursively()
                     }
                 }

@@ -266,11 +266,14 @@ class DownloadPipelineTest {
         val root = Files.createTempDirectory(app.cacheDir.toPath(), "purchased-smoke").toFile()
         val db = Room.inMemoryDatabaseBuilder(app, YogurtDatabase::class.java).build()
         try {
-            val zip = root.resolve("work.zip")
-            DlsiteDownloads().download(id, null, zip) { _, _ -> }
-            val archiveBytes = zip.length()
+            // An optional device fixture avoids re-downloading a large purchased work on each run.
+            val archive = if (InstrumentationRegistry.getArguments().getString("useLocalArchive") == "true") {
+                require(id.matches(Regex("(RJ|BJ|VJ)[0-9]+")))
+                requireNotNull(app.getExternalFilesDir(null)).resolve("$id.exe")
+            } else root.resolve("work.zip").also { DlsiteDownloads().download(id, null, it) { _, _ -> } }
+            val archiveBytes = archive.length()
             val album = root.resolve("album")
-            unpackArchive(zip, album)
+            unpackArchive(archive, album)
             val fileCount = album.walkTopDown().count { it.isFile }
             val repository = LibraryRepository(db)
             publishWork(app, repository, root, album, id, id)

@@ -35,12 +35,12 @@
     <string name="excluded_folders_hint">このフォルダとサブフォルダの音声をライブラリに表示しません。除外を解除すると再び表示されます。</string>
     <string name="remove_exclusion">%1$s の除外を解除</string>
     <string name="import_from_folder">フォルダから取り込む</string>
-    <string name="import_from_zip">ZIP ファイルから取り込む</string>
-    <string name="import_work_zip">作品の ZIP を取り込む</string>
+    <string name="import_from_zip">圧縮ファイルから取り込む</string>
+    <string name="import_work_zip">作品の圧縮ファイルを取り込む</string>
     <string name="work_zip_imported">%1$s をライブラリに取り込みました。</string>
-    <string name="work_zip_invalid">対応する音声ファイルを含む有効な ZIP を選んでください。</string>
-    <string name="work_zip_failed">ZIP を取り込めませんでした。ファイルのアクセス権と空き容量を確認してください。</string>
-    <string name="work_zip_reading">ZIP を読み込み中…</string>
+    <string name="work_zip_invalid">対応する音声ファイルを含む ZIP、RAR または自己解凍形式の RAR（.exe）を選んでください。</string>
+    <string name="work_zip_failed">圧縮ファイルを取り込めませんでした。アクセス権と空き容量を確認してください。</string>
+    <string name="work_zip_reading">圧縮ファイルを読み込み中…</string>
     <string name="work_zip_extracting">ファイルを展開中…</string>
     <string name="work_zip_publishing">ライブラリに作品を追加中…</string>
     <string name="discovery_folder_unavailable">%1$s を読み込めません。アクセス権が取り消された場合は、設定でフォルダを選び直してください。</string>
@@ -63,5 +63,5 @@
     <string name="delete_local_regrant">フォルダへのアクセスを再許可</string>
     <string name="delete_local_wrong_folder">作品を含むスキャン先またはダウンロード先のフォルダを選んでください。</string>
     <string name="delete_local_access_restored">アクセスを再許可しました。確認して削除を再試行してください。</string>
-    <string name="delete_local_archive_busy">この作品の ZIP をインポートしています。完了してから再試行してください。</string>
+    <string name="delete_local_archive_busy">この作品を圧縮ファイルから取り込んでいます。完了してから再試行してください。</string>
 </resources>

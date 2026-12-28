@@ -36,7 +36,8 @@
     <string name="dl_wifi">Wi-Fi に接続して再試行してください。</string>
     <string name="dl_login">DLsite Play でログインと購入状況を確認してください。</string>
     <string name="dl_redirect">未対応のダウンロード先です。</string>
-    <string name="dl_split">分割アーカイブには未対応です。</string>
+    <string name="dl_split">分割ファイルが不足しているか、一致しません。再ダウンロードしてください。</string>
+    <string name="work_split_select">同じ作品の分割ファイルをすべて選択してください。先頭のファイル（part1 または EXE）を長押しすると複数選択できます。</string>
     <string name="dl_archive">アーカイブを確認できませんでした。</string>
     <string name="dl_storage">空き容量を確認して再試行してください。</string>
     <string name="dl_conflict">作品フォルダに異なるファイルが存在します。</string>

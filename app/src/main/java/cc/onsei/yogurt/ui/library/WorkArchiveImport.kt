@@ -38,19 +38,19 @@ internal fun rememberImportWorkArchive(): () -> Unit {
     val phase by imports.phase.collectAsStateWithLifecycle()
     val folders = YogurtApplication.instance.workDirectories
     val scope = rememberCoroutineScope()
-    var pending by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var pending by rememberSaveable { mutableStateOf<ArrayList<Uri>?>(null) }
     var expected by rememberSaveable { mutableStateOf<Uri?>(null) }
     var showProgress by rememberSaveable { mutableStateOf(false) }
-    fun start(uri: Uri, destination: Uri) {
+    fun start(uris: List<Uri>, destination: Uri) {
         showProgress = true
-        imports.start(uri, destination)
+        imports.start(uris, destination)
     }
     val grant = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
-        val uri = pending
+        val uris = pending
         val destination = expected
         pending = null
         expected = null
-        if (tree != null && uri != null && destination != null) scope.launch {
+        if (tree != null && uris != null && destination != null) scope.launch {
             try {
                 val writable = withContext(Dispatchers.IO) {
                     context.contentResolver.takePersistableUriPermission(tree,
@@ -59,19 +59,19 @@ internal fun rememberImportWorkArchive(): () -> Unit {
                         else folders.destinationForNewTask()
                     target.takeIf { sameFolderDocument(it.toString(), destination.toString()) && folders.writable(it) }
                 }
-                if (writable != null) start(uri, writable)
+                if (writable != null) start(uris, writable)
                 else Toast.makeText(context, context.getString(R.string.folder_regrant, folderLabel(context, destination)), Toast.LENGTH_LONG).show()
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { Toast.makeText(context, R.string.folder_access_failed, Toast.LENGTH_LONG).show() }
         }
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
             try {
                 val destination = folders.destinationForNewTask()
-                if (withContext(Dispatchers.IO) { folders.writable(destination) }) start(uri, destination)
+                if (withContext(Dispatchers.IO) { folders.writable(destination) }) start(uris, destination)
                 else {
-                    pending = uri
+                    pending = ArrayList(uris)
                     expected = destination
                     Toast.makeText(context, context.getString(R.string.folder_regrant, folderLabel(context, destination)), Toast.LENGTH_LONG).show()
                     grant.launch(if (destination == defaultDownloadTree) defaultMusicFolder else destination)
@@ -96,6 +96,8 @@ internal fun rememberImportWorkArchive(): () -> Unit {
         confirmButton = { TextButton(onClick = { showProgress = false }) { Text(stringResource(R.string.scan_hide)) } })
     return {
         if (imports.phase.value != null) showProgress = true
-        else picker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+        // Providers disagree about MIME types for .r00/.r01. Validate the names
+        // and archive payload ourselves after the user has selected all volumes.
+        else picker.launch(arrayOf("*/*"))
     }
 }

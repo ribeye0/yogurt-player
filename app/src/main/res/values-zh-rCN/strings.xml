@@ -36,7 +36,8 @@
     <string name="dl_wifi">请连接 Wi-Fi 后重试。</string>
     <string name="dl_login">请到 DLsite Play 确认登录状态和购买记录。</string>
     <string name="dl_redirect">DLsite 返回了不支持的下载地址。</string>
-    <string name="dl_split">暂不支持分卷压缩包。</string>
+    <string name="dl_split">压缩包分卷缺失或不一致，请重新下载。</string>
+    <string name="work_split_select">分卷不完整或不属于同一部作品。请长按第一卷（part1 或 EXE），再选中其余所有分卷。</string>
     <string name="dl_archive">无法验证压缩包。</string>
     <string name="dl_storage">请确认可用存储空间后重试。</string>
     <string name="dl_conflict">作品库目录中已有不同的文件。</string>

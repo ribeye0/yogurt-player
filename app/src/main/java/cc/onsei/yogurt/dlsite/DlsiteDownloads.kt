@@ -46,7 +46,7 @@ internal class DlsiteDownloads(
         url.password.isEmpty() && (url.host in hosts || url.host.endsWith(".download.dlsite.com"))
 
     private suspend fun <T> request(http: OkHttpClient, start: HttpUrl, login: Boolean = false,
-        probe: Boolean = false, partial: ArchivePartial? = null, consume: suspend (Response) -> T): T = withContext(Dispatchers.IO) {
+        probe: Boolean = false, listing: Boolean = false, partial: ArchivePartial? = null, consume: suspend (Response) -> T): T = withContext(Dispatchers.IO) {
         var url = start
         repeat(10) {
             ensureActive()
@@ -54,8 +54,10 @@ internal class DlsiteDownloads(
             if (!login && (url.host == "login.dlsite.com" || url.encodedPath.startsWith("/home/login"))) {
                 throw TransferFailure(DownloadIssue.Login)
             }
-            if (url.encodedPath.startsWith("/home/download/split") || url.encodedPath.startsWith("/home/split"))
-                throw TransferFailure(DownloadIssue.Split)
+            val split = url.host == store.host && (url.encodedPath.startsWith("/home/download/split/") ||
+                url.encodedPath.startsWith("/home/split/"))
+            if (split && !listing) throw SplitPage(url)
+            if (listing && !split) throw TransferFailure(DownloadIssue.Login)
             val request = Request.Builder().url(url).header("Referer", "https://play.dlsite.com/")
                 .header("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36")
                 .apply {
@@ -80,7 +82,7 @@ internal class DlsiteDownloads(
                         partial != null && response.code == 416 -> throw RangeMismatch()
                         !response.isSuccessful -> throw IOException("HTTP ${response.code}")
                         login && url.host == "login.dlsite.com" -> throw TransferFailure(DownloadIssue.Login)
-                        !login && response.body?.contentType()?.subtype == "html" -> throw TransferFailure(DownloadIssue.Login)
+                        !login && !listing && response.body?.contentType()?.subtype == "html" -> throw TransferFailure(DownloadIssue.Login)
                         else -> return@withContext consume(response)
                     }
                 }
@@ -92,12 +94,31 @@ internal class DlsiteDownloads(
         throw TransferFailure(DownloadIssue.Redirect)
     }
 
-    override suspend fun probe(id: String, network: android.net.Network?): Long? =
-        request(boundClient(network), archiveUrl(id), probe = true) { response ->
-            val length = if (response.code == 206) response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
-                else response.body?.contentLength()
-            length?.takeIf { it > 0 }
+    private fun Response.size(): Long? {
+        val size = if (code == 206) header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+            else body?.contentLength()
+        return size?.takeIf { it > 0 }
+    }
+
+    private suspend fun volumes(http: OkHttpClient, page: HttpUrl, id: String): List<RemoteVolume> {
+        val links = request(http, page, listing = true) { response ->
+            val source = response.body?.source() ?: throw TransferFailure(DownloadIssue.Split)
+            if (source.request(1024L * 1024 + 1)) throw TransferFailure(DownloadIssue.Split)
+            splitLinks(response.request.url, source.readUtf8(), id)
         }
+        return links.map { url ->
+            request(http, url, probe = true) { response ->
+                RemoteVolume(url, response.size() ?: throw TransferFailure(DownloadIssue.Transfer),
+                    ArchivePartial.validator(response))
+            }
+        }
+    }
+
+    override suspend fun probe(id: String, network: android.net.Network?): Long? {
+        val http = boundClient(network)
+        return try { request(http, archiveUrl(id), probe = true) { it.size() } }
+        catch (page: SplitPage) { volumes(http, page.url, id).totalSize() }
+    }
 
     private fun boundClient(network: android.net.Network?): OkHttpClient = if (network == null) client
         else client.newBuilder().socketFactory(network.socketFactory).dns(object : Dns { override fun lookup(hostname: String) = network.getAllByName(hostname).toList() }).build()
@@ -108,8 +129,33 @@ internal class DlsiteDownloads(
         val http = boundClient(network)
         suspend fun login() = request(http, requireNotNull(store.resolve("/home/login/=/skip_register/1")), login = true) { }
         if (!cookies.read(store.toString()).orEmpty().contains("eridjp")) login()
+        var renewedLogin = false
+        while (true) {
+            try {
+                try { downloadFile(http, archiveUrl(id), file, progress) }
+                catch (page: SplitPage) {
+                    val parts = volumes(http, page.url, id)
+                    withContext(Dispatchers.IO) {
+                        downloadVolumes(file, parts, progress) { url, target, report ->
+                            downloadFile(http, url, target, report)
+                        }
+                    }
+                }
+                return
+            } catch (e: TransferFailure) {
+                if (e.issue != DownloadIssue.Login || renewedLogin) throw e
+                renewedLogin = true
+                login()
+            } catch (_: SplitPage) {
+                throw TransferFailure(DownloadIssue.Split)
+            }
+        }
+    }
+
+    private suspend fun downloadFile(http: OkHttpClient, url: HttpUrl, file: File, progress: (Long, Long) -> Unit) {
         val metadata = ArchivePartial.metadata(file)
-        suspend fun transfer(partial: ArchivePartial?) = request(http, archiveUrl(id), partial = partial) { response ->
+        suspend fun transfer(partial: ArchivePartial?) = request(http, url, partial = partial) { response ->
+            if (file.isDirectory) throw TransferFailure(DownloadIssue.Split)
             val body = response.body ?: throw IOException("Empty response")
             val append = response.code == 206
             val validator = ArchivePartial.validator(response)
@@ -145,15 +191,10 @@ internal class DlsiteDownloads(
             }
         }
         var retries = 0
-        var renewedLogin = false
         while (true) {
             try {
                 fetch()
                 return
-            } catch (e: TransferFailure) {
-                if (e.issue != DownloadIssue.Login || renewedLogin) throw e
-                renewedLogin = true
-                login()
             } catch (e: IOException) {
                 currentCoroutineContext().ensureActive()
                 val interrupted = e is InterruptedBody || e is SocketTimeoutException || e is SocketException

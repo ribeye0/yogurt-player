@@ -26,7 +26,7 @@ internal enum class ArchivePhase { Reading, Extracting, Importing }
 internal object LocalWorkArchive {
     private val lock = Mutex()
 
-    private data class Active(val source: Uri, val destination: Uri, val product: String?)
+    private data class Active(val sources: List<Uri>, val destination: Uri, val product: String?)
     private var active: Active? = null
     private val admission = Mutex()
 
@@ -34,8 +34,10 @@ internal object LocalWorkArchive {
         active?.let { archive ->
             val location = work.localPath.orEmpty()
             val folder = File(workPathForCopy(context, location))
-            val source = File(workPathForCopy(context, archive.source.toString()))
-            val readsThisFolder = folder.isAbsolute && source.isAbsolute && source.toPath().startsWith(folder.toPath())
+            val readsThisFolder = folder.isAbsolute && archive.sources.any { uri ->
+                val source = File(workPathForCopy(context, uri.toString()))
+                source.isAbsolute && source.toPath().startsWith(folder.toPath())
+            }
             if (readsThisFolder || (work.isUnderRoot(context, archive.destination, keepIfUnknown = true) &&
                     (archive.product == null || archive.product == work.id || archive.product == work.dlsiteWorkId)))
                 throw WorkDeletionIssue(R.string.delete_local_archive_busy)
@@ -48,29 +50,34 @@ internal object LocalWorkArchive {
 
     suspend fun import(context: Context, repository: LibraryRepository, uri: Uri, destination: Uri,
         jobId: UUID = UUID.randomUUID(), onPhase: (ArchivePhase) -> Unit = {}): String =
+        import(context, repository, listOf(uri), destination, jobId, onPhase)
+
+    suspend fun import(context: Context, repository: LibraryRepository, sources: List<Uri>, destination: Uri,
+        jobId: UUID = UUID.randomUUID(), onPhase: (ArchivePhase) -> Unit = {}): String =
         withContext(Dispatchers.IO) {
-            require(uri.scheme == "content")
+            require(sources.all { it.scheme == "content" })
             val resolver = context.contentResolver
-            val name = documentName(resolver, uri).orEmpty()
-            val stem = name.substringBeforeLast('.')
-            if (!name.endsWith(".zip", ignoreCase = true) || stem.isBlank() || stem.startsWith('.') ||
-                stem.any { it == '/' || it == '\\' || it.isISOControl() }) throw TransferFailure(DownloadIssue.Archive)
+            val (stem, order) = orderVolumes(sources.map { documentName(resolver, it).orEmpty() })
 
             lock.withLock {
                 val scratch = staging(context, jobId)
                 if (!scratch.isDirectory && !scratch.mkdirs()) throw TransferFailure(DownloadIssue.Storage)
-                admission.withLock { active = Active(uri, destination, folderProductId(stem)) }
+                admission.withLock { active = Active(sources, destination, folderProductId(stem)) }
                 try {
                     val zip = File(scratch, "source.zip")
                     val album = File(scratch, "album")
                     if (!album.isDirectory) {
-                        if (!zip.isFile) {
-                            onPhase(ArchivePhase.Reading)
-                            val partial = File(scratch, "source.partial")
-                            val owner = currentCoroutineContext()
-                            resolver.openInputStream(uri)?.use { input ->
+                        if (sources.size > 1 && !zip.isDirectory && !zip.mkdir())
+                            throw TransferFailure(DownloadIssue.Storage)
+                        onPhase(ArchivePhase.Reading)
+                        val partial = File(scratch, "source.partial")
+                        val owner = currentCoroutineContext()
+                        val buffer = ByteArray(64 * 1024)
+                        for ((index, selected) in order.withIndex()) {
+                            val target = if (sources.size == 1) zip else zip.resolve("${index + 1}")
+                            if (target.isFile) continue
+                            resolver.openInputStream(sources[selected])?.use { input ->
                                 partial.outputStream().use { out ->
-                                    val buffer = ByteArray(64 * 1024)
                                     while (true) {
                                         owner.ensureActive()
                                         val count = input.read(buffer)
@@ -79,15 +86,15 @@ internal object LocalWorkArchive {
                                     }
                                 }
                             } ?: throw IOException("Cannot read archive")
-                            if (!partial.renameTo(zip)) throw TransferFailure(DownloadIssue.Storage)
+                            if (!partial.renameTo(target)) throw TransferFailure(DownloadIssue.Storage)
                         }
                         onPhase(ArchivePhase.Extracting)
-                        val partial = File(scratch, "album.partial")
-                        if (partial.exists() && !partial.deleteRecursively()) throw TransferFailure(DownloadIssue.Storage)
-                        unpackArchive(zip, partial)
-                        if (!partial.renameTo(album)) throw TransferFailure(DownloadIssue.Storage)
+                        val unpacked = File(scratch, "album.partial")
+                        if (unpacked.exists() && !unpacked.deleteRecursively()) throw TransferFailure(DownloadIssue.Storage)
+                        unpackArchive(zip, unpacked)
+                        if (!unpacked.renameTo(album)) throw TransferFailure(DownloadIssue.Storage)
                     }
-                    zip.delete()
+                    zip.deleteRecursively()
                     onPhase(ArchivePhase.Importing)
                     val wrapper = album.listFiles()?.singleOrNull()?.takeIf { it.isDirectory }
                     val folder = folderProductId(stem) ?: wrapper?.let { folderProductId(it.name) } ?: stem

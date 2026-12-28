@@ -36,7 +36,8 @@
     <string name="dl_wifi">請連上 Wi-Fi 後重試。</string>
     <string name="dl_login">請到 DLsite Play 確認登入狀態及購買紀錄。</string>
     <string name="dl_redirect">DLsite 傳回不支援的下載位址。</string>
-    <string name="dl_split">目前尚未支援分割壓縮檔。</string>
+    <string name="dl_split">壓縮檔分卷缺失或不一致，請重新下載。</string>
+    <string name="work_split_select">分卷不完整或不屬於同一部作品。請長按第一卷（part1 或 EXE），再選取其餘所有分卷。</string>
     <string name="dl_archive">無法驗證壓縮檔。</string>
     <string name="dl_storage">請確認可用儲存空間後重試。</string>
     <string name="dl_conflict">作品庫目錄中已有不同的檔案。</string>

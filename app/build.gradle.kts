@@ -37,6 +37,7 @@ android {
         externalNativeBuild.cmake.arguments += listOf(
             "-DWHISPER_REV=${libs.versions.whisperCpp.get()}",
             "-DNCNN_RELEASE=${libs.versions.ncnn.get()}",
+            "-DLIBARCHIVE_VERSION=${libs.versions.libarchive.get()}",
             "-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
         )
         applicationId = "cc.onsei.yogurt"

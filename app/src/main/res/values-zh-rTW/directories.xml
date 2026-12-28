@@ -35,12 +35,12 @@
     <string name="excluded_folders_hint">隱藏此目錄和子目錄下的音軌。從黑名單移除後，音軌會重新顯示。</string>
     <string name="remove_exclusion">從黑名單移除 %1$s</string>
     <string name="import_from_folder">從資料夾匯入</string>
-    <string name="import_from_zip">從 ZIP 壓縮檔匯入</string>
-    <string name="import_work_zip">匯入作品 ZIP</string>
+    <string name="import_from_zip">從壓縮檔匯入</string>
+    <string name="import_work_zip">匯入作品壓縮檔</string>
     <string name="work_zip_imported">已將 %1$s 匯入作品庫。</string>
-    <string name="work_zip_invalid">請選擇含有支援音檔的有效 ZIP 壓縮檔。</string>
-    <string name="work_zip_failed">無法匯入 ZIP，請確認檔案權限與剩餘空間。</string>
-    <string name="work_zip_reading">正在讀取 ZIP…</string>
+    <string name="work_zip_invalid">請選擇含有支援音檔的 ZIP、RAR 或 RAR 自解壓縮檔（.exe）。</string>
+    <string name="work_zip_failed">無法匯入壓縮檔，請確認檔案權限與剩餘空間。</string>
+    <string name="work_zip_reading">正在讀取壓縮檔…</string>
     <string name="work_zip_extracting">正在解壓縮檔案…</string>
     <string name="work_zip_publishing">正在將作品加入作品庫…</string>
     <string name="discovery_folder_unavailable">無法讀取 %1$s。若存取權已失效，請在設定中重新選取資料夾。</string>
@@ -63,5 +63,5 @@
     <string name="delete_local_regrant">重新授權目錄</string>
     <string name="delete_local_wrong_folder">請選擇包含這部作品的掃描或下載目錄。</string>
     <string name="delete_local_access_restored">已重新授權，請檢查並重試刪除。</string>
-    <string name="delete_local_archive_busy">正在從 ZIP 匯入這部作品，請等匯入完成後再試。</string>
+    <string name="delete_local_archive_busy">正在從壓縮檔匯入這部作品，請等匯入完成後再試。</string>
 </resources>

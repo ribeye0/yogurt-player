@@ -41,7 +41,8 @@
     <string name="dl_wifi">Connect to Wi-Fi and retry.</string>
     <string name="dl_login">Check your sign-in and purchase in DLsite Play.</string>
     <string name="dl_redirect">DLsite returned an unsupported download address.</string>
-    <string name="dl_split">Split archives are not supported yet.</string>
+    <string name="dl_split">The archive volumes are missing or inconsistent. Retry the download.</string>
+    <string name="work_split_select">For split RAR archives, select all parts of one work together, starting with part1 or the EXE.</string>
     <string name="dl_archive">The archive could not be verified.</string>
     <string name="dl_storage">Check available storage and retry.</string>
     <string name="dl_conflict">A different copy already exists in the library folder.</string>
