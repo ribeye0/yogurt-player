@@ -49,6 +49,8 @@ class BackgroundModelDownloadTest {
                 withContext(Dispatchers.Main) { model.pause() }
                 withTimeout(10000) { model.state.first { it.download == ModelDownloadPhase.Paused } }
             }
+            val addedAt = model.downloadAddedAt
+            assertTrue(addedAt > 0)
             val saved = model.state.value.percent!!
             assertTrue(saved in 5..95)
             preferences.setDownloadRateMiB(3.0)
@@ -63,6 +65,7 @@ class BackgroundModelDownloadTest {
                 screen.onActivity { assertTrue(it.moveTaskToBack(true)) }
                 withTimeout(180000) { model.state.first { check(!it.error); it.ready } }
                 assertEquals(spec.bytes, model.file.length())
+                assertEquals(addedAt, model.downloadAddedAt)
                 inst.sendStatus(0, android.os.Bundle().apply {
                     putInt("resumedModelPercent", saved)
                     putLong("verifiedModelBytes", model.file.length())

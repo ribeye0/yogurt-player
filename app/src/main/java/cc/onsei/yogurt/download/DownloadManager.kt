@@ -26,7 +26,7 @@ internal val activeDownloadStatuses = setOf(DownloadStatus.Queued, DownloadStatu
 
 data class DownloadTask(val workId: String, val title: String, val status: DownloadStatus = DownloadStatus.Queued,
     val progress: Float = 0f, val bytesDownloaded: Long = 0L, val totalBytes: Long = 0L,
-    val speedText: String = "", val issue: DownloadIssue? = null, val conflictingSource: String? = null)
+    val speedText: String = "", val issue: DownloadIssue? = null, val conflictingSource: String? = null, val addedAt: Long = 0L)
 
 /** Commands for one work wait for the previous writer. Different works can transfer concurrently. */
 class DownloadManager internal constructor(
@@ -101,7 +101,7 @@ class DownloadManager internal constructor(
         val task = DownloadTask(row.workId, row.title, status,
             if (complete) 1f else partial?.let { it.size.toFloat() / it.total } ?: 0f,
             if (complete) row.total else partial?.size ?: 0, partial?.total ?: row.total,
-            issue = row.issue?.let(DownloadIssue::valueOf), conflictingSource = row.conflictingSource)
+            issue = row.issue?.let(DownloadIssue::valueOf), conflictingSource = row.conflictingSource, addedAt = row.addedAt)
         state.update { all -> if (all.any { it.workId == row.workId }) all.map { if (it.workId == row.workId) task else it }
             else all + task }
     }
@@ -131,7 +131,7 @@ class DownloadManager internal constructor(
     }
 
     private fun showStorageFailure(id: String) {
-        val old = state.value.firstOrNull { it.workId == id } ?: DownloadTask(id, id)
+        val old = state.value.firstOrNull { it.workId == id } ?: DownloadTask(id, id, addedAt = System.currentTimeMillis())
         state.update { it.filterNot { item -> item.workId == id } + old.copy(status = DownloadStatus.Failed, issue = DownloadIssue.Storage) }
     }
 

@@ -80,6 +80,8 @@ class TranslationModel(private val context: Context, private val scope: Coroutin
     private val prefs = context.getSharedPreferences("model-downloads", Context.MODE_PRIVATE)
     private val sourceKey = spec.name + ".source"
     private val installedKey = spec.name + ".installed"
+    private val addedAtKey = spec.name + ".addedAt"
+    internal val downloadAddedAt: Long get() = prefs.getLong(addedAtKey, 0L)
     private val status = MutableStateFlow(when {
         file.length() == spec.bytes -> ModelStatus(true, download = ModelDownloadPhase.Installed.takeIf { prefs.getBoolean(installedKey, false) })
         prefs.contains(sourceKey) -> stopped()
@@ -95,7 +97,7 @@ class TranslationModel(private val context: Context, private val scope: Coroutin
     internal fun dismissCompletedDownload() {
         val current = status.value
         if (current.download != ModelDownloadPhase.Installed) return
-        prefs.edit().remove(installedKey).apply()
+        prefs.edit().remove(installedKey).remove(addedAtKey).apply()
         status.value = current.copy(download = null)
     }
 
@@ -109,7 +111,7 @@ class TranslationModel(private val context: Context, private val scope: Coroutin
                     for (owned in listOf(partial, File(file.parentFile, "${file.name}.part"), file)) {
                         if (owned.exists()) check(owned.delete())
                     }
-                    prefs.edit().remove(sourceKey).remove(installedKey).apply()
+                    prefs.edit().remove(sourceKey).remove(installedKey).remove(addedAtKey).apply()
                     status.value = ModelStatus(false)
                 } catch (_: Exception) {
                     status.value = installed.copy(error = true)
@@ -128,7 +130,9 @@ class TranslationModel(private val context: Context, private val scope: Coroutin
         if (current.ready || current.removing || current.percent != null && current.download !in stoppedPhases) return
         val url = runCatching { address.trim().toHttpUrl().takeIf { it.isModelDownloadLink() } }.getOrNull()
         if (url == null) { status.value = current.copy(error = true); return }
-        prefs.edit().putString(sourceKey, url.toString()).remove(installedKey).apply()
+        val edit = prefs.edit().putString(sourceKey, url.toString()).remove(installedKey)
+        if (current.download == null) edit.putLong(addedAtKey, System.currentTimeMillis())
+        edit.apply()
         status.value = ModelStatus(false, percent(partial.length()), download = ModelDownloadPhase.Queued)
         try { ModelDownloadService.start(context, spec) }
         catch (_: IllegalStateException) { status.value = stopped(error = true) }
@@ -143,7 +147,7 @@ class TranslationModel(private val context: Context, private val scope: Coroutin
     fun discard() {
         if (status.value.download !in stoppedPhases || transfer != null) return
         if (partial.exists() && !partial.delete()) { status.value = stopped(error = true); return }
-        prefs.edit().remove(sourceKey).apply()
+        prefs.edit().remove(sourceKey).remove(addedAtKey).apply()
         status.value = ModelStatus(false)
     }
 

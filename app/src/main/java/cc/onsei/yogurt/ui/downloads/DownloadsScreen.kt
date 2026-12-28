@@ -55,21 +55,39 @@ import cc.onsei.yogurt.download.DownloadStatus
 import cc.onsei.yogurt.download.DownloadIssue
 import cc.onsei.yogurt.download.DownloadTask
 
+private sealed interface DownloadEntry {
+    val key: String
+    val addedAt: Long
+
+    class Work(val task: DownloadTask) : DownloadEntry {
+        override val key = task.workId
+        override val addedAt = task.addedAt
+    }
+
+    class Model(val model: TranslationModel, val state: ModelStatus) : DownloadEntry {
+        override val key = "model-${model.spec.name}"
+        override val addedAt = model.downloadAddedAt
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadsScreen(onShowDirectory: (String, Long?) -> Unit = { _, _ -> }) {
     val downloadManager = YogurtApplication.instance.downloadManager
-    val context = LocalContext.current
     val startDownload = rememberStartDownload()
     val tasks by downloadManager.tasks.collectAsState()
 
     val subtitles = YogurtApplication.instance.subtitles
     val batch by subtitles.batch.state.collectAsState()
     val hasBatch = batch.workId.isNotBlank()
-    val modelTasks = SubtitleModelSpec.entries.map { subtitles.modelFor(it) }
-        .map { model -> model to model.state.collectAsState().value }
-        .filter { (_, state) -> state.download != null }
-        .sortedBy { (_, state) -> state.download == ModelDownloadPhase.Installed }
+    val models = SubtitleModelSpec.entries.mapNotNull { spec ->
+        val model = subtitles.modelFor(spec)
+        val state by model.state.collectAsState()
+        if (state.download == null) null else DownloadEntry.Model(model, state)
+    }
+    // Room restores works in insertion order. Reverse it for ties and pre-v22 records.
+    val downloads = (tasks.asReversed().map { DownloadEntry.Work(it) } + models)
+        .sortedByDescending { it.addedAt }
 
     Scaffold(
         topBar = {
@@ -78,7 +96,7 @@ fun DownloadsScreen(onShowDirectory: (String, Long?) -> Unit = { _, _ -> }) {
             )
         },
     ) { innerPadding ->
-        if (tasks.isEmpty() && modelTasks.isEmpty() && !hasBatch) {
+        if (downloads.isEmpty() && !hasBatch) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -113,23 +131,11 @@ fun DownloadsScreen(onShowDirectory: (String, Long?) -> Unit = { _, _ -> }) {
             ) {
                 if (hasBatch) item { Text(stringResource(R.string.subtitle_jobs), style = MaterialTheme.typography.titleMedium) }
                 if (hasBatch) item { BatchJobCard(subtitles, batch, onShowDirectory) }
-                items(modelTasks, key = { (model, _) -> "model-${model.spec.name}" }) { (model, state) ->
-                    ModelTransferCard(model, state)
-                }
-                items(tasks, key = { it.workId }) { task ->
-                    var confirming by remember(task.conflictingSource) { mutableStateOf(false) }
-                    val old = task.conflictingSource
-                    if (confirming && old != null) {
-                        SourceChangeDialog(task.workId, old,
-                            stringResource(R.string.downloaded_source), onKeep = { confirming = false },
-                            onReplace = { confirming = false; startDownload(task.workId, task.title, old) })
+                items(downloads, key = { it.key }) { entry ->
+                    when (entry) {
+                        is DownloadEntry.Model -> ModelTransferCard(entry.model, entry.state)
+                        is DownloadEntry.Work -> DownloadTaskCard(entry.task, startDownload)
                     }
-                    DownloadTaskCard(
-                        task = task,
-                        onPause = { DownloadService.pause(context, task.workId) },
-                        onResume = { if (old == null) startDownload(task.workId, task.title, null) else confirming = true },
-                        onCancel = { DownloadService.cancel(context, task.workId) },
-                    )
                 }
             }
         }
@@ -139,10 +145,16 @@ fun DownloadsScreen(onShowDirectory: (String, Long?) -> Unit = { _, _ -> }) {
 @Composable
 private fun DownloadTaskCard(
     task: DownloadTask,
-    onPause: () -> Unit,
-    onResume: () -> Unit,
-    onCancel: () -> Unit,
+    startDownload: (String, String?, String?) -> Unit,
 ) {
+    val context = LocalContext.current
+    val old = task.conflictingSource
+    var confirming by remember(old) { mutableStateOf(false) }
+    if (confirming && old != null) {
+        SourceChangeDialog(task.workId, old, stringResource(R.string.downloaded_source),
+            onKeep = { confirming = false },
+            onReplace = { confirming = false; startDownload(task.workId, task.title, old) })
+    }
     val detail = when (task.status) {
         DownloadStatus.Downloading -> "${(task.progress * 100).toInt()}% · ${task.speedText}"
         DownloadStatus.Unpacking -> stringResource(R.string.dl_notification_importing)
@@ -154,12 +166,14 @@ private fun DownloadTaskCard(
     }
     DownloadEntryCard(task.workId, task.title, task.status, task.progress, detail) {
         if (task.status == DownloadStatus.Downloading) {
-            DownloadAction(Icons.Default.Pause, R.string.player_pause, onPause)
+            DownloadAction(Icons.Default.Pause, R.string.player_pause) { DownloadService.pause(context, task.workId) }
         } else if (task.status == DownloadStatus.Paused || task.status == DownloadStatus.Failed) {
-            DownloadAction(Icons.Default.PlayArrow, R.string.dl_retry, onResume)
+            DownloadAction(Icons.Default.PlayArrow, R.string.dl_retry) {
+                if (old == null) startDownload(task.workId, task.title, null) else confirming = true
+            }
         }
         val closeLabel = if (task.status == DownloadStatus.Completed) R.string.remove_download_record else android.R.string.cancel
-        DownloadAction(Icons.Default.Close, closeLabel, onCancel)
+        DownloadAction(Icons.Default.Close, closeLabel) { DownloadService.cancel(context, task.workId) }
     }
 }
 
