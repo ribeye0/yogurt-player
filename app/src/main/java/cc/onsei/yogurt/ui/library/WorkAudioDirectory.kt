@@ -24,12 +24,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import cc.onsei.yogurt.R
 import cc.onsei.yogurt.data.model.Track
 import cc.onsei.yogurt.data.model.Work
 import cc.onsei.yogurt.data.repository.LibraryRepository
+import cc.onsei.yogurt.data.repository.audioDurationMs
 import cc.onsei.yogurt.data.repository.relativeAudioPath
 import cc.onsei.yogurt.playback.PlaybackManager
+import cc.onsei.yogurt.playback.resumePositionMs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -91,9 +94,17 @@ internal suspend fun PlaybackManager.playDirectoryTrack(
     val tracks = repository.getTracksForWork(workId).first()
     val track = tracks.firstOrNull { it.id == trackId } ?: return
     val directory = track.relativeAudioPath(work.localPath).substringBeforeLast('/', "")
-    val queue = audioDirectory(tracks, work.localPath, directory).files.map { it.track }
+    // When short-file filtering was off, only probe the selected file if it has a position to resume.
+    val selected = if ((track.durationMs ?: 0L) <= 0L && track.lastPositionMs > 0L &&
+        (explicitResume || rememberProgress.value != false)) {
+        val duration = withContext(Dispatchers.IO) { audioDurationMs(context, track.fileUri.toUri()) }
+        track.copy(durationMs = duration)
+    } else track
+    val queue = audioDirectory(tracks, work.localPath, directory).files.map {
+        if (it.track.id == trackId) selected else it.track
+    }
     withContext(Dispatchers.Main.immediate) {
-        playWork(work, queue, queue.indexOf(track), if (explicitResume) track.lastPositionMs else null)
+        playWork(work, queue, queue.indexOf(selected), if (explicitResume) selected.resumePositionMs else null)
     }
 }
 
@@ -130,7 +141,7 @@ internal fun LazyListScope.audioDirectoryRows(
         val track = file.track
         val active = playingId == track.id
         AudioEntryRow(file.name, onClick = { playFile(track) }, active = active,
-            progress = if (rememberProgress && track.lastPositionMs > 3000) track.lastPositionMs else null,
+            progress = track.resumePositionMs.takeIf { rememberProgress && it > 3000L },
             subtitled = track.subtitleUri != null) {
             Icon(if (active) Icons.AutoMirrored.Filled.VolumeUp else Icons.Default.MusicNote, null)
         }
@@ -158,6 +169,6 @@ private fun AudioEntryRow(name: String, onClick: () -> Unit, active: Boolean = f
 
 /** Older databases only recorded per-track positions; use that fallback until the next play. */
 internal fun resumeTrackFor(tracks: List<Track>, savedId: Long?, activeId: Long?): Track? =
-    tracks.firstOrNull { it.id == activeId && it.lastPositionMs > 0 }
+    tracks.firstOrNull { it.id == activeId && it.resumePositionMs > 0 }
         ?: if (savedId != null) tracks.firstOrNull { it.id == savedId }
-        else tracks.lastOrNull { it.lastPositionMs > 0 }
+        else tracks.lastOrNull { it.resumePositionMs > 0 }

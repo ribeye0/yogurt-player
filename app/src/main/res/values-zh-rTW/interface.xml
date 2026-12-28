@@ -46,7 +46,8 @@
     <string name="player_single_track">單軌</string>
     <string name="player_repeat_track">單曲循環</string>
     <string name="player_repeat_work">作品循環</string>
-    <string name="player_play_once">單次播放</string>
+    <string name="player_play_once">順序播放</string>
+    <string name="player_pause_after_track">單曲播完暫停</string>
     <string name="player_show_track_folder">在作品目錄中顯示</string>
     <string name="player_track_not_in_library">這首音軌已不在作品庫中。</string>
     <string name="player_queue">播放清單</string>

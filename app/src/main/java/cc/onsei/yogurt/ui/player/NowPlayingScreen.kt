@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.FindReplace
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.foundation.combinedClickable
 import android.app.Activity
+import android.widget.Toast
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -56,6 +57,7 @@ import androidx.compose.material.icons.filled.RotateLeft
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PauseCircleOutline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
@@ -125,7 +127,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.media3.common.Player
+import cc.onsei.yogurt.playback.PlaybackMode
 import cc.onsei.yogurt.YogurtApplication
 import cc.onsei.yogurt.data.model.Track
 import cc.onsei.yogurt.subtitle.Cue
@@ -462,7 +464,7 @@ fun NowPlayingScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Auxiliary Controls Row: Repeat Mode, Speed, Tracklist
+                // Auxiliary Controls Row: Playback Mode, Speed, Tracklist
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -470,37 +472,28 @@ fun NowPlayingScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Repeat Mode Button
+                    val mode = state.playbackMode
+                    var modeToast by remember { mutableStateOf<Toast?>(null) }
                     IconButton(onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        playbackManager.toggleRepeatMode()
+                        val next = playbackManager.cyclePlaybackMode()
+                        modeToast?.cancel()
+                        modeToast = Toast.makeText(context, next.labelRes(), Toast.LENGTH_SHORT).also { it.show() }
                     }) {
-                        when (state.repeatMode) {
-                            Player.REPEAT_MODE_ONE -> {
-                                Icon(
-                                    imageVector = Icons.Default.RepeatOne,
-                                    contentDescription = stringResource(R.string.player_repeat_track),
-                                    tint = YogurtPrimaryDark,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            Player.REPEAT_MODE_ALL -> {
-                                Icon(
-                                    imageVector = Icons.Default.Repeat,
-                                    contentDescription = stringResource(R.string.player_repeat_work),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            else -> {
-                                Icon(
-                                    imageVector = Icons.Default.Repeat,
-                                    contentDescription = stringResource(R.string.player_play_once),
-                                    tint = Color.White.copy(alpha = 0.35f),
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
+                        Icon(
+                            imageVector = when (mode) {
+                                PlaybackMode.REPEAT_ONE -> Icons.Default.RepeatOne
+                                PlaybackMode.PAUSE_AFTER_TRACK -> Icons.Default.PauseCircleOutline
+                                else -> Icons.Default.Repeat
+                            },
+                            contentDescription = stringResource(mode.labelRes()),
+                            tint = when (mode) {
+                                PlaybackMode.SEQUENTIAL, PlaybackMode.PAUSE_AFTER_TRACK -> Color.White.copy(alpha = 0.35f)
+                                PlaybackMode.REPEAT_ALL -> Color.White
+                                PlaybackMode.REPEAT_ONE -> YogurtPrimaryDark
+                            },
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
 
                     Surface(
@@ -1320,4 +1313,12 @@ internal fun formatTime(ms: Long): String {
     val minutes = totalSec / 60
     val seconds = totalSec % 60
     return String.format(Locale.US, "%02d:%02d", minutes, seconds)
+}
+
+@androidx.annotation.StringRes
+private fun PlaybackMode.labelRes(): Int = when (this) {
+    PlaybackMode.SEQUENTIAL -> R.string.player_play_once
+    PlaybackMode.REPEAT_ALL -> R.string.player_repeat_work
+    PlaybackMode.REPEAT_ONE -> R.string.player_repeat_track
+    PlaybackMode.PAUSE_AFTER_TRACK -> R.string.player_pause_after_track
 }

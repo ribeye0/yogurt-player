@@ -70,7 +70,7 @@ data class PlayerState(
     val stopAfterCurrentTrack: Boolean = false,
     val issue: PlaybackIssue? = null,
     val playbackState: Int = Player.STATE_IDLE,
-    val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    val playbackMode: PlaybackMode = PlaybackMode.SEQUENTIAL,
 )
 
 /**
@@ -120,6 +120,8 @@ class PlaybackManager(
     private var isPrivacyMode: Boolean = false
     private var lastSavedPositionMs = 0L
     private var lastSavedTrackId: Long? = null
+    // A completed item stays at the end in the player, but resumes from zero in the library.
+    private var completedMediaId: String? = null
 
     var controller: MediaController? = null
         private set
@@ -241,11 +243,11 @@ class PlaybackManager(
         }
     }
 
-    fun toggleRepeatMode() {
-        val mc = controller ?: return
-        val nextMode = nextRepeatMode(mc.repeatMode)
-        mc.repeatMode = nextMode
-        _playerState.value = _playerState.value.copy(repeatMode = nextMode)
+    fun cyclePlaybackMode(): PlaybackMode {
+        val mode = _playerState.value.playbackMode.next()
+        _playerState.value = _playerState.value.copy(playbackMode = mode)
+        controller?.repeatMode = mode.repeatMode
+        return mode
     }
 
     @OptIn(UnstableApi::class)
@@ -275,8 +277,15 @@ class PlaybackManager(
                 return@addListener
             }
             controller = mc
-            mc.repeatMode = _playerState.value.repeatMode
+            mc.repeatMode = _playerState.value.playbackMode.repeatMode
             mc.addListener(object : Player.Listener {
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                    if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                        markCompleted(mc)
+                        updateState(mc)
+                    }
+                }
+
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     updateState(mc)
                     if (isPlaying) {
@@ -289,8 +298,15 @@ class PlaybackManager(
 
                 override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo,
                     newPosition: Player.PositionInfo, reason: Int) {
-                    if (oldPosition.mediaItem?.mediaId != newPosition.mediaItem?.mediaId) {
-                        saveProgress(oldPosition.mediaItem, oldPosition.positionMs)
+                    val completed = completedMediaId
+                    completedMediaId = null
+                    if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
+                        saveProgress(oldPosition.mediaItem, 0L)
+                    } else if (oldPosition.mediaItem?.mediaId != newPosition.mediaItem?.mediaId) {
+                        // Replacing an ended queue must not restore its final timestamp.
+                        if (oldPosition.mediaItem?.mediaId != completed) {
+                            saveProgress(oldPosition.mediaItem, oldPosition.positionMs)
+                        }
                     } else if (reason == Player.DISCONTINUITY_REASON_SEEK) {
                         saveProgress(newPosition.mediaItem, newPosition.positionMs)
                     }
@@ -315,11 +331,13 @@ class PlaybackManager(
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_ENDED) markCompleted(mc)
                     updateState(mc)
                 }
 
                 override fun onRepeatModeChanged(repeatMode: Int) {
-                    _playerState.value = _playerState.value.copy(repeatMode = repeatMode)
+                    val state = _playerState.value
+                    _playerState.value = state.copy(playbackMode = state.playbackMode.withRepeatMode(repeatMode))
                 }
 
                 override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
@@ -360,7 +378,7 @@ class PlaybackManager(
 
         val safeIndex = startIndex.coerceIn(0, tracks.size - 1)
         val initialTrack = tracks[safeIndex]
-        val position = startPositionMs ?: initialTrack.lastPositionMs.takeIf {
+        val position = startPositionMs ?: initialTrack.resumePositionMs.takeIf {
             rememberProgress.value == true && it > 3000L
         } ?: 0L
 
@@ -379,7 +397,7 @@ class PlaybackManager(
 
         val startPos = if (position > 0L) position else C.TIME_UNSET
         mc.setMediaItems(mediaItems, safeIndex, startPos)
-        mc.repeatMode = _playerState.value.repeatMode
+        mc.repeatMode = _playerState.value.playbackMode.repeatMode
         mc.prepare()
         mc.play()
     }
@@ -423,6 +441,7 @@ class PlaybackManager(
             mc.pause()
         } else {
             if (mc.playerError != null) mc.prepare()
+            if (mc.playbackState == Player.STATE_ENDED || isCompleted(mc)) mc.seekTo(0L)
             mc.play()
         }
     }
@@ -473,9 +492,20 @@ class PlaybackManager(
         mc.playbackParameters = PlaybackParameters(speed)
     }
 
+    private fun isCompleted(mc: MediaController): Boolean =
+        completedMediaId != null && completedMediaId == mc.currentMediaItem?.mediaId
+
+    private fun markCompleted(mc: MediaController) {
+        val item = mc.currentMediaItem ?: return
+        if (isCompleted(mc)) return
+        completedMediaId = item.mediaId
+        saveProgress(item, 0L)
+        if (_playerState.value.stopAfterCurrentTrack) setStopAfterCurrentTrack(false)
+    }
+
     private fun saveCurrentProgress(overridePositionMs: Long? = null) {
         val mc = controller ?: return
-        if (mc.playerError != null) return
+        if (mc.playerError != null || mc.playbackState == Player.STATE_ENDED || isCompleted(mc)) return
         saveProgress(mc.currentMediaItem, overridePositionMs ?: mc.currentPosition)
     }
 
@@ -585,9 +615,13 @@ class PlaybackManager(
 
     private fun updateState(mc: MediaController) {
         val issue = mc.playerError?.let { playbackIssue(it, _playerState.value.currentTrack) }
-        val pos = if (issue != null && mc.currentPosition == 0L) _playerState.value.positionMs else mc.currentPosition
-        translation.playbackPositionMs = pos
         val dur = if (mc.duration != C.TIME_UNSET) mc.duration else 0L
+        val pos = when {
+            isCompleted(mc) && dur > 0 -> dur
+            issue != null && mc.currentPosition == 0L -> _playerState.value.positionMs
+            else -> mc.currentPosition
+        }
+        translation.playbackPositionMs = pos
         val activeCue = timeline.activeAt(pos / 1000.0)
 
         _playerState.value = _playerState.value.copy(
@@ -598,7 +632,6 @@ class PlaybackManager(
             playbackState = mc.playbackState,
             issue = issue,
             playbackSpeed = mc.playbackParameters.speed,
-            repeatMode = mc.repeatMode,
         )
     }
 }
@@ -615,10 +648,4 @@ internal fun audioFormatText(uri: String?): String? {
         "OPUS" -> "Opus"
         else -> ext.takeIf { it.isNotBlank() }
     }
-}
-
-internal fun nextRepeatMode(mode: Int): Int = when (mode) {
-    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-    Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_OFF
-    else -> Player.REPEAT_MODE_ALL
 }

@@ -2,7 +2,7 @@ package cc.onsei.yogurt
 
 import androidx.media3.common.Player
 import cc.onsei.yogurt.playback.audioFormatText
-import cc.onsei.yogurt.playback.nextRepeatMode
+import cc.onsei.yogurt.playback.PlaybackMode
 import cc.onsei.yogurt.ui.player.formatTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,11 +12,17 @@ import org.junit.Test
 class PlaybackStateTest {
 
     @Test
-    fun `repeat mode cycle progression`() {
-        assertEquals(Player.REPEAT_MODE_OFF, cc.onsei.yogurt.playback.PlayerState().repeatMode)
-        assertEquals(Player.REPEAT_MODE_ONE, nextRepeatMode(Player.REPEAT_MODE_ALL))
-        assertEquals(Player.REPEAT_MODE_OFF, nextRepeatMode(Player.REPEAT_MODE_ONE))
-        assertEquals(Player.REPEAT_MODE_ALL, nextRepeatMode(Player.REPEAT_MODE_OFF))
+    fun `playback modes cycle back to sequential without sending unsupported repeat modes`() {
+        val initial = cc.onsei.yogurt.playback.PlayerState().playbackMode
+        assertEquals(PlaybackMode.SEQUENTIAL, initial)
+        assertEquals(PlaybackMode.REPEAT_ALL, initial.next())
+        assertEquals(PlaybackMode.REPEAT_ONE, PlaybackMode.REPEAT_ALL.next())
+        val pause = PlaybackMode.REPEAT_ONE.next()
+        assertEquals(PlaybackMode.PAUSE_AFTER_TRACK, pause)
+        assertEquals(Player.REPEAT_MODE_OFF, pause.repeatMode)
+        assertEquals(pause, pause.withRepeatMode(Player.REPEAT_MODE_OFF))
+        assertEquals(PlaybackMode.REPEAT_ONE, pause.withRepeatMode(Player.REPEAT_MODE_ONE))
+        assertEquals(initial, pause.next())
     }
 
     @Test

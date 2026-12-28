@@ -77,6 +77,7 @@ import cc.onsei.yogurt.data.repository.workBrowserRoot
 import cc.onsei.yogurt.data.repository.relativeAudioPath
 import cc.onsei.yogurt.data.repository.LibraryRepository
 import cc.onsei.yogurt.playback.PlaybackManager
+import cc.onsei.yogurt.playback.resumePositionMs
 import coil.compose.AsyncImage
 import java.util.Locale
 
@@ -334,7 +335,7 @@ internal fun WorkDetailScreen(
                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.work_resume_playback, resumeTrack.trackNumber,
-                            formatTime(resumeTrack.lastPositionMs)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            formatTime(resumeTrack.resumePositionMs)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

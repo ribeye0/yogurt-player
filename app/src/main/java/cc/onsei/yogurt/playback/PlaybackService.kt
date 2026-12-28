@@ -7,6 +7,8 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import cc.onsei.yogurt.YogurtApplication
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -63,6 +65,12 @@ class PlaybackService : MediaSessionService() {
             controls.settings.collect { if (it != null) sessionEffect.update(player.audioSessionId, it) }
         }
         val library = app.libraryRepository
+        val playback = app.playbackManager
+        serviceScope.launch {
+            // Pause in ExoPlayer before the next file can produce audio, even with the screen off.
+            playback.playerState.map { it.playbackMode == PlaybackMode.PAUSE_AFTER_TRACK }
+                .distinctUntilChanged().collect { player.pauseAtEndOfMediaItems = it }
+        }
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 controls.settings.value?.let { equalizer?.update(audioSessionId, it) }

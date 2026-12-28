@@ -1,5 +1,8 @@
 package cc.onsei.yogurt.ui.library
 
+import android.app.KeyguardManager
+import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
@@ -8,12 +11,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.test.platform.app.InstrumentationRegistry
 import cc.onsei.yogurt.data.repository.MiniPlayerAction
 import cc.onsei.yogurt.YogurtApplication
+import cc.onsei.yogurt.playback.PlaybackMode
 import cc.onsei.yogurt.ui.YogurtApp
 import cc.onsei.yogurt.R
 import java.io.File
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -86,6 +91,158 @@ class DirectoryPlaybackEntryTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test fun legacyEndPositionRestartsFromLibraryAndResumeButton() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as YogurtApplication
+        val repo = app.libraryRepository
+        val player = compose.runOnUiThread { app.playbackManager }
+        val original = runBlocking { app.preferencesRepository.isRememberProgress.first() }
+        val dir = Files.createTempDirectory(app.cacheDir.toPath(), "replay").toFile()
+        writeWave(dir.resolve("First.wav"))
+        writeWave(dir.resolve("Next.wav"))
+        val work = runBlocking { repo.importFromDirectory(app, dir).getOrThrow() }
+        val track = runBlocking {
+            repo.ensureAllAudioIndexed(app, work.id)
+            repo.getTracksForWork(work.id).first().single { it.title == "First" }
+        }
+        val vm = compose.runOnUiThread { LibraryViewModel(repo, player) }
+        val detail = mutableStateOf(false)
+        fun expectRestart() {
+            compose.waitUntil(6000) {
+                val state = player.playerState.value
+                state.currentTrack?.id == track.id && state.isPlaying && state.positionMs in 1100L..3000L
+            }
+        }
+        try {
+            runBlocking {
+                app.preferencesRepository.setRememberProgress(true)
+                // Simulate an older import with no duration in the library.
+                app.database.trackDao().saveDuration(track.id, null)
+                repo.savePlaybackProgress(track.id, 17_900L)
+            }
+            vm.setTab(LibraryCategoryTab.Tracks)
+            vm.onSearchQueryChanged(dir.name)
+            compose.setContent {
+                if (detail.value) WorkDetailScreen(work.id, {}, {})
+                else LibraryScreen(viewModel = vm)
+            }
+            compose.waitUntil(5000) { vm.uiState.value.trackItems.size == 2 }
+            compose.onNodeWithText("First").performClick()
+            expectRestart()
+            compose.runOnUiThread { player.controller!!.pause() }
+            compose.waitUntil(5000) { !player.playerState.value.isPlaying }
+            runBlocking {
+                // Let the asynchronous pause write finish before seeding the next legacy position.
+                withTimeout(5000) {
+                    repo.getTracksForWork(work.id).first { tracks ->
+                        tracks.any { it.id == track.id && it.lastPositionMs in 1100L..4000L }
+                    }
+                }
+                app.database.trackDao().saveDuration(track.id, 18_000L)
+                repo.savePlaybackProgress(track.id, 18_000L)
+            }
+            compose.runOnUiThread { detail.value = true }
+            val resume = app.getString(R.string.work_resume_playback, track.trackNumber, formatTime(0L))
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(resume))
+            compose.onNodeWithText(resume).performClick()
+            expectRestart()
+        } finally {
+            compose.runOnUiThread { player.controller?.stop(); vm.viewModelScope.cancel() }
+            runBlocking { app.preferencesRepository.setRememberProgress(original); repo.deleteWork(work) }
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun pauseAfterTrackHoldsAtEndUntilReplayOrSkip() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as YogurtApplication
+        val repo = app.libraryRepository
+        val player = compose.runOnUiThread { app.playbackManager.also { it.connect() } }
+        val original = runBlocking { app.preferencesRepository.isRememberProgress.first() }
+        val dir = Files.createTempDirectory(app.cacheDir.toPath(), "pause-end").toFile()
+        writeWave(dir.resolve("Intro.wav"))
+        writeWave(dir.resolve("Outro.wav"))
+        val work = runBlocking { repo.importFromDirectory(app, dir).getOrThrow() }
+        val tracks = runBlocking { repo.getTracksForWork(work.id).first().sortedBy { it.title } }
+        val (a, b) = tracks
+        fun clickMode(label: Int) = compose.onNodeWithContentDescription(app.getString(label)).performClick()
+        fun expectPaused(id: Long) {
+            compose.waitUntil(5000) {
+                val state = player.playerState.value
+                !state.isPlaying && state.currentTrack?.id == id && state.durationMs == 18_000L &&
+                    state.positionMs == state.durationMs
+            }
+            assertEquals(PlaybackMode.PAUSE_AFTER_TRACK, player.playerState.value.playbackMode)
+            runBlocking {
+                withTimeout(3000) {
+                    repo.getTracksForWork(work.id).first { tracks -> tracks.any { it.id == id && it.lastPositionMs == 0L } }
+                }
+            }
+        }
+        try {
+            runBlocking { app.preferencesRepository.setRememberProgress(true) }
+            compose.setContent { YogurtApp(false) {} }
+            compose.runOnUiThread { player.playWork(work, tracks) }
+            compose.waitUntil(8000) { player.playerState.value.isPlaying }
+            compose.onNodeWithText(a.title).performClick()
+            clickMode(R.string.player_play_once)
+            clickMode(R.string.player_repeat_work)
+            clickMode(R.string.player_repeat_track)
+            compose.onNodeWithContentDescription(app.getString(R.string.player_pause_after_track)).assertIsDisplayed()
+            if (InstrumentationRegistry.getArguments().getString("testPauseScreenOff") == "true" &&
+                !app.getSystemService(KeyguardManager::class.java).isDeviceSecure) {
+                fun shell(command: String) {
+                    val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+                    ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
+                }
+                try {
+                    compose.runOnUiThread { player.seekTo(15_000L) }
+                    shell("input keyevent KEYCODE_SLEEP")
+                    runBlocking {
+                        withTimeout(7000) {
+                            player.playerState.first { !it.isPlaying && it.currentTrack?.id == a.id && it.positionMs == 18_000L }
+                        }
+                    }
+                    assertEquals(false, app.getSystemService(PowerManager::class.java).isInteractive)
+                } finally {
+                    shell("input keyevent KEYCODE_WAKEUP")
+                    shell("wm dismiss-keyguard")
+                }
+            } else compose.runOnUiThread { player.seekTo(17_200L) }
+            expectPaused(a.id)
+            compose.runOnUiThread { player.togglePlayPause() }
+            compose.waitUntil(5000) {
+                val state = player.playerState.value
+                state.currentTrack?.id == a.id && state.isPlaying && state.positionMs in 200L..2000L
+            }
+            compose.runOnUiThread { player.skipToNext() }
+            compose.waitUntil(5000) { player.playerState.value.currentTrack?.id == b.id && player.playerState.value.isPlaying }
+            compose.runOnUiThread {
+                player.setStopAfterCurrentTrack(true)
+                player.seekTo(17_200L)
+            }
+            expectPaused(b.id)
+            assertEquals(false, player.playerState.value.stopAfterCurrentTrack)
+            compose.runOnUiThread { player.seekTo(4_000L) }
+            compose.waitUntil(4000) { player.playerState.value.positionMs == 4_000L }
+            compose.runOnUiThread { player.togglePlayPause() }
+            compose.waitUntil(4000) {
+                val state = player.playerState.value
+                state.currentTrack?.id == b.id && state.isPlaying && state.positionMs in 4200L..6000L
+            }
+            clickMode(R.string.player_pause_after_track)
+            compose.runOnUiThread { player.playWork(work, tracks, startPositionMs = 17_200L) }
+            compose.waitUntil(5000) { player.playerState.value.currentTrack?.id == b.id && player.playerState.value.isPlaying }
+            assertEquals(PlaybackMode.SEQUENTIAL, player.playerState.value.playbackMode)
+        } finally {
+            compose.runOnUiThread {
+                player.controller?.stop()
+                while (player.playerState.value.playbackMode != PlaybackMode.SEQUENTIAL) player.cyclePlaybackMode()
+            }
+            runBlocking { app.preferencesRepository.setRememberProgress(original); repo.deleteWork(work) }
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun queueRevealsCurrentFileWithoutChangingPlayback() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as YogurtApplication
         val repo = app.libraryRepository

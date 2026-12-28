@@ -112,6 +112,11 @@ class PlaybackTransitionTest {
                 list.any { it.id == id && it.lastPositionMs >= minimum }
             }
         }
+        suspend fun savedAtStart(id: Long) = withTimeout(5000) {
+            app.database.trackDao().getTracksForWork(work.id).first { list ->
+                list.any { it.id == id && it.lastPositionMs == 0L }
+            }
+        }
         try {
             app.preferencesRepository.setRememberProgress(true)
             withContext(Dispatchers.Main) {
@@ -137,7 +142,7 @@ class PlaybackTransitionTest {
             withContext(Dispatchers.Main) { player.playWork(work, tracks, startPositionMs = 7100) }
             awaitTrack(a.id, true)
             awaitTrack(b.id, true)
-            savedAtLeast(a.id, 7800)
+            savedAtStart(a.id)
             withContext(Dispatchers.Main) {
                 player.playWork(work, tracks, startPositionMs = 6800)
                 player.setStopAfterCurrentTrack(true)
@@ -145,10 +150,27 @@ class PlaybackTransitionTest {
             awaitTrack(a.id, true)
             val stopped = awaitTrack(b.id, false)
             assertFalse(stopped.stopAfterCurrentTrack)
-            savedAtLeast(a.id, 7800)
+            savedAtStart(a.id)
             withContext(Dispatchers.Main) { player.togglePlayPause() }
             awaitTrack(b.id, true)
             withContext(Dispatchers.Main) { player.seekTo(3000); player.seekTo(4600); player.togglePlayPause() }
+            awaitTrack(b.id, false)
+            savedAtLeast(b.id, 4550)
+            // A natural end on the last track has no transition callback.
+            withContext(Dispatchers.Main) {
+                player.seekTo(7400)
+                player.togglePlayPause()
+            }
+            savedAtLeast(b.id, 7300)
+            withTimeout(5000) { player.playerState.first { it.playbackState == Player.STATE_ENDED } }
+            savedAtStart(b.id)
+            withContext(Dispatchers.Main) { player.togglePlayPause() }
+            val replay = awaitTrack(b.id, true)
+            assertTrue(replay.positionMs < 1500)
+            withContext(Dispatchers.Main) {
+                player.seekTo(4600)
+                player.togglePlayPause()
+            }
             awaitTrack(b.id, false)
             savedAtLeast(b.id, 4550)
             app.preferencesRepository.setRememberProgress(false)
