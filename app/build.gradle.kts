@@ -10,9 +10,15 @@ room {
 }
 
 val releaseName = providers.gradleProperty("yogurtReleaseName").get()
-val releaseCode = providers.gradleProperty("yogurtReleaseCode").get().toInt()
+val releaseSequence = providers.gradleProperty("yogurtReleaseSequence").get().toInt()
+require(releaseSequence in 1..209_999_999) { "The Play version code must not exceed 2,100,000,000." }
+val githubCode = releaseSequence * 10
+val playCode = githubCode + 1
 val previousUploadedCode = providers.gradleProperty("yogurtPreviousUploadedCode").get().toInt()
-require(releaseCode in (previousUploadedCode + 1)..2_100_000_000)
+require(githubCode > previousUploadedCode) { "Advance yogurtReleaseSequence beyond the previous Play upload." }
+require(!providers.gradleProperty("yogurtReleaseCode").isPresent) {
+    "Use yogurtReleaseSequence instead of overriding yogurtReleaseCode. The Play code is derived automatically."
+}
 val isolatedDeviceTest = providers.gradleProperty("yogurtIsolatedDeviceTest").orNull == "true"
 
 val internalSampleAssets = providers.gradleProperty("yogurtInternalSampleAssets").orNull?.let(::file)
@@ -41,7 +47,7 @@ android {
         require(releaseVersion.matches(Regex("""(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){2}"""))) {
             "Expected a stable major.minor.patch version (each component 0–999)"
         }
-        versionCode = releaseCode
+        versionCode = githubCode
         versionName = releaseVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -116,12 +122,18 @@ android {
 }
 
 androidComponents {
+    onVariants(selector().withBuildType("play")) { variant ->
+        variant.outputs.forEach { it.versionCode.set(playCode) }
+    }
+
     onVariants(selector().withBuildType("playInternal")) { variant ->
         val internalCode = providers.gradleProperty("yogurtPlayInternalVersionCode")
             .map { it.toInt() }
             .orNull ?: error("Specify a fresh -PyogurtPlayInternalVersionCode for this AAB")
-        require(internalCode in (previousUploadedCode + 1) until releaseCode) {
-            "Use an unused internal code above yogurtPreviousUploadedCode and below the upcoming release code."
+        // Reserve the previous release's GitHub and Play codes even if Play has not shipped yet.
+        val firstInternalCode = maxOf(previousUploadedCode + 1, githubCode - 8)
+        require(internalCode in firstInternalCode until githubCode) {
+            "Use an unused Play internal code from $firstInternalCode to ${githubCode - 1}."
         }
         variant.outputs.forEach { it.versionCode.set(internalCode) }
     }
